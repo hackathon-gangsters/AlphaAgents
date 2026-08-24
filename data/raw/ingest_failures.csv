@@ -1,0 +1,3 @@
+symbol,status,rows,output_file,error,attempts
+BRK.B,empty,0,data/raw/BRK.B.parquet,No rows returned from yfinance,1
+BF.B,empty,0,data/raw/BF.B.parquet,No rows returned from yfinance,1

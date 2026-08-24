@@ -1,0 +1,82 @@
+"""Tests for the declarative agent wrapper (agents.py)."""
+
+from __future__ import annotations
+
+from agent_runtime.config import SKILLS_DIR
+from agent_runtime.workflow import agents
+from agent_runtime.workflow.agents import (
+    WEB_TOOLS,
+    SubagentSpec,
+    build_team_config,
+    run_agent,
+)
+
+
+def test_subagent_spec_to_config_defaults_web_tools():
+    cfg = SubagentSpec("news", "desc", "instr").to_config()
+    assert cfg.name == "news"
+    assert cfg.description == "desc"
+    assert cfg.system_instructions == "instr"
+    assert cfg.capabilities.enabled_tools == list(WEB_TOOLS)
+
+
+def test_build_team_config_derives_allowed_subagents():
+    # Adding a third spec flows into allowed_subagents automatically.
+    specs = [
+        SubagentSpec("a", "da", "ia"),
+        SubagentSpec("b", "db", "ib"),
+        SubagentSpec("c", "dc", "ic"),
+    ]
+    cfg = build_team_config("orchestrate", specs)
+    assert [s.name for s in cfg.subagents] == ["a", "b", "c"]
+    assert cfg.capabilities.allowed_subagents == ["a", "b", "c"]
+    assert cfg.capabilities.enable_subagents is True
+    assert cfg.skills_paths == [SKILLS_DIR]
+
+
+def test_build_team_config_custom_skills_paths():
+    cfg = build_team_config("o", [SubagentSpec("a", "d", "i")], skills_paths=["/x"])
+    assert cfg.skills_paths == ["/x"]
+
+
+async def test_run_agent_streams_and_returns_text(monkeypatch):
+    from google.antigravity import types as ag_types
+
+    captured: dict = {}
+    emitted: list = []
+
+    class _FakeResp:
+        @property
+        def chunks(self):
+            async def _gen():
+                yield ag_types.Thought(step_index=0, text="thinking")
+                yield ag_types.Text(step_index=0, text="OUT")
+
+            return _gen()
+
+    class _FakeAgent:
+        def __init__(self, config) -> None:
+            captured["config"] = config
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def chat(self, prompt: str):
+            captured["prompt"] = prompt
+            return _FakeResp()
+
+    async def _fake_emit(event):
+        emitted.append(event.kind)
+
+    monkeypatch.setattr(agents, "Agent", _FakeAgent)
+    monkeypatch.setattr(agents.trace_client, "emit", _fake_emit)
+
+    out = await run_agent(
+        build_team_config("o", [SubagentSpec("a", "d", "i")]), "hello"
+    )
+    assert out == "OUT"  # aggregated from Text chunks
+    assert captured["prompt"] == "hello"
+    assert emitted == ["thought", "text"]  # streamed as trace events

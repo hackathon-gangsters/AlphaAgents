@@ -1,0 +1,5028 @@
+{
+  "input_dir": "data/raw",
+  "output_parquet": "data/clean/normalized_prices.parquet",
+  "partitioned_output_dir": "data/clean",
+  "partitioned_write_enabled": true,
+  "partition_rows_written": 1896032,
+  "partition_year_dirs_removed_before_write": 0,
+  "files_seen": 501,
+  "successful_symbols": 501,
+  "failed_symbols": 0,
+  "empty_symbols": 0,
+  "rows_in_total": 1896032,
+  "rows_out_total": 1896032,
+  "duplicates_dropped_total": 0,
+  "null_dates_dropped_total": 0,
+  "results": [
+    {
+      "symbol": "A",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/A.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AAPL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AAPL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ABBV",
+      "status": "success",
+      "rows_in": 3269,
+      "rows_out": 3269,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ABBV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ABNB",
+      "status": "success",
+      "rows_in": 1269,
+      "rows_out": 1269,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ABNB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ABT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ABT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ACGL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ACGL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ACN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ACN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ADBE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ADBE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ADI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ADI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ADM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ADM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ADP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ADP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ADSK",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ADSK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AEE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AEE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AEP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AEP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AES",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AES.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AFL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AFL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AIG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AIG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AIZ",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AIZ.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AJG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AJG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AKAM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AKAM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ALB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ALB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ALGN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ALGN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ALL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ALL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ALLE",
+      "status": "success",
+      "rows_in": 3047,
+      "rows_out": 3047,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ALLE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AMAT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AMAT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AMCR",
+      "status": "success",
+      "rows_in": 3427,
+      "rows_out": 3427,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AMCR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AMD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AMD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AME",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AME.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AMGN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AMGN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AMP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AMP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AMT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AMT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AMZN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AMZN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ANET",
+      "status": "success",
+      "rows_in": 2910,
+      "rows_out": 2910,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ANET.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AON",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AON.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AOS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AOS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "APA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/APA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "APD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/APD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "APH",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/APH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "APO",
+      "status": "success",
+      "rows_in": 3711,
+      "rows_out": 3711,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/APO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "APP",
+      "status": "success",
+      "rows_in": 1184,
+      "rows_out": 1184,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/APP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "APTV",
+      "status": "success",
+      "rows_in": 3549,
+      "rows_out": 3549,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/APTV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ARE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ARE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ARES",
+      "status": "success",
+      "rows_in": 2934,
+      "rows_out": 2934,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ARES.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ATO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ATO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AVB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AVB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AVGO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AVGO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AVY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AVY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AWK",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AWK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AXON",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AXON.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AXP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AXP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "AZO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/AZO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BAC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BAC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BALL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BALL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BAX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BAX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BBY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BBY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BDX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BDX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BEN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BEN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BIIB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BIIB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BK",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BKNG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BKNG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BKR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BKR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BLDR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BLDR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BLK",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BLK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BMY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BMY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BRO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BRO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BSX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BSX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "BXP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/BXP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "C",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/C.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CAG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CAG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CAH",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CAH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CARR",
+      "status": "success",
+      "rows_in": 1454,
+      "rows_out": 1454,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CARR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CAT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CAT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CBOE",
+      "status": "success",
+      "rows_in": 3911,
+      "rows_out": 3911,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CBOE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CBRE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CBRE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CCI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CCI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CCL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CCL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CDNS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CDNS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CDW",
+      "status": "success",
+      "rows_in": 3147,
+      "rows_out": 3147,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CDW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CEG",
+      "status": "success",
+      "rows_in": 991,
+      "rows_out": 991,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CEG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CF",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CF.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CFG",
+      "status": "success",
+      "rows_in": 2834,
+      "rows_out": 2834,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CFG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CHD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CHD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CHRW",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CHRW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CHTR",
+      "status": "success",
+      "rows_in": 4022,
+      "rows_out": 4022,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CHTR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CIEN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CIEN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CINF",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CINF.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CLX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CLX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CMCSA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CMCSA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CME",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CME.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CMG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CMG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CMI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CMI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CMS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CMS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CNC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CNC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CNP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CNP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "COF",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/COF.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "COIN",
+      "status": "success",
+      "rows_in": 1185,
+      "rows_out": 1185,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/COIN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "COO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/COO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "COP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/COP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "COR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/COR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "COST",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/COST.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CPAY",
+      "status": "success",
+      "rows_in": 3783,
+      "rows_out": 3783,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CPAY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CPB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CPB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CPRT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CPRT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CPT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CPT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CRH",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CRH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CRL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CRL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CRM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CRM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CRWD",
+      "status": "success",
+      "rows_in": 1648,
+      "rows_out": 1648,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CRWD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CSCO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CSCO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CSGP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CSGP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CSX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CSX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CTAS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CTAS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CTRA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CTRA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CTSH",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CTSH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CTVA",
+      "status": "success",
+      "rows_in": 1660,
+      "rows_out": 1660,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CTVA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CVNA",
+      "status": "success",
+      "rows_in": 2181,
+      "rows_out": 2181,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CVNA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CVS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CVS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "CVX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/CVX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "D",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/D.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DAL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DAL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DASH",
+      "status": "success",
+      "rows_in": 1270,
+      "rows_out": 1270,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DASH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DDOG",
+      "status": "success",
+      "rows_in": 1579,
+      "rows_out": 1579,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DDOG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DECK",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DECK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DELL",
+      "status": "success",
+      "rows_in": 2356,
+      "rows_out": 2356,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DELL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DGX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DGX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DHI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DHI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DHR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DHR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DIS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DIS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DLR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DLR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DLTR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DLTR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DOC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DOC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DOV",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DOV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DOW",
+      "status": "success",
+      "rows_in": 1706,
+      "rows_out": 1706,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DOW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DPZ",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DPZ.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DRI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DRI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DTE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DTE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DUK",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DUK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DVA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DVA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DVN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DVN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "DXCM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/DXCM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EBAY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EBAY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ECL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ECL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ED",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ED.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EFX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EFX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EIX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EIX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ELV",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ELV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EME",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EME.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EMR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EMR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EOG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EOG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EPAM",
+      "status": "success",
+      "rows_in": 3494,
+      "rows_out": 3494,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EPAM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EQIX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EQIX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EQR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EQR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EQT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EQT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ERIE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ERIE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ES",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ES.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ESS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ESS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ETN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ETN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ETR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ETR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EVRG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EVRG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EW",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EXC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EXC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EXE",
+      "status": "success",
+      "rows_in": 1228,
+      "rows_out": 1228,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EXE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EXPD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EXPD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EXPE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EXPE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "EXR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/EXR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "F",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/F.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FANG",
+      "status": "success",
+      "rows_in": 3322,
+      "rows_out": 3322,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FANG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FAST",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FAST.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FCX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FCX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FDS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FDS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FDX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FDX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FFIV",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FFIV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FICO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FICO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FIS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FIS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FISV",
+      "status": "success",
+      "rows_in": 4022,
+      "rows_out": 4022,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FISV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FITB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FITB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FIX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FIX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FOX",
+      "status": "success",
+      "rows_in": 1711,
+      "rows_out": 1711,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FOX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FOXA",
+      "status": "success",
+      "rows_in": 1712,
+      "rows_out": 1712,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FOXA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FRT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FRT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FSLR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FSLR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FTNT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FTNT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "FTV",
+      "status": "success",
+      "rows_in": 2387,
+      "rows_out": 2387,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/FTV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GDDY",
+      "status": "success",
+      "rows_in": 2705,
+      "rows_out": 2705,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GDDY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GEHC",
+      "status": "success",
+      "rows_in": 762,
+      "rows_out": 762,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GEHC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GEN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GEN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GEV",
+      "status": "success",
+      "rows_in": 442,
+      "rows_out": 442,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GEV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GILD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GILD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GIS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GIS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GLW",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GLW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GM",
+      "status": "success",
+      "rows_in": 3801,
+      "rows_out": 3801,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GNRC",
+      "status": "success",
+      "rows_in": 3996,
+      "rows_out": 3996,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GNRC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GOOG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GOOG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GOOGL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GOOGL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GPC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GPC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GPN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GPN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GRMN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GRMN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "GWW",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/GWW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HAL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HAL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HAS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HAS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HBAN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HBAN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HCA",
+      "status": "success",
+      "rows_in": 3725,
+      "rows_out": 3725,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HCA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HIG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HIG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HII",
+      "status": "success",
+      "rows_in": 3717,
+      "rows_out": 3717,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HII.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HLT",
+      "status": "success",
+      "rows_in": 3030,
+      "rows_out": 3030,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HLT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HOLX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HOLX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HON",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HON.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HOOD",
+      "status": "success",
+      "rows_in": 1111,
+      "rows_out": 1111,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HOOD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HPE",
+      "status": "success",
+      "rows_in": 2565,
+      "rows_out": 2565,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HPE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HPQ",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HPQ.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HRL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HRL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HSIC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HSIC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HST",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HST.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HSY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HSY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HUBB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HUBB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HUM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HUM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "HWM",
+      "status": "success",
+      "rows_in": 2303,
+      "rows_out": 2303,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/HWM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "IBKR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/IBKR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "IBM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/IBM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ICE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ICE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "IDXX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/IDXX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "IEX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/IEX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "IFF",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/IFF.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "INCY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/INCY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "INTC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/INTC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "INTU",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/INTU.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "INVH",
+      "status": "success",
+      "rows_in": 2241,
+      "rows_out": 2241,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/INVH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "IP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/IP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "IQV",
+      "status": "success",
+      "rows_in": 3181,
+      "rows_out": 3181,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/IQV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "IR",
+      "status": "success",
+      "rows_in": 2171,
+      "rows_out": 2171,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/IR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "IRM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/IRM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ISRG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ISRG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "IT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/IT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ITW",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ITW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "IVZ",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/IVZ.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "J",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/J.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "JBHT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/JBHT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "JBL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/JBL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "JCI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/JCI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "JKHY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/JKHY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "JNJ",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/JNJ.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "JPM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/JPM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "KDP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/KDP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "KEY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/KEY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "KEYS",
+      "status": "success",
+      "rows_in": 2816,
+      "rows_out": 2816,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/KEYS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "KHC",
+      "status": "success",
+      "rows_in": 2639,
+      "rows_out": 2639,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/KHC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "KIM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/KIM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "KKR",
+      "status": "success",
+      "rows_in": 3890,
+      "rows_out": 3890,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/KKR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "KLAC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/KLAC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "KMB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/KMB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "KMI",
+      "status": "success",
+      "rows_in": 3743,
+      "rows_out": 3743,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/KMI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "KO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/KO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "KR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/KR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "KVUE",
+      "status": "success",
+      "rows_in": 667,
+      "rows_out": 667,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/KVUE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "L",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/L.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LDOS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LDOS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LEN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LEN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LH",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LHX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LHX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LII",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LII.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LIN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LIN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LLY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LLY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LMT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LMT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LNT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LNT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LOW",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LOW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LRCX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LRCX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LULU",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LULU.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LUV",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LUV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LVS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LVS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LW",
+      "status": "success",
+      "rows_in": 2296,
+      "rows_out": 2296,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LYB",
+      "status": "success",
+      "rows_in": 3944,
+      "rows_out": 3944,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LYB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "LYV",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/LYV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MAA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MAA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MAR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MAR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MAS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MAS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MCD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MCD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MCHP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MCHP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MCK",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MCK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MCO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MCO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MDLZ",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MDLZ.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MDT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MDT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MET",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MET.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "META",
+      "status": "success",
+      "rows_in": 3424,
+      "rows_out": 3424,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/META.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MGM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MGM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MKC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MKC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MLM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MLM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MMM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MMM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MNST",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MNST.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MOH",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MOH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MOS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MOS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MPC",
+      "status": "success",
+      "rows_in": 3651,
+      "rows_out": 3651,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MPC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MPWR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MPWR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MRK",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MRK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MRNA",
+      "status": "success",
+      "rows_in": 1775,
+      "rows_out": 1775,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MRNA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MRSH",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MRSH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MSCI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MSCI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MSFT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MSFT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MSI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MSI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MTB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MTB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MTCH",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MTCH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MTD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MTD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "MU",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/MU.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NCLH",
+      "status": "success",
+      "rows_in": 3257,
+      "rows_out": 3257,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NCLH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NDAQ",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NDAQ.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NDSN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NDSN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NEE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NEE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NEM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NEM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NFLX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NFLX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NKE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NKE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NOC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NOC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NOW",
+      "status": "success",
+      "rows_in": 3395,
+      "rows_out": 3395,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NOW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NRG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NRG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NSC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NSC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NTAP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NTAP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NTRS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NTRS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NUE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NUE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NVDA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NVDA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NVR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NVR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NWS",
+      "status": "success",
+      "rows_in": 3153,
+      "rows_out": 3153,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NWS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NWSA",
+      "status": "success",
+      "rows_in": 3153,
+      "rows_out": 3153,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NWSA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "NXPI",
+      "status": "success",
+      "rows_in": 3874,
+      "rows_out": 3874,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/NXPI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "O",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/O.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ODFL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ODFL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "OKE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/OKE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "OMC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/OMC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ON",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ON.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ORCL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ORCL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ORLY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ORLY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "OTIS",
+      "status": "success",
+      "rows_in": 1454,
+      "rows_out": 1454,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/OTIS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "OXY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/OXY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PANW",
+      "status": "success",
+      "rows_in": 3381,
+      "rows_out": 3381,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PANW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PAYC",
+      "status": "success",
+      "rows_in": 2946,
+      "rows_out": 2946,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PAYC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PAYX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PAYX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PCAR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PCAR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PCG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PCG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PEG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PEG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PEP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PEP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PFE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PFE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PFG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PFG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PGR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PGR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PH",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PHM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PHM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PKG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PKG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PLD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PLD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PLTR",
+      "status": "success",
+      "rows_in": 1319,
+      "rows_out": 1319,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PLTR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PNC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PNC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PNR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PNR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PNW",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PNW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PODD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PODD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "POOL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/POOL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PPG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PPG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PPL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PPL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PRU",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PRU.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PSA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PSA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PSKY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PSKY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PSX",
+      "status": "success",
+      "rows_in": 3450,
+      "rows_out": 3450,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PSX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PTC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PTC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PWR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PWR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "PYPL",
+      "status": "success",
+      "rows_in": 2639,
+      "rows_out": 2639,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/PYPL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "Q",
+      "status": "success",
+      "rows_in": 45,
+      "rows_out": 45,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/Q.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "QCOM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/QCOM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "RCL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/RCL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "REG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/REG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "REGN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/REGN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "RF",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/RF.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "RJF",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/RJF.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "RL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/RL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "RMD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/RMD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ROK",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ROK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ROL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ROL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ROP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ROP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ROST",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ROST.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "RSG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/RSG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "RTX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/RTX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "RVTY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/RVTY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SBAC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SBAC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SBUX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SBUX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SCHW",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SCHW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SHW",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SHW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SJM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SJM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SLB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SLB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SMCI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SMCI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SNA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SNA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SNDK",
+      "status": "success",
+      "rows_in": 221,
+      "rows_out": 221,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SNDK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SNPS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SNPS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SOLV",
+      "status": "success",
+      "rows_in": 443,
+      "rows_out": 443,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SOLV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SPG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SPG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SPGI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SPGI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SRE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SRE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "STE",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/STE.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "STLD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/STLD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "STT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/STT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "STX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/STX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "STZ",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/STZ.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SW",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SWK",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SWK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SWKS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SWKS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SYF",
+      "status": "success",
+      "rows_in": 2872,
+      "rows_out": 2872,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SYF.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SYK",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SYK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "SYY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/SYY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "T",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/T.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TAP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TAP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TDG",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TDG.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TDY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TDY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TECH",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TECH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TEL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TEL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TER",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TER.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TFC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TFC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TGT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TGT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TJX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TJX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TKO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TKO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TMO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TMO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TMUS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TMUS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TPL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TPL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TPR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TPR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TRGP",
+      "status": "success",
+      "rows_in": 3789,
+      "rows_out": 3789,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TRGP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TRMB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TRMB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TROW",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TROW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TRV",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TRV.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TSCO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TSCO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TSLA",
+      "status": "success",
+      "rows_in": 3901,
+      "rows_out": 3901,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TSLA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TSN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TSN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TTD",
+      "status": "success",
+      "rows_in": 2332,
+      "rows_out": 2332,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TTD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TTWO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TTWO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TXN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TXN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TXT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TXT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "TYL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/TYL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "UAL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/UAL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "UBER",
+      "status": "success",
+      "rows_in": 1670,
+      "rows_out": 1670,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/UBER.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "UDR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/UDR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "UHS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/UHS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ULTA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ULTA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "UNH",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/UNH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "UNP",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/UNP.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "UPS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/UPS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "URI",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/URI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "USB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/USB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "V",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/V.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "VICI",
+      "status": "success",
+      "rows_in": 2010,
+      "rows_out": 2010,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/VICI.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "VLO",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/VLO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "VLTO",
+      "status": "success",
+      "rows_in": 562,
+      "rows_out": 562,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/VLTO.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "VMC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/VMC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "VRSK",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/VRSK.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "VRSN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/VRSN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "VRTX",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/VRTX.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "VST",
+      "status": "success",
+      "rows_in": 2322,
+      "rows_out": 2322,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/VST.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "VTR",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/VTR.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "VTRS",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/VTRS.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "VZ",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/VZ.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WAB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WAB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WAT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WAT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WBD",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WBD.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WDAY",
+      "status": "success",
+      "rows_in": 3322,
+      "rows_out": 3322,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WDAY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WDC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WDC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WEC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WEC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WELL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WELL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WFC",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WFC.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WMB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WMB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WMT",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WMT.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WRB",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WRB.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WSM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WSM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WST",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WST.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WTW",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WTW.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WY",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WY.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "WYNN",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/WYNN.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "XEL",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/XEL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "XOM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/XOM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "XYL",
+      "status": "success",
+      "rows_in": 3574,
+      "rows_out": 3574,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/XYL.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "XYZ",
+      "status": "success",
+      "rows_in": 2542,
+      "rows_out": 2542,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/XYZ.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "YUM",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/YUM.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ZBH",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ZBH.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ZBRA",
+      "status": "success",
+      "rows_in": 4023,
+      "rows_out": 4023,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ZBRA.parquet",
+      "error": ""
+    },
+    {
+      "symbol": "ZTS",
+      "status": "success",
+      "rows_in": 3248,
+      "rows_out": 3248,
+      "duplicates_dropped": 0,
+      "null_dates_dropped": 0,
+      "file": "data/raw/ZTS.parquet",
+      "error": ""
+    }
+  ]
+}

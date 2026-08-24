@@ -1,0 +1,28 @@
+# ---------- build stage ----------
+FROM python:3.12-slim AS builder
+
+WORKDIR /app
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --no-install-project --frozen --no-dev
+
+# ---------- runtime stage ----------
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY --from=builder /app/.venv /app/.venv
+ENV PATH="/app/.venv/bin:$PATH"
+
+# Only the runtime service package is needed (no data/ or metadata/).
+COPY agent_runtime/ ./agent_runtime/
+
+# Skills are bind-mounted at /app/skills at run time (not baked in).
+ENV RUNTIME_SKILLS_DIR=/app/skills
+
+EXPOSE 8100
+
+# Default command runs the API; the worker service overrides this (see compose).
+CMD ["uvicorn", "agent_runtime.api.app:app", "--host", "0.0.0.0", "--port", "8100"]

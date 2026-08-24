@@ -1,0 +1,110 @@
+{
+  "sector": "Information Technology",
+  "start_date": "2010-01-01",
+  "end_date": "2015-12-31",
+  "symbols_requested": 71,
+  "symbols_retrieved": 71,
+  "rows_retrieved": 88019,
+  "missingness_ratio_max": 0.0,
+  "performance_seconds": 0.258575625019148,
+  "performance_target_seconds": 1.0,
+  "performance_target_met": true,
+  "status": "pass",
+  "notes": [],
+  "reference_trading_days_in_slice": 1510,
+  "top_missing_symbols": [
+    [
+      "AAPL",
+      0.0
+    ],
+    [
+      "ACN",
+      0.0
+    ],
+    [
+      "ADBE",
+      0.0
+    ],
+    [
+      "ADI",
+      0.0
+    ],
+    [
+      "ADSK",
+      0.0
+    ],
+    [
+      "AKAM",
+      0.0
+    ],
+    [
+      "AMAT",
+      0.0
+    ],
+    [
+      "AMD",
+      0.0
+    ],
+    [
+      "ANET",
+      0.0
+    ],
+    [
+      "APH",
+      0.0
+    ]
+  ],
+  "sample_rows": [
+    {
+      "symbol": "AAPL",
+      "date": "2010-01-04",
+      "open": 7.622499942779541,
+      "high": 7.660714149475098,
+      "low": 7.585000038146973,
+      "close": 7.643214225769043,
+      "adj_close": 6.412382125854492,
+      "volume": 493729600
+    },
+    {
+      "symbol": "ACN",
+      "date": "2010-01-04",
+      "open": 41.52000045776367,
+      "high": 42.20000076293945,
+      "low": 41.5,
+      "close": 42.06999969482422,
+      "adj_close": 31.492168426513672,
+      "volume": 3650100
+    },
+    {
+      "symbol": "ADBE",
+      "date": "2010-01-04",
+      "open": 36.650001525878906,
+      "high": 37.29999923706055,
+      "low": 36.650001525878906,
+      "close": 37.09000015258789,
+      "adj_close": 37.09000015258789,
+      "volume": 4710200
+    },
+    {
+      "symbol": "ADI",
+      "date": "2010-01-04",
+      "open": 31.790000915527344,
+      "high": 32.189998626708984,
+      "low": 31.610000610351562,
+      "close": 31.670000076293945,
+      "adj_close": 21.8978214263916,
+      "volume": 2102700
+    },
+    {
+      "symbol": "ADSK",
+      "date": "2010-01-04",
+      "open": 25.610000610351562,
+      "high": 25.829999923706055,
+      "low": 25.610000610351562,
+      "close": 25.670000076293945,
+      "adj_close": 25.670000076293945,
+      "volume": 2228600
+    }
+  ],
+  "performance_rows": 23681
+}

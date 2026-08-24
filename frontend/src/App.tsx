@@ -1,0 +1,27 @@
+import { Link, Route, Routes } from 'react-router-dom'
+
+import { AppShell } from '@/app/AppShell'
+import { AdminChat } from '@/pages/admin/AdminChat'
+import { AdminJobDetail } from '@/pages/admin/AdminJobDetail'
+import { AdminJobs } from '@/pages/admin/AdminJobs'
+
+function App() {
+  return (
+    <>
+      <Routes>
+        <Route path="/" element={<AppShell />} />
+        <Route path="/admin" element={<AdminJobs />} />
+        <Route path="/admin/chat" element={<AdminChat />} />
+        <Route path="/admin/:id" element={<AdminJobDetail />} />
+      </Routes>
+      <Link
+        to="/admin"
+        className="fixed bottom-3 right-3 z-50 rounded bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white shadow-lg hover:bg-indigo-500"
+      >
+        Admin
+      </Link>
+    </>
+  )
+}
+
+export default App

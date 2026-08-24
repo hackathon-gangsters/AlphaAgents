@@ -1,0 +1,4034 @@
+{
+  "start_date": "2010-01-01",
+  "end_date": "2025-12-31",
+  "total_symbols": 503,
+  "successful_symbols": 501,
+  "failed_symbols": 2,
+  "total_rows_downloaded": 1896032,
+  "results": [
+    {
+      "symbol": "MMM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MMM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AOS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AOS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ABT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ABT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ABBV",
+      "status": "success",
+      "rows": 3269,
+      "output_file": "data/raw/ABBV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ACN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ACN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ADBE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ADBE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AMD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AMD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AES",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AES.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AFL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AFL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "A",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/A.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "APD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/APD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ABNB",
+      "status": "success",
+      "rows": 1269,
+      "output_file": "data/raw/ABNB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AKAM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AKAM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ALB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ALB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ARE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ARE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ALGN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ALGN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ALLE",
+      "status": "success",
+      "rows": 3047,
+      "output_file": "data/raw/ALLE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LNT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LNT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ALL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ALL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GOOGL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GOOGL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GOOG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GOOG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AMZN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AMZN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AMCR",
+      "status": "success",
+      "rows": 3427,
+      "output_file": "data/raw/AMCR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AEE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AEE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AEP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AEP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AXP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AXP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AIG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AIG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AMT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AMT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AWK",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AWK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AMP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AMP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AME",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AME.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AMGN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AMGN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "APH",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/APH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ADI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ADI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AON",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AON.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "APA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/APA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "APO",
+      "status": "success",
+      "rows": 3711,
+      "output_file": "data/raw/APO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AAPL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AAPL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AMAT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AMAT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "APP",
+      "status": "success",
+      "rows": 1184,
+      "output_file": "data/raw/APP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "APTV",
+      "status": "success",
+      "rows": 3549,
+      "output_file": "data/raw/APTV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ACGL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ACGL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ADM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ADM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ARES",
+      "status": "success",
+      "rows": 2934,
+      "output_file": "data/raw/ARES.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ANET",
+      "status": "success",
+      "rows": 2910,
+      "output_file": "data/raw/ANET.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AJG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AJG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AIZ",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AIZ.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "T",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/T.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ATO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ATO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ADSK",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ADSK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ADP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ADP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AZO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AZO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AVB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AVB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AVY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AVY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AXON",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AXON.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BKR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BKR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BALL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BALL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BAC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BAC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BAX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BAX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BDX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BDX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BRK.B",
+      "status": "empty",
+      "rows": 0,
+      "output_file": "data/raw/BRK.B.parquet",
+      "error": "No rows returned from yfinance",
+      "attempts": 1
+    },
+    {
+      "symbol": "BBY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BBY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TECH",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TECH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BIIB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BIIB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BLK",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BLK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "XYZ",
+      "status": "success",
+      "rows": 2542,
+      "output_file": "data/raw/XYZ.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BK",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BKNG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BKNG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BSX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BSX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BMY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BMY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "AVGO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/AVGO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BRO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BRO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BF.B",
+      "status": "empty",
+      "rows": 0,
+      "output_file": "data/raw/BF.B.parquet",
+      "error": "No rows returned from yfinance",
+      "attempts": 1
+    },
+    {
+      "symbol": "BLDR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BLDR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BXP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BXP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CHRW",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CHRW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CDNS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CDNS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CPT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CPT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CPB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CPB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "COF",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/COF.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CAH",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CAH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CCL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CCL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CARR",
+      "status": "success",
+      "rows": 1454,
+      "output_file": "data/raw/CARR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CVNA",
+      "status": "success",
+      "rows": 2181,
+      "output_file": "data/raw/CVNA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CAT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CAT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CBOE",
+      "status": "success",
+      "rows": 3911,
+      "output_file": "data/raw/CBOE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CBRE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CBRE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CDW",
+      "status": "success",
+      "rows": 3147,
+      "output_file": "data/raw/CDW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "COR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/COR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CNC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CNC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CNP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CNP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CF",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CF.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CRL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CRL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SCHW",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SCHW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CHTR",
+      "status": "success",
+      "rows": 4022,
+      "output_file": "data/raw/CHTR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CVX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CVX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CMG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CMG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CHD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CHD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CIEN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CIEN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CINF",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CINF.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CTAS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CTAS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CSCO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CSCO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "C",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/C.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CFG",
+      "status": "success",
+      "rows": 2834,
+      "output_file": "data/raw/CFG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CLX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CLX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CME",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CME.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CMS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CMS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "KO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/KO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CTSH",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CTSH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "COIN",
+      "status": "success",
+      "rows": 1185,
+      "output_file": "data/raw/COIN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CMCSA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CMCSA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FIX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FIX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CAG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CAG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "COP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/COP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ED",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ED.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "STZ",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/STZ.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CEG",
+      "status": "success",
+      "rows": 991,
+      "output_file": "data/raw/CEG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "COO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/COO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CPRT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CPRT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GLW",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GLW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CPAY",
+      "status": "success",
+      "rows": 3783,
+      "output_file": "data/raw/CPAY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CTVA",
+      "status": "success",
+      "rows": 1660,
+      "output_file": "data/raw/CTVA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CSGP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CSGP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "COST",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/COST.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CTRA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CTRA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CRH",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CRH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CRWD",
+      "status": "success",
+      "rows": 1648,
+      "output_file": "data/raw/CRWD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CCI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CCI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CSX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CSX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CMI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CMI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CVS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CVS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DHR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DHR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DRI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DRI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DDOG",
+      "status": "success",
+      "rows": 1579,
+      "output_file": "data/raw/DDOG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DVA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DVA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DECK",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DECK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DELL",
+      "status": "success",
+      "rows": 2356,
+      "output_file": "data/raw/DELL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DAL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DAL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DVN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DVN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DXCM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DXCM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FANG",
+      "status": "success",
+      "rows": 3322,
+      "output_file": "data/raw/FANG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DLR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DLR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DLTR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DLTR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "D",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/D.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DPZ",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DPZ.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DASH",
+      "status": "success",
+      "rows": 1270,
+      "output_file": "data/raw/DASH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DOV",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DOV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DOW",
+      "status": "success",
+      "rows": 1706,
+      "output_file": "data/raw/DOW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DHI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DHI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DTE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DTE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DUK",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DUK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ETN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ETN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EBAY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EBAY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ECL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ECL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EIX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EIX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EW",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ELV",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ELV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EME",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EME.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EMR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EMR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ETR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ETR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EOG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EOG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EPAM",
+      "status": "success",
+      "rows": 3494,
+      "output_file": "data/raw/EPAM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EQT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EQT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EFX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EFX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EQIX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EQIX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EQR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EQR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ERIE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ERIE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ESS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ESS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EVRG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EVRG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ES",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ES.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EXC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EXC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EXE",
+      "status": "success",
+      "rows": 1228,
+      "output_file": "data/raw/EXE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EXPE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EXPE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EXPD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EXPD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "EXR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/EXR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "XOM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/XOM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FFIV",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FFIV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FDS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FDS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FICO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FICO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FAST",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FAST.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FRT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FRT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FDX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FDX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FIS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FIS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FITB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FITB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FSLR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FSLR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FISV",
+      "status": "success",
+      "rows": 4022,
+      "output_file": "data/raw/FISV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "F",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/F.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FTNT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FTNT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FTV",
+      "status": "success",
+      "rows": 2387,
+      "output_file": "data/raw/FTV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FOXA",
+      "status": "success",
+      "rows": 1712,
+      "output_file": "data/raw/FOXA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FOX",
+      "status": "success",
+      "rows": 1711,
+      "output_file": "data/raw/FOX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "BEN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/BEN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "FCX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/FCX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GRMN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GRMN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "IT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/IT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GEHC",
+      "status": "success",
+      "rows": 762,
+      "output_file": "data/raw/GEHC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GEV",
+      "status": "success",
+      "rows": 442,
+      "output_file": "data/raw/GEV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GEN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GEN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GNRC",
+      "status": "success",
+      "rows": 3996,
+      "output_file": "data/raw/GNRC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GIS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GIS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GM",
+      "status": "success",
+      "rows": 3801,
+      "output_file": "data/raw/GM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GPC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GPC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GILD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GILD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GPN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GPN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GDDY",
+      "status": "success",
+      "rows": 2705,
+      "output_file": "data/raw/GDDY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HAL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HAL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HIG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HIG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HAS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HAS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HCA",
+      "status": "success",
+      "rows": 3725,
+      "output_file": "data/raw/HCA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DOC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DOC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HSIC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HSIC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HSY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HSY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HPE",
+      "status": "success",
+      "rows": 2565,
+      "output_file": "data/raw/HPE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HLT",
+      "status": "success",
+      "rows": 3030,
+      "output_file": "data/raw/HLT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HOLX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HOLX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HON",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HON.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HRL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HRL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HST",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HST.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HWM",
+      "status": "success",
+      "rows": 2303,
+      "output_file": "data/raw/HWM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HPQ",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HPQ.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HUBB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HUBB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HUM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HUM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HBAN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/HBAN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HII",
+      "status": "success",
+      "rows": 3717,
+      "output_file": "data/raw/HII.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "IBM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/IBM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "IEX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/IEX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "IDXX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/IDXX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ITW",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ITW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "INCY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/INCY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "IR",
+      "status": "success",
+      "rows": 2171,
+      "output_file": "data/raw/IR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PODD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PODD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "INTC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/INTC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "IBKR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/IBKR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ICE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ICE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "IFF",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/IFF.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "IP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/IP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "INTU",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/INTU.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ISRG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ISRG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "IVZ",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/IVZ.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "INVH",
+      "status": "success",
+      "rows": 2241,
+      "output_file": "data/raw/INVH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "IQV",
+      "status": "success",
+      "rows": 3181,
+      "output_file": "data/raw/IQV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "IRM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/IRM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "JBHT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/JBHT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "JBL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/JBL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "JKHY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/JKHY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "J",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/J.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "JNJ",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/JNJ.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "JCI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/JCI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "JPM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/JPM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "KVUE",
+      "status": "success",
+      "rows": 667,
+      "output_file": "data/raw/KVUE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "KDP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/KDP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "KEY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/KEY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "KEYS",
+      "status": "success",
+      "rows": 2816,
+      "output_file": "data/raw/KEYS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "KMB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/KMB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "KIM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/KIM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "KMI",
+      "status": "success",
+      "rows": 3743,
+      "output_file": "data/raw/KMI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "KKR",
+      "status": "success",
+      "rows": 3890,
+      "output_file": "data/raw/KKR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "KLAC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/KLAC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "KHC",
+      "status": "success",
+      "rows": 2639,
+      "output_file": "data/raw/KHC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "KR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/KR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LHX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LHX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LH",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LRCX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LRCX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LW",
+      "status": "success",
+      "rows": 2296,
+      "output_file": "data/raw/LW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LVS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LVS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LDOS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LDOS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LEN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LEN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LII",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LII.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LLY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LLY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LIN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LIN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LYV",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LYV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LMT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LMT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "L",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/L.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LOW",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LOW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LULU",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LULU.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LYB",
+      "status": "success",
+      "rows": 3944,
+      "output_file": "data/raw/LYB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MTB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MTB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MPC",
+      "status": "success",
+      "rows": 3651,
+      "output_file": "data/raw/MPC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MAR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MAR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MRSH",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MRSH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MLM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MLM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MAS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MAS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MTCH",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MTCH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MKC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MKC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MCD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MCD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MCK",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MCK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MDT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MDT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MRK",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MRK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "META",
+      "status": "success",
+      "rows": 3424,
+      "output_file": "data/raw/META.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MET",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MET.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MTD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MTD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MGM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MGM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MCHP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MCHP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MU",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MU.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MSFT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MSFT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MAA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MAA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MRNA",
+      "status": "success",
+      "rows": 1775,
+      "output_file": "data/raw/MRNA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MOH",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MOH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TAP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TAP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MDLZ",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MDLZ.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MPWR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MPWR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MNST",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MNST.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MCO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MCO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MOS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MOS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MSI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MSI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "MSCI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/MSCI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NDAQ",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NDAQ.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NTAP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NTAP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NFLX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NFLX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NEM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NEM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NWSA",
+      "status": "success",
+      "rows": 3153,
+      "output_file": "data/raw/NWSA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NWS",
+      "status": "success",
+      "rows": 3153,
+      "output_file": "data/raw/NWS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NEE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NEE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NKE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NKE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NDSN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NDSN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NSC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NSC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NTRS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NTRS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NOC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NOC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NCLH",
+      "status": "success",
+      "rows": 3257,
+      "output_file": "data/raw/NCLH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NRG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NRG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NUE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NUE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NVDA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NVDA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NVR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/NVR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NXPI",
+      "status": "success",
+      "rows": 3874,
+      "output_file": "data/raw/NXPI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ORLY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ORLY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "OXY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/OXY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ODFL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ODFL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "OMC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/OMC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ON",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ON.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "OKE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/OKE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ORCL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ORCL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "OTIS",
+      "status": "success",
+      "rows": 1454,
+      "output_file": "data/raw/OTIS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PCAR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PCAR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PKG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PKG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PLTR",
+      "status": "success",
+      "rows": 1319,
+      "output_file": "data/raw/PLTR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PANW",
+      "status": "success",
+      "rows": 3381,
+      "output_file": "data/raw/PANW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PSKY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PSKY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PH",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PAYX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PAYX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PAYC",
+      "status": "success",
+      "rows": 2946,
+      "output_file": "data/raw/PAYC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PYPL",
+      "status": "success",
+      "rows": 2639,
+      "output_file": "data/raw/PYPL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PNR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PNR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PEP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PEP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PFE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PFE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PCG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PCG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PSX",
+      "status": "success",
+      "rows": 3450,
+      "output_file": "data/raw/PSX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PNW",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PNW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PNC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PNC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "POOL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/POOL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PPG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PPG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PPL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PPL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PFG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PFG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PGR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PGR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PLD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PLD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PRU",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PRU.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PEG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PEG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PTC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PTC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PSA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PSA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PHM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PHM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "PWR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/PWR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "QCOM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/QCOM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DGX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DGX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "Q",
+      "status": "success",
+      "rows": 45,
+      "output_file": "data/raw/Q.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "RL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/RL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "RJF",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/RJF.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "RTX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/RTX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "O",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/O.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "REG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/REG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "REGN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/REGN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "RF",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/RF.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "RSG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/RSG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "RMD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/RMD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "RVTY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/RVTY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "HOOD",
+      "status": "success",
+      "rows": 1111,
+      "output_file": "data/raw/HOOD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ROK",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ROK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ROL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ROL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ROP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ROP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ROST",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ROST.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "RCL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/RCL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SPGI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SPGI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "CRM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/CRM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SNDK",
+      "status": "success",
+      "rows": 221,
+      "output_file": "data/raw/SNDK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SBAC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SBAC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SLB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SLB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "STX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/STX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SRE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SRE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "NOW",
+      "status": "success",
+      "rows": 3395,
+      "output_file": "data/raw/NOW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SHW",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SHW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SPG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SPG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SWKS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SWKS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SJM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SJM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SW",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SNA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SNA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SOLV",
+      "status": "success",
+      "rows": 443,
+      "output_file": "data/raw/SOLV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "LUV",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/LUV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SWK",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SWK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SBUX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SBUX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "STT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/STT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "STLD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/STLD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "STE",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/STE.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SYK",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SYK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SMCI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SMCI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SYF",
+      "status": "success",
+      "rows": 2872,
+      "output_file": "data/raw/SYF.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SNPS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SNPS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "SYY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/SYY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TMUS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TMUS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TROW",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TROW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TTWO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TTWO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TPR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TPR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TRGP",
+      "status": "success",
+      "rows": 3789,
+      "output_file": "data/raw/TRGP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TGT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TGT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TEL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TEL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TDY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TDY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TER",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TER.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TSLA",
+      "status": "success",
+      "rows": 3901,
+      "output_file": "data/raw/TSLA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TXN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TXN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TPL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TPL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TXT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TXT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TMO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TMO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TJX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TJX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TKO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TKO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TTD",
+      "status": "success",
+      "rows": 2332,
+      "output_file": "data/raw/TTD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TSCO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TSCO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TDG",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TDG.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TRV",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TRV.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TRMB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TRMB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TFC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TFC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TYL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TYL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "TSN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/TSN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "USB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/USB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "UBER",
+      "status": "success",
+      "rows": 1670,
+      "output_file": "data/raw/UBER.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "UDR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/UDR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ULTA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ULTA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "UNP",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/UNP.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "UAL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/UAL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "UPS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/UPS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "URI",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/URI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "UNH",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/UNH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "UHS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/UHS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "VLO",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/VLO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "VTR",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/VTR.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "VLTO",
+      "status": "success",
+      "rows": 562,
+      "output_file": "data/raw/VLTO.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "VRSN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/VRSN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "VRSK",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/VRSK.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "VZ",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/VZ.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "VRTX",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/VRTX.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "VTRS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/VTRS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "VICI",
+      "status": "success",
+      "rows": 2010,
+      "output_file": "data/raw/VICI.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "V",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/V.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "VST",
+      "status": "success",
+      "rows": 2322,
+      "output_file": "data/raw/VST.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "VMC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/VMC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WRB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WRB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "GWW",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/GWW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WAB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WAB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WMT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WMT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "DIS",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/DIS.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WBD",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WBD.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WAT",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WAT.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WEC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WEC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WFC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WFC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WELL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WELL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WST",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WST.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WDC",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WDC.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WY",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WSM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WSM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WMB",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WMB.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WTW",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WTW.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WDAY",
+      "status": "success",
+      "rows": 3322,
+      "output_file": "data/raw/WDAY.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "WYNN",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/WYNN.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "XEL",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/XEL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "XYL",
+      "status": "success",
+      "rows": 3574,
+      "output_file": "data/raw/XYL.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "YUM",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/YUM.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ZBRA",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ZBRA.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ZBH",
+      "status": "success",
+      "rows": 4023,
+      "output_file": "data/raw/ZBH.parquet",
+      "error": "",
+      "attempts": 1
+    },
+    {
+      "symbol": "ZTS",
+      "status": "success",
+      "rows": 3248,
+      "output_file": "data/raw/ZTS.parquet",
+      "error": "",
+      "attempts": 1
+    }
+  ]
+}

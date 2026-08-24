@@ -1,0 +1,56 @@
+"""Tests for the Inngest agent-workflow function (execute seam).
+
+``run_in_sandbox`` is mocked so these stay Docker-free; the real container path
+is covered by ``test_runtime_sandbox_runner.py``.
+"""
+
+from __future__ import annotations
+
+from agent_runtime.inngest_function import agent_workflow as fx
+from agent_runtime.models import JobRecord, JobSpec, JobStatus
+
+
+async def _new_job(**spec_kwargs) -> JobRecord:
+    rec = JobRecord(spec=JobSpec(session_id="s1", message="hi", **spec_kwargs))
+    await fx.store.create(rec)
+    return rec
+
+
+async def test_execute_job_succeeds(monkeypatch):
+    captured: dict = {}
+
+    def fake_sandbox(spec, skills, secrets, job_id, run_id):
+        captured.update(job_id=job_id, run_id=run_id, skills=skills)
+        return "# sandbox out"
+
+    monkeypatch.setattr(fx, "run_in_sandbox", fake_sandbox)
+    rec = await _new_job()
+    out = await fx.execute_job(rec.job_id, "run-1")
+
+    assert out == {"job_id": rec.job_id, "status": "succeeded"}
+    saved = await fx.store.get(rec.job_id)
+    assert saved.status is JobStatus.SUCCEEDED
+    assert saved.result == "# sandbox out"
+    # execute_job passes job_id + run_id (and resolved skill names) into the sandbox.
+    assert captured["job_id"] == rec.job_id
+    assert captured["run_id"] == "run-1"
+    assert isinstance(captured["skills"], list)
+
+
+async def test_execute_job_missing_id():
+    out = await fx.execute_job("does-not-exist")
+    assert out["status"] == "missing"
+
+
+async def test_execute_job_sandbox_error(monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("kaboom")
+
+    monkeypatch.setattr(fx, "run_in_sandbox", boom)
+    rec = await _new_job()
+    out = await fx.execute_job(rec.job_id)
+
+    assert out["status"] == "failed"
+    saved = await fx.store.get(rec.job_id)
+    assert saved.status is JobStatus.FAILED
+    assert "kaboom" in saved.error

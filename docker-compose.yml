@@ -1,0 +1,97 @@
+services:
+  backend:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+      - ./metadata:/app/metadata
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ""
+        VITE_RUNTIME_API_URL: "/runtime"
+    ports:
+      - "3000:80"   # UI on http://localhost:3000 (dev-container friendly)
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # --- Agent runtime service ---
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+
+  # Self-hosted Inngest (local dev server). Syncs the app's served functions
+  # at /api/inngest and calls back to execute them.
+  inngest:
+    image: inngest/inngest:latest
+    command:
+      ["inngest", "dev", "-u", "http://runtime-api:8100/api/inngest", "--no-discovery"]
+    ports:
+      - "8288:8288"
+    depends_on:
+      - runtime-api
+    restart: unless-stopped
+
+  # Restricted Docker access for launching per-job sandbox containers
+  # (no raw socket mounted into the network-facing API).
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    environment:
+      CONTAINERS: "1"
+      IMAGES: "1"
+      NETWORKS: "1"
+      POST: "1"
+      DELETE: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+
+  runtime-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.runtime
+    command:
+      ["uvicorn", "agent_runtime.api.app:app", "--host", "0.0.0.0", "--port", "8100"]
+    environment:
+      RUNTIME_BACKEND: redis
+      REDIS_URL: redis://redis:6379/0
+      RUNTIME_SKILLS_DIR: /app/skills
+      TRACE_COLLECTOR_URL: http://runtime-api:8100
+      INNGEST_DEV: "1"
+      INNGEST_BASE_URL: http://inngest:8288
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
+      WORKFLOW_IMAGE: k2-workflow:latest
+      WORKFLOW_NETWORK: k2-workflow-net
+      SANDBOX_TIMEOUT_SECONDS: "600"
+      SANDBOX_CONCURRENCY: "3"
+    env_file: .env
+    volumes:
+      - ./skills:/app/skills:ro
+    ports:
+      - "8100:8100"
+    depends_on:
+      - redis
+      - docker-socket-proxy
+    networks:
+      - default
+      - k2-workflow-net
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+
+networks:
+  # Dedicated network for per-job sandbox containers. Fixed name so the daemon
+  # sees it by this exact name when the API launches a container on it.
+  # redis/inngest are NOT on this network, so sandboxes can't reach them.
+  k2-workflow-net:
+    name: k2-workflow-net
