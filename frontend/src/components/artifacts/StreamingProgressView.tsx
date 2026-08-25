@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useUiStore } from '@/store/uiStore'
-import type { K2TimelineEntry } from '@/types/artifact'
+import type { ValidationTimelineEntry } from '@/types/artifact'
 
 const TOOL_LABELS: Record<string, string> = {
   get_available_filters: 'Discovering filters',
@@ -29,7 +29,7 @@ function renderInlineMarkdown(text: string) {
 
 interface Props {
   streamingText?: string
-  streamingTimeline?: K2TimelineEntry[]
+  streamingTimeline?: ValidationTimelineEntry[]
   streamingToolStatus?: { tool: string; status: 'running' | 'done' } | null
   status?: 'running' | 'completed' | 'failed'
   error?: string

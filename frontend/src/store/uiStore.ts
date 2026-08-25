@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ClarificationQuestion, K2TimelineEntry } from '@/types/api'
+import type { ClarificationQuestion, ValidationTimelineEntry } from '@/types/api'
 import type { ProcessPayload, ResearchArtifact } from '@/types/artifact'
 import type { StrategyConfig } from '@/types/strategy'
 
@@ -65,7 +65,7 @@ interface UiState {
   clarification?: ClarificationState
   chat: ChatMessage[]
   streamingText: string
-  streamingTimeline: K2TimelineEntry[]
+  streamingTimeline: ValidationTimelineEntry[]
   streamingToolStatus: { tool: string; status: 'running' | 'done' } | null
   streamingIntent: string | null
   analysisStages: AnalysisStage[]
@@ -83,7 +83,7 @@ interface UiState {
   setHasStartedSession: (hasStartedSession: boolean) => void
   setIsPromptPending: (isPromptPending: boolean) => void
   appendStreamingText: (delta: string) => void
-  addStreamingTimelineEntry: (entry: K2TimelineEntry) => void
+  addStreamingTimelineEntry: (entry: ValidationTimelineEntry) => void
   setStreamingToolStatus: (status: { tool: string; status: 'running' | 'done' } | null) => void
   setStreamingIntent: (intent: string | null) => void
   finalizeStreaming: () => void

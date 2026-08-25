@@ -20,14 +20,14 @@ class TopMover(BaseModel):
     returnPct: float
 
 
-class K2TimelineEntry(BaseModel):
+class ValidationTimelineEntry(BaseModel):
     label: str
     content: str | None = None
 
 
 class DataExplorationPayload(BaseModel):
     message: str
-    k2Timeline: list[K2TimelineEntry] | None = None
+    validationTimeline: list[ValidationTimelineEntry] | None = None
     metrics: list[Metric]
     priceTrend: list[ChartPoint]
     returnsDistribution: list[ChartPoint]

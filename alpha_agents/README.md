@@ -32,9 +32,9 @@ backend runtime end-to-end across:
     - `WS /api/chat/ws`
 - `api/routes/chat.py`
   - Primary synchronous chat endpoint.
-  - Delegates to `K2QuantAgent.chat(...)`.
+  - Delegates to `ValidationTeamAgent.chat(...)`.
 - `api/routes/chat_ws.py`
-  - WebSocket endpoint that streams events from `K2QuantAgent.chat_stream(...)`.
+  - WebSocket endpoint that streams events from `ValidationTeamAgent.chat_stream(...)`.
 - `api/routes/run_strategy.py`
   - Direct backtest execution endpoint (bypasses LLM chat loop).
   - Returns backtest artifact wrapped in `ChatResponse`.
@@ -46,7 +46,7 @@ backend runtime end-to-end across:
 ### `alpha_agents/agent/`
 
 - `agent/orchestrator.py`
-  - Main orchestrator (`K2QuantAgent`) for both sync and streaming chat flows.
+  - Main orchestrator (`ValidationTeamAgent`) for both sync and streaming chat flows.
   - Responsibilities:
     1. classify intent
     2. run tool loop (structured tool calls or K2 `FN_CALL=True` format)
@@ -141,7 +141,7 @@ backend runtime end-to-end across:
 ### 1) `POST /api/chat` (sync request/response)
 
 1. Frontend sends `{ session_id, message }`.
-2. API route calls `K2QuantAgent.chat(session_id, message)`.
+2. API route calls `ValidationTeamAgent.chat(session_id, message)`.
 3. Agent classifies intent from recent session context.
 4. Agent runs iterative tool loop:
    - prompts model with intent-specific system prompt + chat history

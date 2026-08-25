@@ -10,7 +10,7 @@ from alpha_agents.agent.constants import (
     SUMMARIZE_THRESHOLD,
 )
 from alpha_agents.agent.models import SessionState
-from alpha_agents.agent.orchestrator import K2QuantAgent
+from alpha_agents.agent.orchestrator import ValidationTeamAgent
 from alpha_agents.agent.prompts import CLASSIFICATION_PROMPT, INTENT_PROMPTS
 from alpha_agents.agent.session import Session
 from alpha_agents.agent.timeline import (
@@ -180,7 +180,7 @@ def test_chat_attaches_timeline_for_captured_artifacts(
     response,
     timeline_entry,
 ):
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     agent._sessions = {}
     agent.llm = object()
     pre_session = Session()
@@ -196,12 +196,12 @@ def test_chat_attaches_timeline_for_captured_artifacts(
     )
 
     monkeypatch.setattr(
-        K2QuantAgent,
+        ValidationTeamAgent,
         "_classify_intent",
         lambda self, _message, _session: intent,
     )
     monkeypatch.setattr(
-        K2QuantAgent,
+        ValidationTeamAgent,
         "_agentic_loop",
         lambda self, _messages, _intent, _session: (
             response,
@@ -214,24 +214,24 @@ def test_chat_attaches_timeline_for_captured_artifacts(
     assert result.message == response
     assert result.data is not None
     assert result.data.type == artifact_type
-    assert "k2Timeline" in result.data.payload
-    assert result.data.payload["k2Timeline"][0]["label"] == "Classify User Intent"
-    assert result.data.payload["k2Timeline"][0]["content"] == intent.value
-    assert result.data.payload["k2Timeline"][1]["label"] == timeline_entry["label"]
+    assert "validationTimeline" in result.data.payload
+    assert result.data.payload["validationTimeline"][0]["label"] == "Classify User Intent"
+    assert result.data.payload["validationTimeline"][0]["content"] == intent.value
+    assert result.data.payload["validationTimeline"][1]["label"] == timeline_entry["label"]
 
 
 def test_chat_does_not_parse_artifact_from_final_text(monkeypatch):
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     agent._sessions = {}
     agent.llm = object()
 
     monkeypatch.setattr(
-        K2QuantAgent,
+        ValidationTeamAgent,
         "_classify_intent",
         lambda self, _message, _session: ArtifactType.DATA_EXPLORATION,
     )
     monkeypatch.setattr(
-        K2QuantAgent,
+        ValidationTeamAgent,
         "_agentic_loop",
         lambda self, _messages, _intent, _session: (
             _MOCK_JSON,
@@ -246,7 +246,7 @@ def test_chat_does_not_parse_artifact_from_final_text(monkeypatch):
 
 
 def test_build_messages():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     session = Session()
     session.history.add_user_message("Hello")
     session.history.add_ai_message("Hi there")
@@ -278,14 +278,14 @@ def test_classification_prompt_prioritizes_post_backtest_analysis():
 
 
 def test_redirect_intent_backtest_to_strategy_plan_when_no_strategy():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     session = Session()
     result = agent._redirect_intent(ArtifactType.BACKTEST, session)
     assert result == ArtifactType.STRATEGY_PLAN
 
 
 def test_redirect_intent_keeps_backtest_when_strategy_exists():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     session = Session()
     session.state.last_strategy_config = {
         "entry_rule": "SMA(20) > SMA(50)",
@@ -297,7 +297,7 @@ def test_redirect_intent_keeps_backtest_when_strategy_exists():
 
 
 def test_redirect_intent_does_not_affect_other_intents():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     session = Session()
     for intent in (
         ArtifactType.DATA_EXPLORATION,
@@ -308,14 +308,14 @@ def test_redirect_intent_does_not_affect_other_intents():
 
 
 def test_redirect_post_backtest_to_strategy_plan_when_no_session_state():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     session = Session()
     result = agent._redirect_intent(ArtifactType.POST_BACKTEST_ANALYSIS, session)
     assert result == ArtifactType.STRATEGY_PLAN
 
 
 def test_redirect_post_backtest_to_backtest_when_strategy_exists():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     session = Session()
     session.state.last_strategy_config = {
         "entry_rule": "SMA(20) > SMA(50)",
@@ -327,7 +327,7 @@ def test_redirect_post_backtest_to_backtest_when_strategy_exists():
 
 
 def test_redirect_post_backtest_keeps_when_store_exists():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     session = Session()
     session.state.analysis_store = AnalysisStore()
     result = agent._redirect_intent(ArtifactType.POST_BACKTEST_ANALYSIS, session)
@@ -336,7 +336,7 @@ def test_redirect_post_backtest_keeps_when_store_exists():
 
 def test_chat_post_backtest_analysis_delegates_to_pipeline(monkeypatch):
     """Sync chat with POST_BACKTEST_ANALYSIS intent delegates to pipeline."""
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     agent.llm = MagicMock()
 
     session = Session()
@@ -367,7 +367,7 @@ def test_chat_post_backtest_analysis_delegates_to_pipeline(monkeypatch):
 @pytest.mark.asyncio
 async def test_chat_stream_post_backtest_analysis_delegates_to_pipeline(monkeypatch):
     """Streaming chat with POST_BACKTEST_ANALYSIS yields pipeline events + artifact."""
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     agent.llm = MagicMock()
     agent._sessions = {}
     agent._current_session = None
@@ -378,7 +378,7 @@ async def test_chat_stream_post_backtest_analysis_delegates_to_pipeline(monkeypa
     agent._sessions["test-sid"] = session
 
     monkeypatch.setattr(
-        "alpha_agents.agent.orchestrator.K2QuantAgent._aclassify_intent",
+        "alpha_agents.agent.orchestrator.ValidationTeamAgent._aclassify_intent",
         AsyncMock(return_value=ArtifactType.POST_BACKTEST_ANALYSIS),
     )
 
@@ -405,7 +405,7 @@ async def test_chat_stream_post_backtest_analysis_delegates_to_pipeline(monkeypa
 
 def test_chat_post_backtest_analysis_records_history():
     """After pipeline runs, message and narrative are added to session history."""
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     agent.llm = MagicMock()
 
     session = Session()
@@ -431,7 +431,7 @@ def test_chat_post_backtest_analysis_records_history():
 
 
 def test_build_messages_includes_active_context():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     session = Session()
     session.state.last_backtest_summary = {
         "Total Return": "+23.4%",
@@ -456,7 +456,7 @@ def test_build_messages_includes_active_context():
 
 
 def test_build_messages_no_context_on_fresh_session():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     session = Session()
     messages = agent._build_messages(ArtifactType.GENERAL, session, "hello")
     assert messages[0]["content"] == INTENT_PROMPTS[ArtifactType.GENERAL]
@@ -496,7 +496,7 @@ def test_get_tool_step_label(tool_name: str, expected_label: str):
 
 
 def test_agentic_loop_enforces_price_summary_for_data_exploration(monkeypatch):
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     agent.llm = object()
 
     responses = iter(
@@ -553,7 +553,7 @@ def test_agentic_loop_enforces_price_summary_for_data_exploration(monkeypatch):
 
 
 def test_agentic_loop_does_not_enforce_price_summary_for_general(monkeypatch):
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     agent.llm = object()
 
     def fake_invoke(*_args, **_kwargs):
@@ -616,7 +616,7 @@ _MOCK_BACKTEST_JSON = json.dumps(
 
 
 def test_agentic_loop_captures_strategy_plan_artifact(monkeypatch):
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     agent.llm = object()
 
     responses = iter(
@@ -669,7 +669,7 @@ def test_agentic_loop_captures_strategy_plan_artifact(monkeypatch):
 
 
 def test_agentic_loop_captures_backtest_artifact(monkeypatch):
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     agent.llm = object()
 
     responses = iter(
@@ -728,7 +728,7 @@ def test_agentic_loop_captures_backtest_artifact(monkeypatch):
 
 
 def test_process_tool_result_data_exploration():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     result, artifact = agent._process_tool_result(
         "get_price_summary",
         _MOCK_TOOL_ONLY_JSON,
@@ -743,7 +743,7 @@ def test_process_tool_result_data_exploration():
 
 
 def test_process_tool_result_strategy_plan():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     result, artifact = agent._process_tool_result(
         "plan_strategy",
         _MOCK_PLAN_STRATEGY_JSON,
@@ -760,7 +760,7 @@ def test_process_tool_result_strategy_plan():
 
 
 def test_process_tool_result_backtest():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     result, artifact = agent._process_tool_result(
         "run_backtest",
         _MOCK_BACKTEST_JSON,
@@ -781,7 +781,7 @@ def test_process_tool_result_backtest():
 
 
 def test_process_tool_result_no_match():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     result, artifact = agent._process_tool_result(
         "get_symbols",
         '{"symbols": ["AAPL"]}',
@@ -818,7 +818,7 @@ async def _collect_events(agent, session_id, message):
 
 
 def _make_agent_no_init():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     agent._sessions = {}
     agent.llm = object()
     return agent
@@ -831,7 +831,7 @@ async def test_chat_stream_general_reply(monkeypatch):
     async def fake_classify(self, _msg, _sess):
         return ArtifactType.GENERAL
 
-    monkeypatch.setattr(K2QuantAgent, "_aclassify_intent", fake_classify)
+    monkeypatch.setattr(ValidationTeamAgent, "_aclassify_intent", fake_classify)
 
     async def fake_astream(*_args, **_kwargs):
         yield _MockChunk(content="Hello world")
@@ -860,7 +860,7 @@ async def test_chat_stream_tool_call_flow(monkeypatch):
     async def fake_classify(self, _msg, _sess):
         return ArtifactType.DATA_EXPLORATION
 
-    monkeypatch.setattr(K2QuantAgent, "_aclassify_intent", fake_classify)
+    monkeypatch.setattr(ValidationTeamAgent, "_aclassify_intent", fake_classify)
 
     call_count = 0
 
@@ -911,7 +911,7 @@ async def test_chat_stream_fn_call_flow(monkeypatch):
     async def fake_classify(self, _msg, _sess):
         return ArtifactType.STRATEGY_PLAN
 
-    monkeypatch.setattr(K2QuantAgent, "_aclassify_intent", fake_classify)
+    monkeypatch.setattr(ValidationTeamAgent, "_aclassify_intent", fake_classify)
 
     call_count = 0
 
@@ -956,7 +956,7 @@ async def test_chat_stream_error_yields_error_event(monkeypatch):
     async def fake_classify(self, _msg, _sess):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(K2QuantAgent, "_aclassify_intent", fake_classify)
+    monkeypatch.setattr(ValidationTeamAgent, "_aclassify_intent", fake_classify)
 
     events = await _collect_events(agent, "s4", "fail")
     assert len(events) == 1
@@ -971,7 +971,7 @@ async def test_chat_stream_enforces_price_summary(monkeypatch):
     async def fake_classify(self, _msg, _sess):
         return ArtifactType.DATA_EXPLORATION
 
-    monkeypatch.setattr(K2QuantAgent, "_aclassify_intent", fake_classify)
+    monkeypatch.setattr(ValidationTeamAgent, "_aclassify_intent", fake_classify)
 
     call_count = 0
 
@@ -1204,7 +1204,7 @@ def test_record_artifact_unknown_type_does_nothing():
 
 
 def test_chat_records_strategy_plan_in_state(monkeypatch):
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     agent._sessions = {}
     agent.llm = object()
 
@@ -1214,12 +1214,12 @@ def test_chat_records_strategy_plan_in_state(monkeypatch):
     )
 
     monkeypatch.setattr(
-        K2QuantAgent,
+        ValidationTeamAgent,
         "_classify_intent",
         lambda self, _msg, _sess: ArtifactType.STRATEGY_PLAN,
     )
     monkeypatch.setattr(
-        K2QuantAgent,
+        ValidationTeamAgent,
         "_agentic_loop",
         lambda self, _messages, _intent, _session: (
             "Strategy ready.",
@@ -1256,7 +1256,7 @@ async def test_chat_stream_records_backtest_in_state(monkeypatch):
     async def fake_classify(self, _msg, _sess):
         return ArtifactType.BACKTEST
 
-    monkeypatch.setattr(K2QuantAgent, "_aclassify_intent", fake_classify)
+    monkeypatch.setattr(ValidationTeamAgent, "_aclassify_intent", fake_classify)
 
     call_count = 0
 
@@ -1524,7 +1524,7 @@ def test_summarize_history_gracefully_handles_llm_failure(monkeypatch):
 
 
 def test_build_messages_with_summary():
-    agent = K2QuantAgent.__new__(K2QuantAgent)
+    agent = ValidationTeamAgent.__new__(ValidationTeamAgent)
     session = Session()
     session.state.conversation_summary = "User explored tech stocks earlier."
     session.state.summary_cursor = 4

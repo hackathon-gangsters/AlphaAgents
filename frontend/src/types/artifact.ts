@@ -21,13 +21,13 @@ export interface Metric {
   value: string
 }
 
-export interface K2TimelineEntry {
+export interface ValidationTimelineEntry {
   label: string
   content?: string
 }
 
 export interface DataExplorationPayload {
-  k2Timeline?: K2TimelineEntry[]
+  validationTimeline?: ValidationTimelineEntry[]
   metrics: Metric[]
   priceTrend: ChartPoint[]
   returnsDistribution: ChartPoint[]
@@ -36,7 +36,7 @@ export interface DataExplorationPayload {
 }
 
 export interface BacktestPayload {
-  k2Timeline?: K2TimelineEntry[]
+  validationTimeline?: ValidationTimelineEntry[]
   metrics: Metric[]
   equityCurve: ChartPoint[]
   drawdownSeries: ChartPoint[]
@@ -55,7 +55,7 @@ export interface BacktestPayload {
 }
 
 export interface StrategyPlanPayload {
-  k2Timeline?: K2TimelineEntry[]
+  validationTimeline?: ValidationTimelineEntry[]
   status: string
   config: {
     universe: string[]
@@ -185,7 +185,7 @@ export interface ProcessPayload {
   completedAt?: string
   error?: string
   streamingText?: string
-  streamingTimeline?: K2TimelineEntry[]
+  streamingTimeline?: ValidationTimelineEntry[]
   streamingToolStatus?: { tool: string; status: 'running' | 'done' } | null
   analysisStages?: Array<{
     name: string

@@ -142,10 +142,10 @@ Event handling behavior (`src/api/contracts.ts`):
 
 - `intent` -> `setStreamingIntent(payload)`
 - `text_delta` -> `appendStreamingText(payload)`
-- `timeline` -> parse JSON as `K2TimelineEntry` and append
+- `timeline` -> parse JSON as `ValidationTimelineEntry` and append
 - `tool_start` -> parse `{ tool }`, clear streaming text, set running status
 - `tool_end` -> parse `{ tool }`, set done status
-- `artifact` -> parse `ArtifactData`, attach accumulated timeline (`payload.k2Timeline`), add artifact
+- `artifact` -> parse `ArtifactData`, attach accumulated timeline (`payload.validationTimeline`), add artifact
 - `done` -> `finalizeStreaming()`, resolve prompt result with final assistant text
 - `error` -> `finalizeStreaming()`, reject with error
 
@@ -193,10 +193,10 @@ Definitions live in `src/types/artifact.ts`.
 
 - `data_exploration`
   - `metrics[]`, `priceTrend[]`, `returnsDistribution[]`, `volatilitySeries[]`, `topMovers[]`
-  - optional `k2Timeline[]` with `{ label, content? }`
+  - optional `validationTimeline[]` with `{ label, content? }`
 - `strategy_plan`
   - `status`, `config`, `generatedCode`, `preview`
-  - optional `k2Timeline[]` with `{ label, content? }`
+  - optional `validationTimeline[]` with `{ label, content? }`
 - `backtest`
   - `metrics[]`, `equityCurve[]`, `drawdownSeries[]`, `trades[]`, `strategyConfig`, `explanation[]`
 - `diagnostics`
@@ -327,7 +327,7 @@ src/
    - assistant text renders in transcript
    - artifacts appear in left sidebar
    - selecting artifacts updates center view
-   - data exploration artifacts show K2 steps when `k2Timeline` is present
+   - data exploration artifacts show agent steps when `validationTimeline` is present
    - analysis notebook artifacts render block sections (metric/table/chart/text/error/backtest)
 
 Notebook mock validation prompt examples (for mock/contract testing):
