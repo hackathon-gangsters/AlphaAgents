@@ -1,4 +1,4 @@
-# Validation Team API
+# Alpha Agents API
 
 This page describes routes and wire contracts implemented in `alpha_agents/api/` and `alpha_agents/api/schemas.py`. It is a code-facing reference, not a promise of backwards compatibility.
 
@@ -94,9 +94,9 @@ Every server event is a JSON object with a string `type` and a string `payload`:
 ```
 
 | Event type    | Payload encoding / meaning                                                                         |
-| ------------- | -------------------------------------------------------------------------------------------------- | -------- |
+| ------------- | -------------------------------------------------------------------------------------------------- |
 | `intent`      | Artifact-type string after classification and prerequisite redirection.                            |
-| `timeline`    | JSON-encoded `{ "label": string, "content": string                                                 | null }`. |
+| `timeline`    | JSON-encoded `{ "label": string, "content": string \| null }`.                                    |
 | `tool_start`  | JSON-encoded `{ "tool": string, "args": object }`.                                                 |
 | `tool_end`    | JSON-encoded `{ "tool": string, "summary": string }`.                                              |
 | `text_delta`  | A streamed model-text chunk.                                                                       |

@@ -1,6 +1,6 @@
-# Validation Team Technical Documentation
+# Alpha Agents Backend Reference
 
-This directory is the implementation reference for `validation_team/`. It is written
+This directory is the implementation reference for `alpha_agents/`. It is written
 from the code and tests in this repository. When a page conflicts with code,
 schemas, or tests, the executable implementation wins.
 

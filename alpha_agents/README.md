@@ -8,11 +8,12 @@ backend runtime end-to-end across:
 - `alpha_agents/tools/`
 - `alpha_agents/data/`
 - `alpha_agents/backtest/`
+- `alpha_agents/analysis/`
 
 ## Scope
 
 - FastAPI endpoints for REST + WebSocket chat.
-- Agent orchestration around K2 via LangChain/OpenAI-compatible tool calling.
+- Agent orchestration around Gemini via LangChain's OpenAI-compatible client.
 - Intent-based prompt routing and tool-calling loop control.
 - Typed API schemas and streaming event contracts.
 - Timeline entries generated on the backend and returned in artifact payloads.
@@ -29,6 +30,7 @@ backend runtime end-to-end across:
     - `POST /api/chat`
     - `GET /api/health`
     - `POST /api/run-strategy`
+    - `POST /api/run-analysis`
     - `WS /api/chat/ws`
 - `api/routes/chat.py`
   - Primary synchronous chat endpoint.
@@ -49,7 +51,7 @@ backend runtime end-to-end across:
   - Main orchestrator (`ValidationTeamAgent`) for both sync and streaming chat flows.
   - Responsibilities:
     1. classify intent
-    2. run tool loop (structured tool calls or K2 `FN_CALL=True` format)
+    2. run the tool loop (structured calls or the legacy `FN_CALL=True` format)
     3. enforce `get_price_summary` for `data_exploration` before final narrative
     4. capture tool-owned artifacts and attach timeline entries
 - `agent/prompts.py`
@@ -58,12 +60,13 @@ backend runtime end-to-end across:
     - `data_exploration`
     - `strategy_plan`
     - `backtest`
-    - `diagnostics`
+    - `advisor`
+    - `post_backtest_analysis`
     - `general`
   - Code-generation prompt template used by strategy tooling.
 - `agent/utils.py`
   - Tool schema conversion to OpenAI function format.
-  - K2 `FN_CALL` parser.
+  - Legacy text-form `FN_CALL` parser.
   - Tool execution helpers.
   - Retry wrappers for invoke/async invoke/stream.
   - Artifact parsing helper (`build_artifact_from_json`).
@@ -114,7 +117,7 @@ backend runtime end-to-end across:
   - Typed models for strategy config, trades, equity/drawdown series, and
     metrics (`BacktestResult`).
 - `backtest/engine.py`
-  - Core day-by-day long-only simulation engine (`BacktestEngine`):
+  - Core day-by-day long/short simulation engine (`BacktestEngine`):
     - loads bars from `DataQueryWrapper`
     - executes generated signal code per symbol
     - applies buy/sell logic, fees, fill timing, and max positions
@@ -136,6 +139,18 @@ backend runtime end-to-end across:
 - `backtest/results.py`
   - Maps `BacktestResult` to frontend payload shape (`build_backtest_payload`).
 
+### `alpha_agents/analysis/`
+
+- `analysis/store.py`
+  - Holds session-scoped tables, metrics, charts, and analysis artifacts.
+- `analysis/executors.py`
+  - Runs deterministic attribution, drawdown, cost, and robustness diagnostics.
+- `analysis/pipeline.py`
+  - Coordinates model-assisted evidence collection, outlining, narrative, and
+    report compilation after a backtest.
+- `analysis/notebook.py` and `analysis/report.py`
+  - Build the structured notebook/report artifact rendered by the frontend.
+
 ## Core Runtime Flows
 
 ### 1) `POST /api/chat` (sync request/response)
@@ -145,7 +160,7 @@ backend runtime end-to-end across:
 3. Agent classifies intent from recent session context.
 4. Agent runs iterative tool loop:
    - prompts model with intent-specific system prompt + chat history
-   - handles native `tool_calls` or parsed K2 text `FN_CALL=True`
+   - handles native `tool_calls` or parsed text-form `FN_CALL=True`
    - executes mapped tool and appends tool result back into loop
    - for `data_exploration`, enforces at least one `get_price_summary` call
 5. Agent returns:
@@ -182,7 +197,7 @@ Used inside the chat/orchestrator path when intent is `strategy_plan` or
 `backtest`:
 
 1. `plan_strategy` resolves symbols (explicit list or sector/industry filters).
-2. It generates `generate_signals(...)` code via K2 and validates it in the
+2. It generates `generate_signals(...)` code via Gemini and validates it in the
    sandbox.
 3. It dry-runs that code on sample market data.
 4. It returns validated config + generated code for user confirmation.
@@ -234,7 +249,7 @@ The agent tool map is built from `tools.ALL_TOOLS`:
 The orchestrator supports both:
 
 - OpenAI-style structured `tool_calls`
-- K2 text-style:
+- Legacy text style:
   - `FN_CALL=True`
   - `<tool_name>(...)`
 
@@ -281,7 +296,7 @@ The orchestrator supports both:
   - `session_id: string`
   - `message: string`
   - `data: ArtifactData | null`
-    - `type: data_exploration | strategy_plan | backtest | diagnostics | comparison | general`
+    - `type: data_exploration | strategy_plan | backtest | diagnostics | comparison | advisor | general | post_backtest_analysis`
     - `payload: object`
 
 ### `POST /api/run-strategy`
@@ -315,8 +330,10 @@ Loaded from project root `.env` via `alpha_agents/config.py`.
 - `GEMINI_BASE_URL` (default: `https://generativelanguage.googleapis.com/v1beta/openai/`)
 - `GEMINI_MODEL` (default: `gemini-3.6-flash`)
 - `GEMINI_TIMEOUT` (default: `60`)
-- `PARQUET_GLOB` (required for data/query and backtests)
-- `SYMBOLS_CSV` (required for metadata lookup and symbol resolution)
+Market-data paths are project-relative constants in `alpha_agents/config.py`:
+
+- `data/clean/year=*/month=*/*.parquet`
+- `metadata/symbols.csv`
 
 ## Running Locally
 

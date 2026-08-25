@@ -1,6 +1,6 @@
-# Validation Team Product Guide
+# Alpha Agents Product Guide
 
-Validation Team is a chat-driven research workspace for testing and explaining equity
+Alpha Agents is a chat-driven research workspace for testing and explaining equity
 ideas against the market data packaged with this repository. It turns a
 plain-language request into one or more structured research artifacts instead
 of treating the chat response itself as the result.
@@ -77,7 +77,7 @@ shows its named pipeline stages and analysis-tool progress.
 A user can ask, for example, “Show semiconductor stocks from 2020 through
 2024,” or request a specific set of tickers and date range.
 
-Behind the scenes, Validation Team resolves the requested universe from explicit
+Behind the scenes, Alpha Agents resolves the requested universe from explicit
 symbols or from sector, industry, or name filters. It reads daily OHLCV data
 from the local market-data store and produces a data-exploration artifact with:
 
@@ -98,7 +98,7 @@ date range and a stock universe. The universe may be a ticker list or a sector
 or industry filter. The user can also set maximum simultaneous positions, fill
 timing, and a trading-fee percentage.
 
-Validation Team asks the model to express the rules as a `generate_signals` function,
+Alpha Agents asks the model to express the rules as a `generate_signals` function,
 then validates that code and dry-runs it against a small real-data sample. A
 successful plan artifact includes the resolved universe, original rules,
 settings, generated signal code, and a validation preview.
@@ -126,7 +126,7 @@ reported portfolio performance itself.
 
 ### 4. Ask why a backtest behaved as it did
 
-Once a backtest finishes, Validation Team seeds an in-memory analysis store and runs
+Once a backtest finishes, Alpha Agents seeds an in-memory analysis store and runs
 its deterministic core analyses. A follow-up such as “What drove the drawdown?”
 or “How sensitive is this to fees?” can invoke the post-backtest pipeline.
 
@@ -168,10 +168,10 @@ the application owns structured outputs and numerical calculations.
 
 ## Where to Go Deeper
 
-- [Architecture](validation_team/architecture.md) explains how requests and state move
+- [Architecture](backend/architecture.md) explains how requests and state move
   through the system.
-- [API](validation_teamt/api.md) documents HTTP, WebSocket, artifacts, and events.
-- [Agent](validation_team/agent.md) details session context, intent routing, and tool
+- [API](backend/api.md) documents HTTP, WebSocket, artifacts, and events.
+- [Agent](backend/agent.md) details session context, intent routing, and tool
   behavior.
-- [Data](validation_team/data.md), [Backtesting](validation_team/backtesting.md), and
-  [Analysis](validation_team/analysis.md) define the computation behind each workflow.
+- [Data](backend/data.md), [Backtesting](backend/backtesting.md), and
+  [Analysis](backend/analysis.md) define the computation behind each workflow.

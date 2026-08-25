@@ -1,4 +1,4 @@
-# Validation Team Backend Architecture
+# Alpha Agents Backend Architecture
 
 This is an **as-built** description of the Python backend under
 [`alpha_agents/`](../../alpha_agents/). It documents behavior verified from the current
@@ -6,7 +6,7 @@ code, rather than proposed product behavior.
 
 ## System at a Glance
 
-Validation Team turns chat requests and structured strategy requests into one of four
+Alpha Agents turns chat requests and structured strategy requests into one of four
 artifact types:
 
 - `data_exploration`

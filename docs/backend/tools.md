@@ -1,6 +1,6 @@
 # Tool contracts
 
-Validation Team exposes LangChain tools for data exploration and strategy execution. Analysis tools are constructed per analysis session and are not global agent tools.
+Alpha Agents exposes LangChain tools for data exploration and strategy execution. Analysis tools are constructed per analysis session and are not global agent tools.
 
 ## Data exploration
 

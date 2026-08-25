@@ -1,4 +1,4 @@
-# Validation Team agent
+# Conversation Agent
 
 This document records the implemented behavior of `alpha_agents/agent/`. The agent is a manual tool-calling loop around `ChatOpenAI`, configured from `alpha_agents.config` for the Gemini endpoint/model.
 
