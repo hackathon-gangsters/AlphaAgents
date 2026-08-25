@@ -18,6 +18,18 @@ def test_subagent_spec_to_config_defaults_web_tools():
     assert cfg.description == "desc"
     assert cfg.system_instructions == "instr"
     assert cfg.capabilities.enabled_tools == list(WEB_TOOLS)
+    assert cfg.tools == []
+
+
+def test_subagent_spec_supports_custom_tools_without_changing_defaults():
+    def market_tool(symbol: str) -> dict:
+        return {"symbol": symbol}
+
+    cfg = SubagentSpec(
+        "market", "desc", "instr", tools=(), custom_tools=(market_tool,)
+    ).to_config()
+    assert cfg.capabilities.enabled_tools == []
+    assert cfg.tools == [market_tool]
 
 
 def test_build_team_config_derives_allowed_subagents():

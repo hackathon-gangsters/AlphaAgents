@@ -6,7 +6,7 @@ that every agent and data integration is implemented today.
 
 The current application already provides market-data exploration, strategy
 generation, deterministic backtesting, and post-backtest analysis. The durable
-runtime currently registers news/sentiment and fundamental subagents. See the
+runtime currently registers market, news/sentiment, and fundamental subagents. See the
 [product guide](../product-guide.md), [backend architecture](../backend/architecture.md),
 and [agent runtime](../agent-runtime.md) for implemented behavior.
 

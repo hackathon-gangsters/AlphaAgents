@@ -8,18 +8,21 @@ chat, strategy, and backtest path in `alpha_agents/`.
 
 ## Current Team
 
-The runtime currently configures one lead trading-analyst orchestrator and two
-web-enabled subagents:
+The runtime currently configures one lead trading-analyst Research Planner and
+three subagents:
 
 | Agent | Current responsibility |
 | --- | --- |
 | `news_sentiment_analyst` | Finds recent credible news and assesses sentiment |
 | `fundamental_analyst` | Gathers and summarizes recent company fundamentals |
+| `market_analyst` | Uses Yahoo Finance to analyze price, volume, volatility, drawdowns, and moving averages |
 
-The orchestrator delegates to both and synthesizes a cited investment view.
-Market, standalone sentiment, news, macro, and fundamental analysts are part of
-the [target research architecture](design/README.md), but are not all
-registered in the runtime today.
+The Research Planner delegates only to analysts relevant to the request and
+synthesizes their findings. Market-only requests receive a market-regime report;
+broad requests can combine all three analysts. Standalone sentiment, macro, and
+the remaining target-team capabilities are part of the
+[target research architecture](design/README.md), but are not all registered in
+the runtime today.
 
 ## Execution Flow
 
