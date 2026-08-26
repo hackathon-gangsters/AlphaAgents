@@ -1,6 +1,6 @@
 # Validation Team Implementation Plan
 
-**Status: implementation handoff — Phase 0 complete (2026-08-27).**
+**Status: implementation handoff — Phases 0–1 complete (2026-08-27).**
 
 This document turns the target [Validation Team design](validation-team.md)
 into a file-by-file implementation plan for the current `agent_runtime`.
@@ -14,8 +14,8 @@ product behavior and this document owns the recommended implementation order.
 
 ## Implementation Status and Next Handoff
 
-Phase 0 is complete. The next agent should begin **Phase 1 — Runtime-owned
-backtest package**; do not add planner or investigator agents yet.
+Phases 0 and 1 are complete. The next agent should begin **Phase 2 — Experiment
+runner and core evidence**; do not add planner or investigator agents yet.
 
 Completed artifacts:
 
@@ -42,12 +42,23 @@ Completed artifacts:
 - `JobSpec.workflow_kind` is an enum with `analyst` as its default and
   `validation` reserved for Phase 7 routing. Existing analyst job submission
   and execution are therefore unchanged.
+- `agent_runtime/backtest` is a standalone package with strict engine/result
+  contracts, normalized/hashable market snapshots, in-memory and Yahoo Finance
+  providers, parameterized strategy execution, deterministic next-open
+  simulation, explicit accounting series, and metrics with unit-bearing names.
+  It imports nothing from `alpha_agents`.
+- The strategy sandbox requires `generate_signals(data, parameters)`, rejects
+  obvious future-looking expressions, enforces prefix invariance under a
+  wall-clock and per-process memory limit, and accepts either explicit signal
+  strings or long-only boolean signals.
+- `agent_runtime/tests/test_backtest_engine.py` verifies deterministic
+  in-memory execution, terminal fee accounting, symbol-specific next-trading
+  dates, look-ahead rejection, and one-call stable Yahoo normalization.
 
 Still deliberately absent:
 
-- `agent_runtime/backtest` and any runtime import of `alpha_agents`;
-- a registered `run_validation_experiment` tool, market-data acquisition, or
-  experiment execution;
+- a registered `run_validation_experiment` tool or validation experiment
+  execution;
 - validation-team subagent registration and workflow routing; and
 - validation evidence, verdict, report, or result-envelope models.
 
@@ -708,6 +719,11 @@ Acceptance criteria:
 
 **Goal:** reproduce the useful old-engine behavior without an `alpha_agents`
 runtime dependency.
+
+**Status: complete (2026-08-27).** The runtime-owned package and its tests are
+implemented. It intentionally supports equal-weight sizing in engine version
+1; inverse-volatility remains an explicit unsupported execution mode rather
+than silently changing a frozen portfolio assumption.
 
 Work:
 
