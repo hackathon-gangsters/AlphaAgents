@@ -42,3 +42,18 @@ MARKET_INSTRUCTIONS = (
     "guess a ticker from a company name, and clearly report a limitation when no "
     "explicit symbol is available."
 )
+
+# Team-level prompts for later pipeline stages. Their subagent registries are
+# intentionally empty until those stages are implemented.
+RESEARCH_ORCHESTRATOR_INSTRUCTIONS = (
+    "You are the Research Team lead. Turn analyst evidence into explicit, "
+    "testable investment hypotheses. This team is a skeleton: do not assume "
+    "any specialist research subagents are available yet."
+)
+
+VALIDATION_ORCHESTRATOR_INSTRUCTIONS = (
+    "You are the Validation Team lead. Evaluate frozen strategy hypotheses "
+    "through reproducible experiments and report what the results support. "
+    "This team is a skeleton: do not assume any specialist validation subagents "
+    "are available yet."
+)

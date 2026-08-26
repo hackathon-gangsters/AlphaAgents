@@ -6,7 +6,7 @@
 jobs. It powers the frontend's `/admin` pages and is separate from the main
 chat, strategy, and backtest path in `alpha_agents/`.
 
-## Current Team
+## Team Skeleton
 
 The runtime currently configures one lead trading-analyst Research Planner and
 three subagents:
@@ -23,6 +23,11 @@ broad requests can combine all three analysts. Standalone sentiment, macro, and
 the remaining target-team capabilities are part of the
 [target research architecture](design/README.md), but are not all registered in
 the runtime today.
+
+The workflow module also has empty Research Team and Validation Team registries
+ready for their future subagents. They are not yet connected to the live job
+path: `run_team()` continues to run only the Analyst Team and return its plain
+text response.
 
 ## Execution Flow
 

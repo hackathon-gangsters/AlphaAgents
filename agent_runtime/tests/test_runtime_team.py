@@ -93,3 +93,13 @@ def test_orchestrator_prompt_routes_to_relevant_analysts():
     assert "only the analysts relevant" in prompt
     assert "market_analyst" in prompt
     assert "Wait for every selected analyst" in prompt
+
+
+def test_research_and_validation_team_skeletons_have_no_subagents():
+    research = team.build_research_team_config()
+    validation = team.build_validation_team_config()
+
+    for config in (research, validation):
+        assert config.subagents == []
+        assert config.capabilities.enable_subagents is True
+        assert config.capabilities.allowed_subagents == []
