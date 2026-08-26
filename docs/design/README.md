@@ -53,11 +53,12 @@ flowchart TB
         VO[Validation Orchestrator]
         EP[Experiment Planner]
         BT[[run_validation_experiment]]
-        ER[(Frozen Spec + Result)]
+        ER[(Frozen Spec + ValidationEvidence)]
         PI[Performance Investigator]
         RI[Risk Investigator]
         RBI[Robustness Investigator]
         VV[Validation Verdict]
+        VRC[[compile_validation_report]]
     end
 
     FR[Final Report]
@@ -81,7 +82,8 @@ flowchart TB
     PI --> VV
     RI --> VV
     RBI --> VV
-    VV --> FR
+    ER --> VRC
+    VV --> VRC --> FR
 ```
 
 The Validation Orchestrator owns four subagents: the Experiment Planner and the
@@ -92,6 +94,30 @@ completed result to the three investigators and synthesizes their reports into
 the final validation verdict. The diagram shows the resulting data flow without
 drawing return arrows back into the same orchestrator node; the detailed team
 design shows the delegate-and-return sequence.
+
+The experiment tool produces one typed `ValidationEvidence` object with
+`performance`, `risk`, and `robustness` sections. Each investigator receives a
+compact projection of only its relevant section plus the shared experiment
+summary. The core evidence is frozen, while narrow investigator tools may append
+typed derived analyses such as attribution, rolling performance, drawdown
+episodes, or variant comparisons. The complete evidence stays in workflow
+memory for validation and report rendering. Only the Experiment Planner can
+execute a backtest, and verdict-affecting strategy variants must be frozen in
+the experiment specification before execution.
+
+Investigators return a small set of conclusions backed by exact field paths
+such as `performance.metrics.total_return_pct` or
+`risk.drawdown_series`. They do not choose chart types or construct chart
+specifications. After the Validation Orchestrator produces the verdict,
+deterministic report-compilation code validates those paths and uses a fixed
+mapping to turn the referenced evidence into a chart, metric card, or table.
+This keeps the agents focused on interpretation while giving the user a visual,
+traceable path from each conclusion to its underlying numbers.
+
+Planning, execution, and investigator failures use bounded retries. Execution
+retries are idempotent and always reuse the same frozen specification; exhausted
+planning or execution retries produce `INSUFFICIENT EVIDENCE` rather than
+launching investigators with incomplete results.
 
 ## Team Documentation
 
@@ -129,7 +155,16 @@ without reinterpreting the original discussion.
 
 Agents decide what to investigate and interpret the outputs. Deterministic code
 handles returns, volatility, drawdowns, financial ratios, parameter sweeps, and
-backtests.
+backtests. Shared calculation functions own the mathematics; narrow tool
+wrappers let investigators select relevant follow-up analyses without accepting
+raw data or arbitrary code from the model.
+
+### Conclusions reference evidence; code chooses the view
+
+Material conclusions contain field-level evidence references rather than
+model-generated chart specifications. Deterministic report code resolves those
+references through a small fixed mapping to charts, metric cards, or tables. A
+visualization presents existing evidence; it never creates new evidence.
 
 ### Evidence before strategy
 
