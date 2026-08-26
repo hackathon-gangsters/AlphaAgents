@@ -14,8 +14,8 @@ import pandas as pd
 import yfinance as yf
 from pydantic import Field, field_validator, model_validator
 
+from agent_runtime.backtest.contracts import MarketDataRequest
 from agent_runtime.backtest.models import FrozenBacktestModel
-from agent_runtime.workflow.validation.models import MarketDataRequest
 
 _PRICE_FIELDS = {"Open", "High", "Low", "Close", "Adj Close", "Volume"}
 

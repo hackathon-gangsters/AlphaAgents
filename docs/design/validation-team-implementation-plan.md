@@ -1,6 +1,6 @@
 # Validation Team Implementation Plan
 
-**Status: implementation handoff — Phases 0–1 complete (2026-08-27).**
+**Status: implementation handoff — Phases 0–2 complete (2026-08-27).**
 
 This document turns the target [Validation Team design](validation-team.md)
 into a file-by-file implementation plan for the current `agent_runtime`.
@@ -14,8 +14,8 @@ product behavior and this document owns the recommended implementation order.
 
 ## Implementation Status and Next Handoff
 
-Phases 0 and 1 are complete. The next agent should begin **Phase 2 — Experiment
-runner and core evidence**; do not add planner or investigator agents yet.
+Phases 0–2 are complete. The next agent should begin **Phase 3 — Pure
+calculations and job-local context**; do not add validation agents yet.
 
 Completed artifacts:
 
@@ -54,13 +54,22 @@ Completed artifacts:
 - `agent_runtime/tests/test_backtest_engine.py` verifies deterministic
   in-memory execution, terminal fee accounting, symbol-specific next-trading
   dates, look-ahead rejection, and one-call stable Yahoo normalization.
+- `agent_runtime/workflow/validation/experiment.py` validates frozen specs,
+  acquires and validates exactly one provider snapshot, executes the baseline,
+  benchmark, and every preregistered variant, and maps the completed runs into
+  immutable core evidence. It retries transient execution failures against the
+  same snapshot and returns structured insufficient evidence without partial
+  core results when the retry budget is exhausted.
+- `ValidationExperimentRunner` owns job-local `(experiment_id, spec_hash)`
+  idempotency. `agent_runtime/tests/test_validation_experiment.py` covers
+  one-snapshot execution, independently calculated benchmark and variant
+  metrics, idempotency collisions, retries, and structured exhaustion.
 
 Still deliberately absent:
 
-- a registered `run_validation_experiment` tool or validation experiment
-  execution;
 - validation-team subagent registration and workflow routing; and
-- validation evidence, verdict, report, or result-envelope models.
+- derived investigator calculations, verdict, report, or result-envelope
+  models.
 
 Verification completed after Phase 0:
 
@@ -762,6 +771,13 @@ Acceptance criteria:
 
 **Goal:** implement the deterministic center of the Validation Team before
 adding investigators.
+
+**Status: complete (2026-08-27).** The runner and its core evidence contracts
+are implemented in `agent_runtime/workflow/validation/experiment.py` and
+`models.py`. The backtest engine accepts a snapshot containing the union of
+strategy and benchmark symbols and a compatible frozen subperiod window, so no
+variant causes a second data download. Offline tests cover the full run set,
+idempotency, retry reuse, and structured incomplete results.
 
 Work:
 

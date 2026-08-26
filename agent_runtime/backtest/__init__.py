@@ -5,6 +5,7 @@ code supplies a frozen experiment and market-data snapshot; this package
 validates and executes the numerical portion of that experiment.
 """
 
+from agent_runtime.backtest.contracts import MarketDataRequest
 from agent_runtime.backtest.data import (
     HistoricalDataProvider,
     InMemoryHistoricalDataProvider,
@@ -25,7 +26,6 @@ from agent_runtime.backtest.models import (
     Side,
     Signal,
 )
-from agent_runtime.workflow.validation.models import MarketDataRequest
 
 __all__ = [
     "ENGINE_VERSION",

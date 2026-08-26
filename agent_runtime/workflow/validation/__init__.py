@@ -1,13 +1,23 @@
-"""Typed contracts for the Validation Team workflow.
+"""Typed contracts and deterministic execution for the Validation Team."""
 
-The deterministic engine and agent orchestration are introduced in later
-phases.  This package begins with the contracts they share.
-"""
-
+from agent_runtime.workflow.validation.experiment import (
+    ValidationExperimentRunner,
+    run_validation_experiment,
+    validate_experiment_spec,
+)
 from agent_runtime.workflow.validation.models import (
     ExperimentSpec,
     FrozenHypothesis,
     InvestigatorReport,
+    ValidationExperimentResult,
 )
 
-__all__ = ["ExperimentSpec", "FrozenHypothesis", "InvestigatorReport"]
+__all__ = [
+    "ExperimentSpec",
+    "FrozenHypothesis",
+    "InvestigatorReport",
+    "ValidationExperimentResult",
+    "ValidationExperimentRunner",
+    "run_validation_experiment",
+    "validate_experiment_spec",
+]

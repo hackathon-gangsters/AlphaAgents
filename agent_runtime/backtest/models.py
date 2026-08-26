@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from agent_runtime.workflow.validation.models import MarketDataRequest
+from agent_runtime.backtest.contracts import MarketDataRequest
 
 ENGINE_VERSION = "validation-engine-v1"
 

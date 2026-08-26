@@ -103,17 +103,9 @@ class BacktestEngine:
     def _validate_snapshot(
         self, config: FrozenBacktestConfig, snapshot: MarketDataSnapshot
     ) -> None:
-        if snapshot.request != config.market_data:
+        if not _snapshot_can_supply(config, snapshot):
             raise ValueError(
-                "MarketDataSnapshot request does not match frozen backtest config."
-            )
-        unexpected = sorted(
-            {bar.symbol for bar in snapshot.bars} - set(config.universe)
-        )
-        if unexpected:
-            raise ValueError(
-                "MarketDataSnapshot includes symbols outside the configured universe: "
-                + ", ".join(unexpected)
+                "MarketDataSnapshot cannot supply the frozen backtest config."
             )
 
     def _execute_strategy(
@@ -278,6 +270,33 @@ class BacktestEngine:
         if absent:
             warnings.append("No bars were available for: " + ", ".join(absent))
         return equity_curve, portfolio_values, trades, warnings
+
+
+def _snapshot_can_supply(
+    config: FrozenBacktestConfig, snapshot: MarketDataSnapshot
+) -> bool:
+    """Check a snapshot can service this run without another download.
+
+    Variants use an identical request. A preregistered subperiod instead uses
+    a narrower test window while sharing the original snapshot and its warmup
+    history. Provider semantics must still be identical, and the requested
+    subperiod must be contained in the acquired window.
+    """
+    source = snapshot.request
+    requested = config.market_data
+    same_semantics = (
+        source.provider == requested.provider
+        and source.interval == requested.interval
+        and source.auto_adjust == requested.auto_adjust
+        and source.actions == requested.actions
+        and source.repair == requested.repair
+        and source.prepost == requested.prepost
+    )
+    return (
+        same_semantics
+        and source.test_start_date <= requested.test_start_date
+        and requested.test_end_date <= source.test_end_date
+    )
 
 
 def _bars_frame(
