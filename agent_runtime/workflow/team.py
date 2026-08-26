@@ -13,8 +13,13 @@ from agent_runtime.workflow.agents import (
     build_team_config,
     run_agent,
 )
+from agent_runtime.workflow.market_tools import (
+    calculate_market_metrics,
+    get_market_snapshot,
+)
 from agent_runtime.workflow.prompts import (
     FUNDAMENTAL_INSTRUCTIONS,
+    MARKET_INSTRUCTIONS,
     NEWS_INSTRUCTIONS,
     ORCHESTRATOR_INSTRUCTIONS,
 )
@@ -31,6 +36,13 @@ SUBAGENTS = [
         name="fundamental_analyst",
         description="Analyzes an asset's fundamentals.",
         instructions=FUNDAMENTAL_INSTRUCTIONS,
+    ),
+    SubagentSpec(
+        name="market_analyst",
+        description="Analyzes an asset's price, volume, volatility, and drawdowns.",
+        instructions=MARKET_INSTRUCTIONS,
+        tools=(),
+        custom_tools=(get_market_snapshot, calculate_market_metrics),
     ),
 ]
 

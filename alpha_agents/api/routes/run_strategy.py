@@ -65,7 +65,7 @@ async def run_strategy(request: RunStrategyRequest) -> ChatResponse:
         )
 
         payload = build_backtest_payload(result)
-        payload["k2Timeline"] = recorder.build()
+        payload["validationTimeline"] = recorder.build()
 
         artifact_data = ArtifactData(type=ArtifactType.BACKTEST, payload=payload)
 

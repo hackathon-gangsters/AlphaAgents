@@ -10,7 +10,7 @@ orchestrator instructions + ``build_team_config(...)`` + ``run_agent(...)``.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -37,6 +37,7 @@ class SubagentSpec:
     tools: Sequence[types.BuiltinTools] = field(
         default_factory=lambda: tuple(WEB_TOOLS)
     )
+    custom_tools: Sequence[Callable[..., Any]] = field(default_factory=tuple)
 
     def to_config(self) -> types.SubagentConfig:
         return types.SubagentConfig(
@@ -44,6 +45,7 @@ class SubagentSpec:
             description=self.description,
             system_instructions=self.instructions,
             capabilities=types.SubagentCapabilities(enabled_tools=list(self.tools)),
+            tools=list(self.custom_tools),
         )
 
 

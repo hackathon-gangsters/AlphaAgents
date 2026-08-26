@@ -70,7 +70,7 @@ export interface StreamEvent {
   payload: string
 }
 
-export interface K2TimelineEntry {
+export interface ValidationTimelineEntry {
   label: string
   content?: string
 }

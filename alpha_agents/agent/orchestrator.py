@@ -50,7 +50,7 @@ from alpha_agents.api.schemas import (
     ArtifactType,
     ChatResult,
     DataExplorationPayload,
-    K2TimelineEntry,
+    ValidationTimelineEntry,
     StreamEvent,
     StreamEventType,
 )
@@ -79,8 +79,8 @@ PRICE_SUMMARY_ENFORCEMENT_MESSAGE = (
 )
 
 
-class K2QuantAgent:
-    """Agent with manual loop supporting K2's FN_CALL tool calling format."""
+class ValidationTeamAgent:
+    """Agent with a manual loop supporting structured and text-form tool calling."""
 
     def __init__(self) -> None:
         self.llm = ChatOpenAI(
@@ -137,7 +137,7 @@ class K2QuantAgent:
             yield StreamEvent(type=StreamEventType.INTENT, payload=intent.value)
             yield StreamEvent(
                 type=StreamEventType.TIMELINE,
-                payload=K2TimelineEntry(
+                payload=ValidationTimelineEntry(
                     label="Classify User Intent", content=intent.value
                 ).model_dump_json(),
             )
@@ -204,7 +204,7 @@ class K2QuantAgent:
 
                         yield StreamEvent(
                             type=StreamEventType.TIMELINE,
-                            payload=K2TimelineEntry(
+                            payload=ValidationTimelineEntry(
                                 label=f"{step_label} Request",
                                 content=build_request_timeline_content(
                                     content, func_args
@@ -231,7 +231,7 @@ class K2QuantAgent:
                         )
                         yield StreamEvent(
                             type=StreamEventType.TIMELINE,
-                            payload=K2TimelineEntry(
+                            payload=ValidationTimelineEntry(
                                 label=f"{step_label} Response",
                                 content=summary,
                             ).model_dump_json(),
@@ -256,7 +256,7 @@ class K2QuantAgent:
 
                     yield StreamEvent(
                         type=StreamEventType.TIMELINE,
-                        payload=K2TimelineEntry(
+                        payload=ValidationTimelineEntry(
                             label=f"{step_label} Request",
                             content=build_request_timeline_content(content, func_args),
                         ).model_dump_json(),
@@ -281,7 +281,7 @@ class K2QuantAgent:
                     )
                     yield StreamEvent(
                         type=StreamEventType.TIMELINE,
-                        payload=K2TimelineEntry(
+                        payload=ValidationTimelineEntry(
                             label=f"{step_label} Response", content=summary
                         ).model_dump_json(),
                     )
@@ -312,7 +312,7 @@ class K2QuantAgent:
                     )
                     yield StreamEvent(
                         type=StreamEventType.TIMELINE,
-                        payload=K2TimelineEntry(
+                        payload=ValidationTimelineEntry(
                             label="Enforce Price Summary Call",
                             content="Data exploration requires "
                             "get_price_summary before final analysis.",
@@ -324,7 +324,7 @@ class K2QuantAgent:
                 final_text = strip_think_tags(content)
                 yield StreamEvent(
                     type=StreamEventType.TIMELINE,
-                    payload=K2TimelineEntry(
+                    payload=ValidationTimelineEntry(
                         label="Generate Final Analysis",
                         content=build_llm_timeline_content(content, final_text),
                     ).model_dump_json(),
@@ -566,7 +566,7 @@ class K2QuantAgent:
     ) -> None:
         timeline_entries = [{"label": "Classify User Intent", "content": intent.value}]
         timeline_entries.extend(timeline)
-        artifact.payload["k2Timeline"] = timeline_entries
+        artifact.payload["validationTimeline"] = timeline_entries
 
     def _redirect_intent(self, intent: ArtifactType, session: Session) -> ArtifactType:
         """Redirect intents when prerequisites are missing."""

@@ -2,7 +2,7 @@ import { env } from '@/config/env'
 import { mockChatAdapter } from '@/api/mockAdapter'
 import { realChatAdapter } from '@/api/realAdapter'
 import { wsClient } from '@/api/wsClient'
-import type { ArtifactData, ChatAdapter, ChatResponse, K2TimelineEntry, PromptResult, StreamEvent } from '@/types/api'
+import type { ArtifactData, ChatAdapter, ChatResponse, ValidationTimelineEntry, PromptResult, StreamEvent } from '@/types/api'
 import { StreamEventType } from '@/types/api'
 import { apiRequest } from '@/api/client'
 import { useUiStore } from '@/store/uiStore'
@@ -168,8 +168,8 @@ function normalizeBacktestPayload(payload: Record<string, unknown>): BacktestPay
       ? [rawExplanation]
       : []
 
-  const rawTimeline = getValue(payload, ['k2Timeline'])
-  const k2Timeline = Array.isArray(rawTimeline)
+  const rawTimeline = getValue(payload, ['validationTimeline'])
+  const validationTimeline = Array.isArray(rawTimeline)
     ? rawTimeline.filter(isRecord).map((entry) => ({
         label: toStringValue(getValue(entry, ['label']), 'Step'),
         content: toStringValue(getValue(entry, ['content'])) || undefined,
@@ -177,7 +177,7 @@ function normalizeBacktestPayload(payload: Record<string, unknown>): BacktestPay
     : undefined
 
   return {
-    k2Timeline,
+    validationTimeline,
     metrics: normalizeMetrics(getValue(payload, ['metrics'])),
     equityCurve: normalizeChartPoints(getValue(payload, ['equityCurve', 'equity_curve'])),
     drawdownSeries: normalizeChartPoints(getValue(payload, ['drawdownSeries', 'drawdown_series'])),
@@ -272,7 +272,7 @@ export function sendMessageStream(message: string): Promise<PromptResult> {
   const store = useUiStore.getState()
 
   return new Promise<PromptResult>((resolve, reject) => {
-    const timelineAccumulator: K2TimelineEntry[] = []
+    const timelineAccumulator: ValidationTimelineEntry[] = []
     let hasStartedProcessArtifact = false
 
     const isAnalysisIntent = () => useUiStore.getState().streamingIntent === 'post_backtest_analysis'
@@ -301,7 +301,7 @@ export function sendMessageStream(message: string): Promise<PromptResult> {
           break
 
         case StreamEventType.TIMELINE: {
-          const entry = JSON.parse(event.payload) as K2TimelineEntry
+          const entry = JSON.parse(event.payload) as ValidationTimelineEntry
           state.addStreamingTimelineEntry(entry)
           timelineAccumulator.push(entry)
           break
@@ -353,7 +353,7 @@ export function sendMessageStream(message: string): Promise<PromptResult> {
           const artifactData = JSON.parse(event.payload) as ArtifactData
           if (artifactData.type !== 'general') {
             const payload = artifactData.payload as Record<string, unknown>
-            payload.k2Timeline = timelineAccumulator
+            payload.validationTimeline = timelineAccumulator
             state.addArtifact(
               buildArtifactFromResponse(artifactData.type as unknown as ArtifactType, payload),
             )

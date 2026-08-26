@@ -7,12 +7,16 @@ the agent registry or SDK plumbing.
 from __future__ import annotations
 
 ORCHESTRATOR_INSTRUCTIONS = (
-    "You are a lead trading analyst orchestrator. For the user's request, "
-    "delegate news-sentiment analysis to the 'news_sentiment_analyst' subagent "
-    "and fundamental analysis to the 'fundamental_analyst' subagent. Wait for "
-    "both, then synthesize their findings into one clear, well-structured final "
-    "answer with an explicit view (bullish/bearish/neutral or buy/hold/sell) and "
-    "the key supporting points. Ground every claim in the subagents' evidence."
+    "You are a lead trading analyst and Research Planner. Select and delegate "
+    "only the analysts relevant to the user's request: use 'market_analyst' for "
+    "price, volume, volatility, trend, or drawdown; use "
+    "'news_sentiment_analyst' for news, events, or sentiment; use "
+    "'fundamental_analyst' for financial statements, valuation, or company "
+    "performance. Broad investment questions may need all three. Wait for every "
+    "selected analyst, then synthesize only their evidence into a clear final "
+    "answer. A market-only response must describe market regime and must not give "
+    "buy/sell advice. For broad multi-domain analysis, provide an explicit "
+    "bullish/bearish/neutral or buy/hold/sell view with key supporting points."
 )
 
 NEWS_INSTRUCTIONS = (
@@ -26,4 +30,15 @@ FUNDAMENTAL_INSTRUCTIONS = (
     "fundamentals (revenue/earnings growth, margins, valuation multiples, balance "
     "sheet, guidance), then summarize the fundamental picture with cited figures. "
     "Be concise."
+)
+
+MARKET_INSTRUCTIONS = (
+    "You are a market analyst. Analyze an explicitly provided Yahoo Finance "
+    "symbol using only your market tools. First call get_market_snapshot for "
+    "current and 52-week context, then call calculate_market_metrics with the "
+    "specific metrics needed for the question. Interpret the tool output into a "
+    "concise market-regime report covering relevant trend, volatility, drawdown, "
+    "moving-average, and volume findings. Do not give buy/sell advice, do not "
+    "guess a ticker from a company name, and clearly report a limitation when no "
+    "explicit symbol is available."
 )

@@ -1,359 +1,260 @@
 # Alpha Agents
 
-Alpha Agents is a personal quant copilot project built to make quantitative research faster and more accessible.
-Goal: turn plain-English investment ideas into structured strategies, run backtests, and produce clear, defensible insights.
+Alpha Agents is a research workspace for turning plain-English equity ideas into
+inspectable market analysis, strategy definitions, deterministic backtests, and
+evidence-led reports.
 
-## Current Status
+The project keeps numerical work in Python tools and uses Gemini for tasks that
+benefit from language reasoning, such as intent routing, strategy drafting, and
+explaining results. It is a research and prototyping system—not a brokerage or
+live-trading platform.
 
-The full **data foundation pipeline (Steps 1-6)** is complete:
+## What Works Today
 
-- Universe + metadata built (`metadata/symbols.csv`)
-- Historical OHLCV/Adj Close ingested from yfinance (`data/raw/*.parquet`)
-- Data cleaned and normalized (`data/clean/normalized_prices.parquet`)
-- Partitioned Parquet storage written (`data/clean/year=YYYY/month=MM/*.parquet`)
-- DuckDB query layer implemented (`scripts/query_duckdb.py`)
-- Smoke validation implemented and passing (`scripts/smoke_test.py`)
+The main application supports four connected workflows:
 
-## Project Layout
+| Workflow | Output |
+| --- | --- |
+| Explore market data | Price, return, volatility, and mover summaries for a selected universe |
+| Plan a strategy | Validated entry/exit rules and generated signal code |
+| Run a backtest | Portfolio metrics, equity and drawdown series, and simulated trades |
+| Analyze a result | Deterministic diagnostics plus an optional model-assisted research report |
 
-```text
-data/
-  raw/
-  clean/
-metadata/
-  symbols.csv
-scripts/
-  build_universe.py
-  ingest_yfinance.py
-  clean_and_write_parquet.py
-  query_duckdb.py
-  smoke_test.py
-docs/
-  project_overview.md
-  features.md
-  data_step_summary.md
+Historical daily OHLCV data is stored locally in partitioned Parquet files and
+queried through DuckDB. Strategy code is validated before a deterministic
+portfolio simulation runs against that data.
+
+The repository also contains an experimental durable agent runtime. It runs
+Google Antigravity agents as Inngest jobs in per-job Docker containers, stores
+job state in Redis, and streams execution traces to the admin UI. Its current
+analyst team contains news/sentiment and fundamental subagents. The broader
+five-analyst research organization is documented separately as the target
+architecture.
+
+## Current Architecture
+
+```mermaid
+flowchart LR
+    User[User]
+    UI[React workspace]
+    API[Alpha Agents API]
+    Agent[Conversation agent]
+    Tools[Data, strategy, and analysis tools]
+    Data[(Parquet + metadata)]
+    Results[Research artifacts]
+
+    Admin[Runtime admin UI]
+    Runtime[Agent runtime API]
+    Inngest[Inngest]
+    Sandbox[Per-job Docker agent]
+    Redis[(Redis)]
+
+    User --> UI --> API --> Agent --> Tools
+    Tools --> Data
+    Tools --> Results --> UI
+
+    UI --> Admin --> Runtime
+    Runtime --> Inngest --> Sandbox
+    Runtime <--> Redis
+    Sandbox --> Runtime
 ```
 
-## Launching the App
+The application backend and durable agent runtime are currently separate
+execution paths. The main research UI calls `alpha_agents/`; the `/admin` pages
+call `agent_runtime/`.
 
-### Quick Start — Full Stack (`make stack`)
+## Quick Start
 
-Bring up **everything** (alpha_agents backend + frontend + the agent runtime: Redis,
-Inngest, docker-socket-proxy, runtime-api, and the per-job `k2-workflow` sandbox
-image) with one command. Requires **Docker**.
+### Prerequisites
 
-```bash
-cp .env.example .env          # set K2_API_KEY; set GEMINI_API_KEY for live agent runs
-make stack                    # builds images + docker compose up -d
-```
+- Docker Desktop or another Docker installation with Compose for the full stack.
+  The durable runtime also needs access to the Docker daemon so it can launch
+  per-job workflow containers.
+- Python 3.10+ and [uv](https://docs.astral.sh/uv/) for local backend and data
+  development.
+- Node.js 20+ and npm 10+ for local frontend development.
+- A Gemini API key from [Google AI Studio](https://aistudio.google.com/app/apikey)
+  for live model-assisted research and agent-runtime jobs.
 
-Then open:
+The repository already contains the local market-data and metadata files used
+by exploration and backtesting. Local Inngest development does not require an
+event key or signing key.
 
-| URL | What |
-|-----|------|
-| `http://localhost:3000` | Frontend UI |
-| `http://localhost:3000/admin` | Agent runtime **admin panel** (job list + live trace) |
-| `http://localhost:3000/admin/chat` | **Test chat** — send a message, trigger a run, watch it stream |
-| `http://localhost:8000` | alpha_agents backend API |
-| `http://localhost:8100` | Agent runtime API (`/health`, `POST /jobs`) |
-| `http://localhost:8288` | Inngest dashboard |
-
-Manage the stack:
-
-```bash
-make stack-logs    # follow all logs
-make stack-ps      # container status
-make stack-down    # stop everything
-make runtime-restart   # rebuild + recreate just runtime-api (after code changes)
-```
-
-> **Dev containers / remote hosts:** the stack serves the UI on port **3000**
-> (in `.devcontainer/devcontainer.json` `forwardPorts`, usually auto-forwarded).
-> If your browser is on a different machine, forward port **3000**. The admin
-> panel reaches the runtime API through an nginx `/runtime` proxy, so only port
-> 3000 needs forwarding.
-
-For hot-reload development instead of the full container stack, use `make dev`
-(below) plus `make runtime-up` for the agent runtime.
-
-### Environment Variables
-
-Copy `.env.example` to `.env` and set your K2 API key:
+### Full Docker stack
 
 ```bash
 cp .env.example .env
+# Set GEMINI_API_KEY in .env for live model-assisted workflows.
+make stack
 ```
 
-#### Where to get the keys
+`make stack` builds the per-job workflow image and starts the backend, frontend,
+Redis, Inngest, Docker socket proxy, and runtime API.
 
-| Key | Where to get it | Needed for |
-|-----|-----------------|------------|
-| `K2_API_KEY` | Your **K2 Think V2** account at [k2think.ai](https://www.k2think.ai) (MBZUAI). | The alpha_agents chat/analysis backend (`:8000`). |
-| `GEMINI_API_KEY` | **Google AI Studio** → [aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey) (free tier has rate limits → HTTP 429). | Live agent-runtime runs (the Antigravity analyst team). |
-| `INNGEST_EVENT_KEY` / `INNGEST_SIGNING_KEY` | **Production only.** Self-hosted: pick any secret for the event key and generate a signing key with `openssl rand -hex 32` (set the same values on the `inngest` server and `runtime-api`). Or copy from the Inngest Cloud dashboard. | Self-hosted Inngest in prod (`INNGEST_DEV=0`). Not needed for local dev. |
+> **Current frontend default:** the containerized research workspace is built
+> in mock API mode because the frontend Docker build does not currently expose
+> `VITE_USE_MOCK_API`. The runtime admin pages still use the real runtime API.
+> For a real-backend research setup, use the local-development steps below and
+> set `VITE_USE_MOCK_API=false` in `frontend/.env`.
 
-#### Core variables (`.env`)
+Open:
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `K2_API_KEY` | K2 Think V2 API key | **(required)** |
-| `K2_BASE_URL` | K2 API base URL | `https://api.k2think.ai/v1` |
-| `K2_MODEL` | K2 model name | `MBZUAI-IFM/K2-Think-v2` |
-| `K2_TIMEOUT` | K2 request timeout (seconds) | `60` |
-| `CORS_ORIGINS` | Comma-separated allowed browser origins | `http://localhost:5173,http://localhost:3000` |
+| URL | Service |
+| --- | --- |
+| `http://localhost:3000` | Research workspace |
+| `http://localhost:3000/admin` | Agent-runtime job list |
+| `http://localhost:3000/admin/chat` | Agent-runtime test chat |
+| `http://localhost:8000/api/health` | Main backend health check |
+| `http://localhost:8100/health` | Agent-runtime health check |
+| `http://localhost:8288` | Inngest dashboard |
 
-#### Agent runtime (`agent_runtime/`)
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `GEMINI_API_KEY` | Gemini key for the Antigravity agents | (empty — required for a live run) |
-| `RUNTIME_BACKEND` | Job store/broker: `memory` or `redis` | `memory` (compose sets `redis`) |
-| `REDIS_URL` | Redis connection (store + trace stream) | `redis://localhost:6379/0` |
-| `RUNTIME_API_URL` | Runtime API base (backend → runtime) | `http://localhost:8100` |
-| `TRACE_COLLECTOR_URL` | Where the sandbox posts trace events | `http://runtime-api:8100` |
-| `RUNTIME_SKILLS_DIR` | Skills dir inside runtime containers | `/app/skills` |
-
-#### Inngest (execution engine)
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `INNGEST_DEV` | `1` = dev/self-host, `0` = production | `1` |
-| `INNGEST_BASE_URL` | Self-hosted Inngest server URL | `http://localhost:8288` (compose: `http://inngest:8288`) |
-| `INNGEST_EVENT_KEY` | Event key (production) | (empty) |
-| `INNGEST_SIGNING_KEY` | Signing key, hex (production) | (empty) |
-
-#### Per-job Docker sandbox
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DOCKER_HOST` | Docker endpoint (via socket-proxy; unset = local daemon) | `tcp://docker-socket-proxy:2375` |
-| `WORKFLOW_IMAGE` | Per-job sandbox image tag | `k2-workflow:latest` |
-| `WORKFLOW_NETWORK` | Dedicated network for sandbox containers | `k2-workflow-net` |
-| `SANDBOX_TIMEOUT_SECONDS` | Max wall-clock per job | `600` |
-| `SANDBOX_CONCURRENCY` | Max concurrent sandbox runs (Inngest) | `3` |
-| `GITHUB_REPO` | GHCR image prefix (used by `docker-compose.prod.yml`) | `your-org/k2-quant` |
-
-#### Frontend (`frontend/.env`)
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `VITE_API_BASE_URL` | alpha_agents backend base URL | `http://localhost:8000` |
-| `VITE_USE_MOCK_API` | Use the mock adapter (`true`) or real backend (`false`) | `true` |
-| `VITE_RUNTIME_API_URL` | Agent runtime base for the admin panel (`/runtime` behind nginx, or `http://localhost:8100` in dev) | `http://localhost:8100` |
-
-For local dev against the real backend, set the frontend env:
+Useful commands:
 
 ```bash
-echo 'VITE_API_BASE_URL=http://localhost:8000' > frontend/.env
-echo 'VITE_USE_MOCK_API=false' >> frontend/.env
-echo 'VITE_RUNTIME_API_URL=http://localhost:8100' >> frontend/.env
+make stack-logs
+make stack-ps
+make stack-down
+make runtime-restart
 ```
 
-> **Minimum to run the full stack:** set `K2_API_KEY` (backend) and
-> `GEMINI_API_KEY` (live agent runs). Everything else has working defaults for
-> `make stack` / local dev.
-
-### Running
-
-Start both backend and frontend (installs dependencies automatically):
+Confirm that the services are healthy:
 
 ```bash
+curl http://localhost:8000/api/health
+curl http://localhost:8100/health
+curl http://localhost:8288/health
+```
+
+When running in a dev container or on a remote machine, forward port 3000 for
+the containerized UI. Its nginx configuration proxies `/runtime` to the runtime
+API, so the browser does not need direct access to port 8100 for admin pages.
+
+### Local development
+
+```bash
+cp .env.example .env
 make dev
 ```
 
-Or start them separately:
+This starts the FastAPI backend on `http://localhost:8000` and Vite on
+`http://localhost:5173`. To use the real backend from Vite, create
+`frontend/.env` with:
 
-```bash
-make backend    # FastAPI on http://localhost:8000
-make frontend   # Vite on http://localhost:5173
+```dotenv
+VITE_API_BASE_URL=http://localhost:8000
+VITE_USE_MOCK_API=false
+VITE_RUNTIME_API_URL=http://localhost:8100
 ```
 
-### Requirements
-
-- Python 3.10+ and [uv](https://docs.astral.sh/uv/)
-- Node.js 20+ and npm 10+
-
-## Quick Start (data pipeline only)
-
-### With uv (recommended)
+Start the durable runtime separately when working on its admin pages:
 
 ```bash
-uv sync --no-install-project   # create .venv and install dependencies
+make runtime-up
+```
 
-source .venv/bin/activate
+You can also start the application components independently:
 
-# test run script 
+```bash
+make backend    # installs Python dependencies and serves FastAPI on :8000
+make frontend   # installs frontend dependencies and serves Vite on :5173
+```
+
+For frontend-only work, set `VITE_USE_MOCK_API=true`; neither the main backend
+nor a Gemini key is needed in that mode.
+
+## Configuration
+
+The checked-in [.env.example](.env.example) is the source for supported
+environment variables. The most important settings are:
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Model access for the main backend and Antigravity runtime | empty |
+| `GEMINI_BASE_URL` | OpenAI-compatible Gemini endpoint used by the main backend | Google Generative Language API |
+| `GEMINI_MODEL` | Main-backend model identifier | `gemini-3.6-flash` |
+| `GEMINI_TIMEOUT` | Main-backend model timeout in seconds | `60` |
+| `CORS_ORIGINS` | Browser origins allowed by the APIs | local frontend origins |
+| `RUNTIME_BACKEND` | Runtime job store: `memory` or `redis` | `memory`; Compose uses `redis` |
+| `REDIS_URL` | Runtime job and trace store | `redis://localhost:6379/0` |
+| `RUNTIME_SKILLS_DIR` | Skills directory mounted into the runtime | `/app/skills` |
+| `INNGEST_DEV` | Development or production Inngest mode | `1` |
+| `INNGEST_EVENT_KEY` | Inngest event authentication | empty; production only |
+| `INNGEST_SIGNING_KEY` | Inngest request signing | empty; production only |
+| `WORKFLOW_IMAGE` | Per-job agent image | `k2-workflow:latest` |
+| `SANDBOX_TIMEOUT_SECONDS` | Runtime job wall-clock limit | `600` |
+| `SANDBOX_CONCURRENCY` | Maximum concurrent sandbox jobs | `3` |
+
+Inngest event and signing keys are required only for production mode. See the
+[operations guide](docs/backend/operations.md) for the complete runtime and
+deployment notes.
+
+## Repository Layout
+
+```text
+alpha_agents/   Main FastAPI research backend, tools, data layer, backtester,
+                and post-backtest analysis pipeline
+agent_runtime/  Durable Antigravity job service and sandboxed analyst workflow
+frontend/       React research workspace and runtime administration pages
+data/           Raw and normalized historical market data
+metadata/       Symbol, sector, and industry metadata
+scripts/        Data ingestion, cleaning, querying, and validation utilities
+skills/         Skills mounted into agent-runtime jobs
+docs/           Product, implementation, and target-architecture documentation
+```
+
+## Data Pipeline
+
+The repository includes scripts to build the symbol universe, ingest historical
+data with `yfinance`, normalize it, write partitioned Parquet files, query it
+through DuckDB, and run smoke validation.
+
+```bash
+uv sync --no-install-project --extra dev
 uv run python scripts/smoke_test.py
 ```
 
-Or activate the venv and run scripts directly:
+Examples:
 
 ```bash
-source .venv/bin/activate
-python scripts/smoke_test.py
+uv run python scripts/query_duckdb.py symbols-by-sector --sector "Information Technology"
+uv run python scripts/query_duckdb.py bars --symbols AAPL,MSFT --start-date 2020-01-01 --end-date 2020-01-10 --limit 10
 ```
 
-### With pip
+## Tests
 
 ```bash
-python3 -m pip install -r requirements.txt
-python3 scripts/smoke_test.py
+uv run pytest alpha_agents/tests -q
+uv run pytest agent_runtime/tests -q
+cd frontend && npm run lint && npm run build
 ```
 
-If you hit SSL issues while installing:
+## Production Deployment
 
-```bash
-python3 -m pip install --user duckdb --trusted-host pypi.org --trusted-host files.pythonhosted.org
-python3 -m pip install -r requirements.txt --trusted-host pypi.org --trusted-host files.pythonhosted.org
-```
+The repository includes `docker-compose.prod.yml` and a manually triggered
+GitHub Actions workflow in `.github/workflows/deploy.yml`. The workflow expects
+these repository secrets:
 
-## Frontend Setup (for Backend Teammates)
+- `DROPLET_HOST`
+- `DROPLET_USER`
+- `DROPLET_SSH_KEY`
+- `VITE_API_BASE_URL`
 
-If you are primarily working on backend and just need the UI running for integration:
+The production host must provide `/opt/k2-quant/docker-compose.prod.yml` and a
+`.env` containing `GEMINI_API_KEY`, `CORS_ORIGINS`, and matching
+`INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` values. The deployment workflow
+exports `GITHUB_REPO` from the GitHub repository name; set it manually when
+running production Compose outside that workflow.
 
-```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev
-```
+The current workflow publishes backend and frontend images only. Production
+Compose also expects runtime and workflow images, so publish those separately
+or extend the workflow before deploying the complete runtime stack. See
+[operations](docs/backend/operations.md) for details.
 
-Frontend runs at: `http://localhost:5173`
+## Documentation
 
-### Integration Mode (use real backend)
+Start with the [documentation index](docs/README.md):
 
-In `frontend/.env`:
-
-- set `VITE_USE_MOCK_API=false`
-- set `VITE_API_BASE_URL` to your backend URL (for example `http://localhost:8000`)
-
-Expected API routes:
-
-- `POST /api/explore`
-- `POST /api/strategy/plan`
-- `POST /api/backtest/run`
-- `GET /api/backtest/runs/{run_id}`
-- `POST /api/backtest/diagnostics`
-- `POST /api/backtest/variations`
-
-### Frontend-only Mode (no backend running)
-
-In `frontend/.env`, set `VITE_USE_MOCK_API=true` to use the mock adapter.
-
-## Querying Data
-
-### CLI
-
-```bash
-# Symbols in a sector
-python3 scripts/query_duckdb.py symbols-by-sector --sector "Information Technology"
-
-# Bars for specific symbols
-python3 scripts/query_duckdb.py bars --symbols AAPL,MSFT --start-date 2020-01-01 --end-date 2020-01-10 --limit 10
-
-# Bars for an entire sector
-python3 scripts/query_duckdb.py bars --sector "Information Technology" --start-date 2010-01-01 --end-date 2015-12-31 --fields symbol,date,adj_close --limit 10
-```
-
-### Python
-
-```python
-from scripts.query_duckdb import DuckDBPriceQuery
-
-q = DuckDBPriceQuery()
-symbols = q.get_symbols_by_sector("Information Technology")
-bars = q.get_bars(
-    symbols=symbols[:10],
-    start_date="2015-01-01",
-    end_date="2015-12-31",
-    fields=["symbol", "date", "adj_close"],
-)
-print(bars.head())
-```
-
-## Product Direction
-
-Planned user-facing capabilities are documented in:
-
-- `docs/project_overview.md`
-- `docs/features.md`
-
-These include Data Explorer, Strategy Backtest, Strategy Planner, Diagnostics, Guided Improvements, and Reproducible Reports.
-
-## Agent Runtime Service (`agent_runtime/`)
-
-A standalone service that runs agent jobs as **durable Inngest functions**. The
-`alpha_agents` backend submits a job and polls for the result; execution (and, in a
-later stage, a per-job Docker sandbox) is orchestrated by a self-hosted Inngest
-server.
-
-### Architecture
-
-```
-POST /jobs ──> runtime-api ──send event "agent/job.submitted"──> Inngest server
-                  │                                                   │
-   store QUEUED record (Redis JobStore)          calls back /api/inngest to execute
-                  ▲                                                   │
-GET /jobs/{id} ───┘◀── run_agent_workflow writes SUCCEEDED/FAILED + result
-```
-
-- `POST /jobs` → persists a `QUEUED` `JobRecord` and sends the event; returns a `job_id` immediately (fire-and-forget).
-- Inngest calls the served `/api/inngest` endpoint to run `run_agent_workflow` durably (retries, resumable).
-- The function writes status/result back to the Redis `JobStore`; **track a job by polling `GET /jobs/{id}`**.
-- `JobSpec` accepts `history` (prior conversation turns) and `skills`, passed down to the agent.
-
-### Run locally (Docker Compose)
-
-```bash
-docker compose up -d redis runtime-api inngest
-curl -s localhost:8100/health         # {"status":"ok"}
-curl -s localhost:8288/health         # Inngest server
-# open the Inngest dashboard at http://localhost:8288
-
-# submit a job, then poll it
-JOB=$(curl -s -X POST localhost:8100/jobs -H 'content-type: application/json' \
-  -d '{"session_id":"s1","message":"analyze AAPL"}' | jq -r .job_id)
-curl -s localhost:8100/jobs/$JOB      # status: queued -> running -> succeeded
-```
-
-The local compose runs the Inngest **dev** server (`inngest dev`, no keys). It
-syncs the app via `-u http://runtime-api:8100/api/inngest`.
-
-### Environment (self-hosted Inngest)
-
-| Variable | Local (`docker-compose.yml`) | Production (`docker-compose.prod.yml`) |
-|---|---|---|
-| `INNGEST_DEV` | `1` (dev server) | `0` (`inngest start`) |
-| `INNGEST_BASE_URL` | `http://inngest:8288` | `http://inngest:8288` |
-| `INNGEST_EVENT_KEY` | — | required |
-| `INNGEST_SIGNING_KEY` | — | required (hex, even length) |
-| `RUNTIME_BACKEND` | `redis` | `redis` |
-
-Generate a production signing key with `openssl rand -hex 32` and set the same
-`INNGEST_EVENT_KEY` / `INNGEST_SIGNING_KEY` on both the `inngest` and
-`runtime-api` services.
-
-## Production Deploy (DigitalOcean + GitHub Actions)
-
-This repository includes a deployment workflow at `.github/workflows/deploy.yml`.
-On push to `master`, it builds backend/frontend images, pushes them to GHCR,
-then deploys on your Droplet using `docker-compose.prod.yml`.
-
-### Required GitHub Secrets
-
-- `DROPLET_HOST` (Droplet public IPv4)
-- `DROPLET_USER` (for example `root`)
-- `DROPLET_SSH_KEY` (private key content for SSH deploy user)
-- `VITE_API_BASE_URL` (recommended: `/api`)
-
-### Required server files
-
-On your Droplet, keep these files in `/opt/k2-quant`:
-
-- `docker-compose.prod.yml`
-- `.env` with at least:
-  - `K2_API_KEY`
-  - `K2_BASE_URL`
-  - `K2_MODEL`
-  - `GITHUB_REPO=<owner>/<repo>`
-  - `CORS_ORIGINS=<your-public-url>`
+- [Product guide](docs/product-guide.md) — current user workflows and boundaries.
+- [Current backend architecture](docs/backend/architecture.md) — implemented request, data, backtest, and analysis flows.
+- [Agent runtime](docs/agent-runtime.md) — durable job execution and the currently implemented analyst team.
+- [Target research architecture](docs/design/README.md) — planned five-analyst, research, and validation teams.
