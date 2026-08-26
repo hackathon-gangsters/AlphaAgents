@@ -151,6 +151,37 @@ Experiment Planner
     -> return Frozen ExperimentSpec + ValidationExperimentResult
 ```
 
+## Market Data and Test Window
+
+The Experiment Planner must specify an explicit test start date, test end date,
+and date-selection rationale in every `ExperimentSpec`, together with the
+universe, benchmark, daily interval, warmup requirement, and data-semantic Yahoo
+Finance options. The Research Team provides the frozen hypothesis but does not
+provide validation dates. Selecting and explaining a feasible test window is
+the Experiment Planner's responsibility. The choice must be frozen before data
+acquisition or result observation. The planner must not leave dates open-ended
+or use an implicit period such as "maximum available."
+
+`run_validation_experiment` fetches the union of the strategy universe and
+benchmark through `yfinance` once. It normalizes and validates the response,
+records provider provenance and per-symbol coverage, calculates a deterministic
+hash of the normalized bars, and freezes the result as one job-local market-data
+snapshot. The baseline, benchmark, all preregistered variants, subperiods, and
+execution retries reuse that same snapshot. Investigators cannot fetch data.
+
+The application contract treats the test start and end dates as inclusive. The
+data adapter is responsible for converting the inclusive end date to
+`yfinance`'s exclusive `end` argument and for fetching any declared warmup
+history. Warmup observations may calculate signals but cannot create trades or
+reported returns before the test start date.
+
+Because Yahoo Finance can revise historical data, the snapshot metadata must
+include the exact request, retrieval time, installed `yfinance` version,
+coverage, warnings, and normalized-data hash. This guarantees consistent data
+across one experiment and detects later revisions; exact replay after the job
+has ended would require a separately persisted raw-data snapshot and is outside
+the first implementation.
+
 ## Investigator Responsibilities, Context, and Tools
 
 | Investigator | Core context received | Follow-up tools |
@@ -264,6 +295,7 @@ ValidationExperimentResult:
     hypothesis_id
     frozen_spec
     spec_hash
+    data_snapshot  # request/provenance/coverage/hash; bars remain job-local
     completed_runs  # baseline, benchmark, and preregistered variants
     evidence
     warnings
@@ -478,6 +510,10 @@ verdict.
 
 ## MVP Implementation Order
 
+For the repository-specific migration sequence, source-code reading order, and
+acceptance criteria, see the
+[Validation Team implementation plan](validation-team-implementation-plan.md).
+
 Keep the existing backtest engine focused on calculation. It should continue to
 return its typed result without knowing about investigator contexts, evidence
 references, or report views. Build the first validation slice in this order:
@@ -543,6 +579,11 @@ repeated attempts cannot silently tune the strategy to observed results.
 errors are returned to the planner before the specification is frozen. If a
 valid plan genuinely requires information missing from the hypothesis, the
 workflow returns the issue to the Research Team instead of guessing.
+
+The test window is a planner-owned experiment setting rather than a missing
+hypothesis detail. The planner may select it, but only before market data or
+backtest results are observed, and it must preserve its rationale in the frozen
+specification.
 
 The orchestrator starts the investigators only after it receives a valid,
 complete `ValidationExperimentResult`. If planning or execution still fails

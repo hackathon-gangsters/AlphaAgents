@@ -71,3 +71,8 @@ Example:
 The stored hypothesis is frozen before its experiment runs. Subsequent changes
 create a new version rather than silently rewriting the tested hypothesis.
 
+The Research Team does not select the backtest start or end date. Those dates
+belong to the downstream Experiment Planner, which chooses and freezes a test
+window before acquiring Yahoo Finance data or observing validation results.
+The hypothesis supplies the investment horizon and strategy semantics needed
+to justify that choice without prescribing the validation sample itself.

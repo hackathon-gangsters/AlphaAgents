@@ -127,6 +127,9 @@ launching investigators with incomplete results.
 | Research Team | Form theses and freeze testable strategy hypotheses | [Research Team](research-team.md) |
 | Validation Team | Execute experiments and evaluate performance, risk, and robustness | [Validation Team](validation-team.md) |
 
+The file-by-file migration and delivery sequence for the Validation Team is in
+the [Validation Team implementation plan](validation-team-implementation-plan.md).
+
 ## Shared Artifacts
 
 Two stores create explicit boundaries between stages:
