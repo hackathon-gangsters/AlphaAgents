@@ -50,12 +50,14 @@ flowchart TB
     HS[(Hypothesis Store)]
 
     subgraph VT[Validation Team]
+        VO[Validation Orchestrator]
         EP[Experiment Planner]
-        BT[Backtest Engine]
+        BT[[run_validation_experiment]]
+        ER[(Frozen Spec + Result)]
         PI[Performance Investigator]
         RI[Risk Investigator]
         RBI[Robustness Investigator]
-        RJ[Research Judge]
+        VV[Validation Verdict]
     end
 
     FR[Final Report]
@@ -72,15 +74,24 @@ flowchart TB
     MCA --> ES
     FA --> ES
     ES --> TR --> SR --> RC --> SS --> HS
-    HS --> EP --> BT
-    BT --> PI
-    BT --> RI
-    BT --> RBI
-    PI --> RJ
-    RI --> RJ
-    RBI --> RJ
-    RJ --> FR
+    HS --> VO --> EP --> BT --> ER
+    ER --> PI
+    ER --> RI
+    ER --> RBI
+    PI --> VV
+    RI --> VV
+    RBI --> VV
+    VV --> FR
 ```
+
+The Validation Orchestrator owns four subagents: the Experiment Planner and the
+performance, risk, and robustness investigators. The Experiment Planner owns
+the deterministic `run_validation_experiment` tool. It returns the frozen
+experiment specification and result to the orchestrator, which delegates the
+completed result to the three investigators and synthesizes their reports into
+the final validation verdict. The diagram shows the resulting data flow without
+drawing return arrows back into the same orchestrator node; the detailed team
+design shows the delegate-and-return sequence.
 
 ## Team Documentation
 
