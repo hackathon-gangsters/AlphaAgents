@@ -24,6 +24,17 @@ class JobStatus(str, Enum):
     FAILED = "failed"
 
 
+class WorkflowKind(str, Enum):
+    """The workflow selected for a job.
+
+    ``ANALYST`` remains the default so every existing API caller retains its
+    current behavior.  Validation routing is added in Phase 7.
+    """
+
+    ANALYST = "analyst"
+    VALIDATION = "validation"
+
+
 class Message(BaseModel):
     """A single conversation turn passed to the agent."""
 
@@ -36,6 +47,7 @@ class JobSpec(BaseModel):
 
     session_id: str
     message: str
+    workflow_kind: WorkflowKind = WorkflowKind.ANALYST
     # prior conversation turns (empty for a fresh session)
     history: list[Message] = Field(default_factory=list)
     # selected skills to load; all skills are loaded if empty

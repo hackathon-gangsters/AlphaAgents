@@ -4,6 +4,15 @@
 multi-agent research organization. They are a design direction, not a claim
 that every agent and data integration is implemented today.
 
+**Implementation progress (2026-08-27):** Validation Team Phase 0 is complete.
+`agent_runtime` now has frozen hypothesis and experiment-spec contracts,
+canonical specification hashing, an offline Antigravity custom-tool contract
+spike, typed investigator-response parsing with one repair attempt, and an
+`analyst`/`validation` workflow selector that defaults to `analyst`. No
+validation data acquisition, backtest execution, validation agents, report
+compiler, or runtime routing exists yet. The detailed status and handoff are in
+the [Validation Team implementation plan](validation-team-implementation-plan.md).
+
 The current application already provides market-data exploration, strategy
 generation, deterministic backtesting, and post-backtest analysis. The durable
 runtime currently registers market, news/sentiment, and fundamental subagents. See the

@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import pytest
+
 from agent_runtime.config import SKILLS_DIR
 from agent_runtime.workflow import agents
 from agent_runtime.workflow.agents import (
     WEB_TOOLS,
+    AgentResponseValidationError,
     SubagentSpec,
     build_team_config,
     run_agent,
+    run_agent_with_response_model,
 )
+from agent_runtime.workflow.validation.models import InvestigatorReport
 
 
 def test_subagent_spec_to_config_defaults_web_tools():
@@ -92,3 +97,54 @@ async def test_run_agent_streams_and_returns_text(monkeypatch):
     assert out == "OUT"  # aggregated from Text chunks
     assert captured["prompt"] == "hello"
     assert emitted == ["thought", "text"]  # streamed as trace events
+
+
+async def test_run_agent_with_response_model_retries_invalid_investigator_report(
+    monkeypatch,
+):
+    responses = iter(
+        [
+            '{"investigator":"risk"}',
+            """{
+                "investigator": "risk",
+                "conclusions": [
+                    {"conclusion_id": "risk_01", "text": "Drawdown was material.", "importance": "primary", "evidence_refs": ["risk.metrics.max_drawdown_pct"]},
+                    {"conclusion_id": "risk_02", "text": "Volatility was elevated.", "importance": "supporting", "evidence_refs": ["risk.metrics.annualized_volatility_pct"]}
+                ]
+            }""",
+        ]
+    )
+    prompts: list[str] = []
+
+    async def _fake_run_agent(config, prompt):
+        del config
+        prompts.append(prompt)
+        return next(responses)
+
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+    report = await run_agent_with_response_model(
+        build_team_config("o", [SubagentSpec("a", "d", "i")]),
+        "Return an InvestigatorReport as JSON.",
+        InvestigatorReport,
+    )
+
+    assert report.investigator == "risk"
+    assert len(prompts) == 2
+    assert "previous final response was invalid" in prompts[1]
+
+
+async def test_run_agent_with_response_model_exhausts_its_own_repair_budget(
+    monkeypatch,
+):
+    async def _fake_run_agent(config, prompt):
+        del config, prompt
+        return "not json"
+
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+    with pytest.raises(AgentResponseValidationError) as exc:
+        await run_agent_with_response_model(
+            build_team_config("o", [SubagentSpec("a", "d", "i")]),
+            "Return an InvestigatorReport as JSON.",
+            InvestigatorReport,
+        )
+    assert exc.value.attempts == 2

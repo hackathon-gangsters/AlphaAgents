@@ -1,6 +1,6 @@
 # Validation Team Implementation Plan
 
-**Status: proposed implementation handoff.**
+**Status: implementation handoff — Phase 0 complete (2026-08-27).**
 
 This document turns the target [Validation Team design](validation-team.md)
 into a file-by-file implementation plan for the current `agent_runtime`.
@@ -11,6 +11,51 @@ The intended reader is an implementation agent or engineer who needs enough
 repository context to begin work without first reconstructing the architecture.
 Where this document and the target design differ, the target design owns the
 product behavior and this document owns the recommended implementation order.
+
+## Implementation Status and Next Handoff
+
+Phase 0 is complete. The next agent should begin **Phase 1 — Runtime-owned
+backtest package**; do not add planner or investigator agents yet.
+
+Completed artifacts:
+
+- `agent_runtime/workflow/validation/models.py` defines strict, frozen
+  Pydantic contracts for `FrozenHypothesis`, `ExperimentSpec`, planner-owned
+  `MarketDataRequest`, preregistered variants, `PortfolioSpec`, and typed
+  `InvestigatorReport` responses. `ExperimentSpec` verifies the strategy-source
+  hash and derives `spec_hash` from canonical JSON.
+- `agent_runtime/tests/fixtures/validation.py` provides one complete momentum
+  hypothesis and planner-selected experiment specification. Its strategy and
+  specification hashes are golden values, so serialization changes are
+  intentional and reviewable.
+- `agent_runtime/tests/test_validation_models.py` proves JSON round trips,
+  stable canonical hashing, structured errors for unknown or missing fields,
+  and that Antigravity's local `ToolRunner` coerces a JSON object into an
+  `ExperimentSpec`-annotated custom-tool argument and returns JSON-safe data.
+  The test makes no external data or model call.
+- `agent_runtime/workflow/agents.py` now has
+  `run_agent_with_response_model(...)`. It captures one directly invoked
+  agent's final JSON response, validates it as a Pydantic model, and gives only
+  that response one repair attempt. Phase 5 should use this per-investigator
+  boundary instead of attempting to identify named subagent final responses in
+  the orchestrator transcript.
+- `JobSpec.workflow_kind` is an enum with `analyst` as its default and
+  `validation` reserved for Phase 7 routing. Existing analyst job submission
+  and execution are therefore unchanged.
+
+Still deliberately absent:
+
+- `agent_runtime/backtest` and any runtime import of `alpha_agents`;
+- a registered `run_validation_experiment` tool, market-data acquisition, or
+  experiment execution;
+- validation-team subagent registration and workflow routing; and
+- validation evidence, verdict, report, or result-envelope models.
+
+Verification completed after Phase 0:
+
+- `pytest -q agent_runtime/tests` — 75 passed (one pre-existing third-party
+  Pydantic deprecation warning);
+- `pre-commit run --files` over the changed Python files — passed.
 
 ## Outcome
 
@@ -626,6 +671,11 @@ agents to placeholder or untyped tools.
 ### Phase 0 — Contract fixtures and execution spike
 
 **Goal:** remove ambiguity before porting the engine.
+
+**Status: complete (2026-08-27).** The work and acceptance criteria below are
+implemented and covered by the fixtures and tests listed in the implementation
+status above. The response-retry seam is intentionally generic and will be
+bound to individual investigator configs in Phase 5.
 
 Work:
 

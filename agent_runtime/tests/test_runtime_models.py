@@ -7,6 +7,7 @@ from agent_runtime.models import (
     JobSpec,
     JobStatus,
     Message,
+    WorkflowKind,
 )
 
 
@@ -15,6 +16,7 @@ def test_jobspec_defaults():
     assert spec.skills == []
     assert spec.params == {}
     assert spec.history == []
+    assert spec.workflow_kind is WorkflowKind.ANALYST
 
 
 def test_jobspec_accepts_history():
@@ -40,6 +42,12 @@ def test_jobspec_history_json_roundtrip():
     restored = JobSpec.model_validate_json(spec.model_dump_json())
     assert restored.history[0].role == "user"
     assert restored.history[0].content == "prev"
+
+
+def test_jobspec_validation_workflow_selector_roundtrips_without_changing_default():
+    spec = JobSpec(session_id="s1", message="validate", workflow_kind="validation")
+    restored = JobSpec.model_validate_json(spec.model_dump_json())
+    assert restored.workflow_kind is WorkflowKind.VALIDATION
 
 
 def test_jobrecord_generates_unique_ids():
