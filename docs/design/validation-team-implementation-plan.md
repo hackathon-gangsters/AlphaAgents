@@ -1,6 +1,6 @@
 # Validation Team Implementation Plan
 
-**Status: implementation handoff — Phases 0–3 complete (2026-08-27).**
+**Status: implementation handoff — Phases 0–4 complete (2026-08-27).**
 
 This document turns the target [Validation Team design](validation-team.md)
 into a file-by-file implementation plan for the current `agent_runtime`.
@@ -14,8 +14,10 @@ product behavior and this document owns the recommended implementation order.
 
 ## Implementation Status and Next Handoff
 
-Phases 0–3 are complete. The next agent should begin **Phase 4 — Compact
-contexts and evidence references**; do not add validation agents yet.
+Phases 0–4 are complete. The next agent should begin **Phase 5 — Validation
+agents and bounded retries**. Phase 5 should use the completed compact-context
+builders and result-bound evidence-reference validation; it must not expose
+full series or cross-domain references to an investigator.
 
 Completed artifacts:
 
@@ -76,17 +78,27 @@ Completed artifacts:
 - `ValidationInvestigatorTools` exposes all nine constrained Phase 3 wrappers.
   It accepts no raw arrays or source code, cannot access an engine or provider,
   and cannot rerun an experiment or modify core evidence.
+- `agent_runtime/workflow/validation/contexts.py` defines frozen compact
+  performance, risk, and robustness prompt payloads. Each keeps the shared
+  experiment summary and relevant scalar metrics, while replacing long return,
+  drawdown, and derived-series payloads with canonical paths, row counts,
+  periods, extrema, and bounded previews.
+- `agent_runtime/workflow/validation/references.py` exposes an explicit core
+  evidence allowlist and registers only derived paths actually appended to the
+  completed experiment. It validates tool and investigator-report references
+  against the target experiment and the investigator's domain; unknown,
+  cross-domain, and cross-experiment references fail deterministically.
 
 Still deliberately absent:
 
 - validation-team subagent registration and workflow routing; and
-- compact investigator contexts, verdict, report, and result-envelope models.
+- verdict, report, and result-envelope models.
 
-Verification completed after Phase 3:
+Verification completed after Phase 4:
 
-- `pytest -q agent_runtime/tests` — 95 passed (pre-existing third-party
-  Pydantic deprecation and multiprocessing fork warnings);
-- `pre-commit run --files` over the changed Python files — passed.
+- `pytest -q agent_runtime/tests` — 100 passed (one pre-existing third-party
+  Pydantic deprecation warning);
+- `pre-commit run --files` over the Phase 4 Python files — passed.
 
 ## Outcome
 
@@ -866,6 +878,11 @@ Acceptance criteria:
 ### Phase 4 — Compact contexts and evidence references
 
 **Goal:** establish the exact information boundary for each investigator.
+
+**Status: complete (2026-08-27).** The implementation provides typed compact
+contexts, exact core and currently registered-derived evidence paths, and
+result-bound investigator-report validation. Contexts omit full equity,
+return, and drawdown series in favor of canonical paths and bounded summaries.
 
 Work:
 

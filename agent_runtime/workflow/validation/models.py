@@ -755,6 +755,21 @@ class InvestigatorConclusion(FrozenValidationModel):
     importance: Literal["primary", "supporting"]
     evidence_refs: tuple[str, ...] = Field(min_length=1)
 
+    @field_validator("evidence_refs")
+    @classmethod
+    def evidence_references_must_be_unique_and_trimmed(
+        cls, references: tuple[str, ...]
+    ) -> tuple[str, ...]:
+        if any(not reference.strip() for reference in references):
+            raise ValueError("evidence references must be non-empty")
+        if any(reference != reference.strip() for reference in references):
+            raise ValueError(
+                "evidence references cannot have leading or trailing whitespace"
+            )
+        if len(references) != len(set(references)):
+            raise ValueError("evidence references must be unique per conclusion")
+        return references
+
 
 class InvestigatorReport(FrozenValidationModel):
     """Validated final response shape for one investigator."""
