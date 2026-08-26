@@ -1,6 +1,6 @@
 # Validation Team Implementation Plan
 
-**Status: implementation handoff — Phases 0–2 complete (2026-08-27).**
+**Status: implementation handoff — Phases 0–3 complete (2026-08-27).**
 
 This document turns the target [Validation Team design](validation-team.md)
 into a file-by-file implementation plan for the current `agent_runtime`.
@@ -14,8 +14,8 @@ product behavior and this document owns the recommended implementation order.
 
 ## Implementation Status and Next Handoff
 
-Phases 0–2 are complete. The next agent should begin **Phase 3 — Pure
-calculations and job-local context**; do not add validation agents yet.
+Phases 0–3 are complete. The next agent should begin **Phase 4 — Compact
+contexts and evidence references**; do not add validation agents yet.
 
 Completed artifacts:
 
@@ -64,17 +64,28 @@ Completed artifacts:
   idempotency. `agent_runtime/tests/test_validation_experiment.py` covers
   one-snapshot execution, independently calculated benchmark and variant
   metrics, idempotency collisions, retries, and structured exhaustion.
+- `agent_runtime/workflow/validation/calculations.py` contains pure typed
+  attribution, rolling-performance, concentration, drawdown-episode, tail,
+  worst-period, parameter-variant, subperiod, and execution-assumption
+  calculations. It imports no agent, prompt, report, or backtest-execution
+  code.
+- `ValidationRunContext` keeps completed core evidence immutable and appends
+  only typed derived evidence. Its SHA-256 ID canonically binds the calculation
+  name, experiment ID, spec hash, constrained parameters, and source paths;
+  repeated calls reuse the prior analysis.
+- `ValidationInvestigatorTools` exposes all nine constrained Phase 3 wrappers.
+  It accepts no raw arrays or source code, cannot access an engine or provider,
+  and cannot rerun an experiment or modify core evidence.
 
 Still deliberately absent:
 
 - validation-team subagent registration and workflow routing; and
-- derived investigator calculations, verdict, report, or result-envelope
-  models.
+- compact investigator contexts, verdict, report, and result-envelope models.
 
-Verification completed after Phase 0:
+Verification completed after Phase 3:
 
-- `pytest -q agent_runtime/tests` — 75 passed (one pre-existing third-party
-  Pydantic deprecation warning);
+- `pytest -q agent_runtime/tests` — 95 passed (pre-existing third-party
+  Pydantic deprecation and multiprocessing fork warnings);
 - `pre-commit run --files` over the changed Python files — passed.
 
 ## Outcome
@@ -813,6 +824,13 @@ Acceptance criteria:
   than partial core evidence.
 
 ### Phase 3 — Pure calculations and job-local context
+
+**Status: complete (2026-08-27).** All nine pure calculations, append-only
+`ValidationRunContext`, deterministic derived IDs, and constrained tool
+wrappers are implemented in `calculations.py`, `context.py`, and `tools.py`.
+Offline tests cover calculation semantics, the immutable-core boundary,
+identity reuse, unknown/incomplete experiment rejection, and every wrapper's
+parameter restrictions.
 
 **Goal:** support safe investigator follow-up without exposing raw calculation
 or execution capabilities.

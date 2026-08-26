@@ -292,11 +292,99 @@ class ReturnComparisonPoint(FrozenValidationModel):
     benchmark_cumulative_return_pct: float
 
 
+class AnalysisParameter(FrozenValidationModel):
+    """One constrained parameter used to create derived evidence."""
+
+    name: str = Field(min_length=1)
+    value: str | bool | int | float
+
+    @field_validator("value")
+    @classmethod
+    def value_must_be_finite(cls, value: str | bool | int | float):
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError("analysis parameter values must be finite")
+        if isinstance(value, str) and not value.strip():
+            raise ValueError("string analysis parameter values must be non-empty")
+        return value
+
+
+class DerivedAnalysis(FrozenValidationModel):
+    """Common provenance carried by every append-only derived analysis."""
+
+    analysis_id: str = Field(pattern=r"^[a-f0-9]{64}$")
+    parameters: tuple[AnalysisParameter, ...] = Field(min_length=1)
+    source_evidence_paths: tuple[str, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def provenance_is_unambiguous(self) -> DerivedAnalysis:
+        parameter_names = [parameter.name for parameter in self.parameters]
+        if len(parameter_names) != len(set(parameter_names)):
+            raise ValueError("derived analysis parameter names must be unique")
+        if any(not path.strip() for path in self.source_evidence_paths):
+            raise ValueError("source evidence paths must be non-empty")
+        if len(self.source_evidence_paths) != len(set(self.source_evidence_paths)):
+            raise ValueError("source evidence paths must be unique")
+        return self
+
+
+class RollingPerformancePoint(FrozenValidationModel):
+    """One completed rolling return, volatility, and Sharpe observation."""
+
+    end_date: date
+    cumulative_return_pct: float
+    annualized_volatility_pct: float = Field(ge=0)
+    sharpe_ratio: float
+
+
+class RollingPerformanceAnalysis(DerivedAnalysis):
+    """Derived rolling performance from completed baseline daily returns."""
+
+    window_days: int = Field(ge=2)
+    points: tuple[RollingPerformancePoint, ...] = ()
+
+
+class AttributionEntry(FrozenValidationModel):
+    """Realized baseline PnL attributed to one traded symbol."""
+
+    symbol: str = Field(min_length=1)
+    net_pnl_amount: float
+    share_of_net_pnl_pct: float
+    trade_count: int = Field(ge=0)
+
+
+class AttributionAnalysis(DerivedAnalysis):
+    """Symbol-level attribution from realized trade PnL, never summed PnL %s."""
+
+    dimension: Literal["symbol"]
+    total_net_pnl_amount: float
+    entries: tuple[AttributionEntry, ...] = ()
+
+
+class ConcentrationEntry(FrozenValidationModel):
+    """One symbol's share of absolute realized PnL."""
+
+    symbol: str = Field(min_length=1)
+    absolute_pnl_amount: float = Field(ge=0)
+    absolute_pnl_share_pct: float = Field(ge=0, le=100)
+
+
+class ConcentrationAnalysis(DerivedAnalysis):
+    """Top-symbol concentration measured from absolute realized dollar PnL."""
+
+    top_n: int = Field(gt=0)
+    total_absolute_pnl_amount: float = Field(ge=0)
+    top_n_absolute_pnl_share_pct: float = Field(ge=0, le=100)
+    entries: tuple[ConcentrationEntry, ...] = ()
+
+
 class PerformanceEvidence(FrozenValidationModel):
     """Core performance evidence; derived analyses are added in Phase 3."""
 
     metrics: PerformanceMetrics
     cumulative_returns: tuple[ReturnComparisonPoint, ...]
+    attribution_analyses: tuple[AttributionAnalysis, ...] = ()
+    rolling_analyses: tuple[RollingPerformanceAnalysis, ...] = ()
+    concentration_analyses: tuple[ConcentrationAnalysis, ...] = ()
 
 
 class RiskMetrics(FrozenValidationModel):
@@ -309,11 +397,85 @@ class RiskMetrics(FrozenValidationModel):
     worst_day_return_pct: float
 
 
+class DrawdownEpisode(FrozenValidationModel):
+    """A contiguous below-peak period in a completed drawdown series.
+
+    ``end_date`` is the final below-peak observation. ``recovery_date`` is the
+    first subsequent non-negative drawdown observation, or ``None`` when the
+    backtest ends before the prior high is recovered.
+    """
+
+    start_date: date
+    trough_date: date
+    end_date: date
+    recovery_date: date | None = None
+    max_drawdown_pct: float = Field(le=0)
+    underwater_trading_days: int = Field(gt=0)
+    recovery_trading_days: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def episode_dates_are_ordered(self) -> DrawdownEpisode:
+        if not self.start_date <= self.trough_date <= self.end_date:
+            raise ValueError("drawdown episode dates must be ordered")
+        if self.recovery_date is not None and self.recovery_date <= self.end_date:
+            raise ValueError("drawdown recovery_date must follow end_date")
+        if self.recovery_date is None and self.recovery_trading_days is not None:
+            raise ValueError(
+                "unrecovered drawdown episodes cannot have recovery_trading_days"
+            )
+        return self
+
+
+class DrawdownEpisodeAnalysis(DerivedAnalysis):
+    """The worst requested drawdown episodes and all-episode summary values."""
+
+    top_n: int = Field(gt=0)
+    total_episode_count: int = Field(ge=0)
+    worst_drawdown_pct: float = Field(le=0)
+    longest_underwater_trading_days: int = Field(ge=0)
+    episodes: tuple[DrawdownEpisode, ...] = ()
+
+
+class TailAnalysis(DerivedAnalysis):
+    """Historical daily-return Value at Risk and expected shortfall."""
+
+    confidence: float = Field(gt=0, lt=1)
+    observation_count: int = Field(ge=0)
+    tail_observation_count: int = Field(ge=0)
+    value_at_risk_return_pct: float
+    expected_shortfall_return_pct: float
+
+
+class WorstPeriod(FrozenValidationModel):
+    """One rolling baseline return window, ranked from worst to best."""
+
+    start_date: date
+    end_date: date
+    cumulative_return_pct: float
+
+    @model_validator(mode="after")
+    def dates_must_be_ordered(self) -> WorstPeriod:
+        if self.end_date < self.start_date:
+            raise ValueError("worst period end_date cannot precede start_date")
+        return self
+
+
+class WorstPeriodAnalysis(DerivedAnalysis):
+    """The requested number of worst rolling baseline return windows."""
+
+    window_days: int = Field(ge=2)
+    top_n: int = Field(gt=0)
+    periods: tuple[WorstPeriod, ...] = ()
+
+
 class RiskEvidence(FrozenValidationModel):
     """Core risk evidence; derived analyses are added in Phase 3."""
 
     metrics: RiskMetrics
     drawdown_series: tuple[DrawdownPoint, ...]
+    drawdown_analyses: tuple[DrawdownEpisodeAnalysis, ...] = ()
+    tail_analyses: tuple[TailAnalysis, ...] = ()
+    worst_period_analyses: tuple[WorstPeriodAnalysis, ...] = ()
 
 
 class VariantResult(FrozenValidationModel):
@@ -350,12 +512,114 @@ class ExecutionAssumptionResult(FrozenValidationModel):
     metrics: BacktestMetrics
 
 
+ComparisonMetric = Literal[
+    "total_return_pct",
+    "cagr_pct",
+    "sharpe_ratio",
+    "max_drawdown_pct",
+    "annualized_volatility_pct",
+]
+ExecutionComparisonMetric = ComparisonMetric
+ParameterComparisonMetric = ComparisonMetric
+SubperiodComparisonMetric = ComparisonMetric
+
+
+class ExecutionComparisonPoint(FrozenValidationModel):
+    """One preregistered execution rerun compared with the baseline."""
+
+    variant_id: str = Field(min_length=1)
+    run_id: str = Field(min_length=1)
+    assumption: Literal["transaction_cost_bps", "execution_delay_trading_days"]
+    value: float | int
+    baseline_metric_value: float
+    variant_metric_value: float
+    delta_from_baseline: float
+
+
+class ExecutionComparison(DerivedAnalysis):
+    """A metric comparison across already completed execution reruns."""
+
+    metric: ExecutionComparisonMetric
+    comparisons: tuple[ExecutionComparisonPoint, ...] = ()
+
+
+class VariantComparisonPoint(FrozenValidationModel):
+    """One preregistered parameter rerun compared with the full baseline."""
+
+    variant_id: str = Field(min_length=1)
+    run_id: str = Field(min_length=1)
+    baseline_metric_value: float
+    variant_metric_value: float
+    delta_from_baseline: float
+
+
+class VariantComparison(DerivedAnalysis):
+    """A metric comparison across completed preregistered parameter variants."""
+
+    metric: ParameterComparisonMetric
+    comparisons: tuple[VariantComparisonPoint, ...] = ()
+
+
+ParameterComparison = VariantComparison
+
+
+class SubperiodComparisonPoint(FrozenValidationModel):
+    """One completed preregistered time-stability rerun."""
+
+    subperiod_id: str = Field(min_length=1)
+    run_id: str = Field(min_length=1)
+    start_date: date
+    end_date: date
+    metric_value: float
+
+    @model_validator(mode="after")
+    def dates_must_be_ordered(self) -> SubperiodComparisonPoint:
+        if self.end_date <= self.start_date:
+            raise ValueError("subperiod comparison end_date must follow start_date")
+        return self
+
+
+class SubperiodComparison(DerivedAnalysis):
+    """The distribution of a metric across completed preregistered subperiods."""
+
+    metric: SubperiodComparisonMetric
+    mean_metric_value: float
+    minimum_metric_value: float
+    maximum_metric_value: float
+    comparisons: tuple[SubperiodComparisonPoint, ...] = ()
+
+
 class RobustnessEvidence(FrozenValidationModel):
     """Mandatory preregistered sensitivity and subperiod outcomes."""
 
     variants: tuple[VariantResult, ...] = ()
     subperiods: tuple[SubperiodResult, ...] = ()
     execution_assumptions: tuple[ExecutionAssumptionResult, ...] = ()
+    parameter_comparisons: tuple[VariantComparison, ...] = ()
+    subperiod_comparisons: tuple[SubperiodComparison, ...] = ()
+    execution_comparisons: tuple[ExecutionComparison, ...] = ()
+
+
+class ToolEvidenceResult(FrozenValidationModel):
+    """Compact, JSON-safe response from one constrained investigator tool."""
+
+    experiment_id: str = Field(min_length=1)
+    analysis_id: str = Field(pattern=r"^[a-f0-9]{64}$")
+    evidence_ref: str = Field(min_length=1)
+    parameters: tuple[AnalysisParameter, ...] = Field(min_length=1)
+    summary: str = Field(min_length=1)
+    preview: tuple[
+        AttributionEntry
+        | RollingPerformancePoint
+        | ConcentrationEntry
+        | DrawdownEpisode
+        | TailAnalysis
+        | WorstPeriod
+        | VariantComparisonPoint
+        | SubperiodComparisonPoint
+        | ExecutionComparisonPoint,
+        ...,
+    ] = ()
 
 
 class ValidationEvidence(FrozenValidationModel):
