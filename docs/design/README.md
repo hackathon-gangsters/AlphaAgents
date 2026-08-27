@@ -121,6 +121,12 @@ the final validation verdict. The diagram shows the resulting data flow without
 drawing return arrows back into the same orchestrator node; the detailed team
 design shows the delegate-and-return sequence.
 
+Within the Analyst Team, the Research Planner acts as a lightweight
+orchestrator. It selects relevant analysts, validates their minimal
+evidence-backed reports, retries a failed or malformed response once, and
+bundles the unchanged reports for the Research Team. It does not synthesize a
+thesis or strategy.
+
 The experiment tool produces one typed `ValidationEvidence` object with
 `performance`, `risk`, and `robustness` sections. Each investigator receives a
 compact projection of only its relevant section plus the shared experiment
@@ -174,9 +180,16 @@ Validation Team
 Final Report
 ```
 
-The Evidence Store contains sourced findings rather than full agent
-conversations. The Hypothesis Store contains strategies precise enough to test
-without reinterpreting the original discussion.
+The Evidence Store contains tool results and runtime-owned provenance keyed by
+stable `evidence_id` values rather than full agent conversations. Each analyst
+returns only its name, evidence-backed findings, and limitations; a finding
+contains an `evidence_id`, claim, and compact supporting data. The Research
+Planner validates and bundles those reports with the original question, and the
+Research Team cites their evidence IDs when forming theses and hypotheses.
+Source and time metadata remain available through the Evidence Store without
+being repeated in the analyst-generated JSON. The Hypothesis Store contains
+strategies precise enough to test without reinterpreting the original
+discussion.
 
 ## Architectural Principles
 

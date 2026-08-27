@@ -2,9 +2,9 @@
 
 **Status: target architecture.**
 
-The Analyst Team transforms a research question into structured evidence. A
-Research Planner identifies the required evidence and delegates only to the
-relevant domain analysts.
+The Analyst Team transforms a research question into structured evidence. The
+Research Planner acts as the team orchestrator: it identifies the required
+evidence and delegates only to the relevant domain analysts.
 
 ## Agents
 
@@ -16,6 +16,31 @@ relevant domain analysts.
 | News Analyst | Retrieves articles and extracts market-moving events | Company, industry, market, and global news |
 | Macro Analyst | Evaluates the economic and policy backdrop | FRED series, releases, rates, yields, and credit spreads |
 | Fundamental Analyst | Evaluates company financial condition and operating performance | Company data, statements, ratios, and valuation |
+
+## Team Flow
+
+```text
+Research question
+    -> Research Planner selects relevant analysts
+    -> Analysts return minimal evidence-backed findings
+    -> Research Planner validates and bundles the reports
+    -> Research Team receives the unchanged reports
+```
+
+After delegation, the Research Planner has a deliberately small role:
+
+1. Collect every requested analyst response.
+2. Validate the response shape and confirm that each `evidence_id` is backed by
+   a real tool result in the job-local Evidence Store.
+3. Retry a failed or malformed analyst once.
+4. Bundle the valid reports with the original research question.
+5. Forward the bundle to the Research Team without rewriting the findings.
+
+The planner does not rank findings, remove contradictory evidence, synthesize
+an investment thesis, calculate new metrics, or generate a strategy. Those
+responsibilities belong to the Research Team. If an analyst still fails after
+one retry, the planner forwards the available reports and records the missing
+coverage as a limitation rather than inventing evidence.
 
 ## Tools and Data
 
@@ -39,39 +64,77 @@ relevant domain analysts.
 |  | Cash flow statement | Yahoo Finance via `yfinance` | `.quarterly_cashflow` and `.cashflow` |
 |  | Derived fundamentals | Calculated locally | Revenue growth, margins, leverage, FCF, ROIC-like measures, and valuation ratios |
 
-## Evidence Store
+## Analyst Output
 
-Analysts save individual findings instead of passing entire conversations to
-the Research Team. A minimal item is:
+Analysts return findings instead of passing entire conversations to the
+Research Team. The competition-oriented contract is intentionally minimal:
 
 ```python
-EvidenceItem:
-    source_agent
-    category
+AnalystOutput:
+    analyst
+    findings
+    limitations
+
+EvidenceFinding:
+    evidence_id
     claim
     supporting_data
-    source
-    timestamp
-    confidence
 ```
 
 Example:
 
 ```json
 {
-  "source_agent": "macro_analyst",
-  "category": "macro",
-  "claim": "Treasury yields declined during the observation period",
-  "supporting_data": {
-    "series": "DGS10",
-    "change": -0.42
-  },
-  "source": "FRED",
-  "confidence": 0.94
+  "analyst": "macro",
+  "findings": [
+    {
+      "evidence_id": "macro_01",
+      "claim": "Long-term Treasury yields declined during the observation period.",
+      "supporting_data": {
+        "series": "DGS10",
+        "change_percentage_points": -0.42
+      }
+    }
+  ],
+  "limitations": [
+    "The observation period does not cover a complete economic cycle."
+  ]
 }
 ```
 
-Every evidence item should distinguish retrieved facts from locally calculated
-metrics and model interpretation. Sources and observation dates are mandatory
-for claims that can change over time.
+`supporting_data` remains a small JSON object so each domain can return the
+numbers or events relevant to its finding without introducing a large shared
+schema. The Research Team cites `evidence_id` values when it creates a thesis or
+hypothesis.
 
+The analyst does not emit source, retrieval time, observation dates, or a
+numeric confidence score. Source and time metadata are still required for
+financial evidence, but the tool/runtime records them automatically in the
+job-local Evidence Store under the same `evidence_id`. This keeps provenance out
+of the LLM response contract without discarding it. A numeric model-generated
+confidence score is omitted because it adds false precision; limitations and
+the underlying provenance are more useful to the Research Critic.
+
+## Research Team Handoff
+
+The Research Planner performs deterministic assembly rather than asking another
+model to summarize the reports:
+
+```python
+ResearchTeamInput:
+    research_question
+    analyst_reports: list[AnalystOutput]
+```
+
+The reports remain grouped by analyst, and conflicting findings remain in the
+handoff. An empty `findings` list is valid when its `limitations` explain why no
+usable evidence was available.
+
+## Evidence Store
+
+The Evidence Store is a small job-local runtime registry, not another agent
+output or a general-purpose database. For each `evidence_id`, it retains the
+tool result and provenance needed to verify the finding, including its provider,
+request or series identifier, retrieval time, and observation period when
+applicable. The Research Team and final report can resolve this metadata when
+needed, while their normal prompt context stays compact.
