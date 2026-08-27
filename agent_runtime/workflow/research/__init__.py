@@ -1,5 +1,13 @@
 """Typed contracts, direct agents, and deterministic policy for Research."""
 
+from agent_runtime.workflow.research.experiment import (
+    DiscoveryExperimentIdentityError,
+    DiscoveryExperimentRunner,
+    DiscoveryExperimentSpecValidationError,
+    DiscoveryMarketDataCoverageError,
+    run_discovery_experiment,
+    validate_discovery_experiment_spec,
+)
 from agent_runtime.workflow.research.models import (
     AnalystOutput,
     CandidateThesis,
@@ -52,6 +60,10 @@ __all__ = [
     "CandidateThesis",
     "CampaignOutcome",
     "CampaignWindows",
+    "DiscoveryExperimentIdentityError",
+    "DiscoveryExperimentRunner",
+    "DiscoveryExperimentSpecValidationError",
+    "DiscoveryMarketDataCoverageError",
     "PreflightConfigurationReport",
     "PreflightFamilyReport",
     "PreflightFamilyStatus",
@@ -84,6 +96,8 @@ __all__ = [
     "run_strategy_researcher",
     "run_strategy_preflight",
     "run_thesis_researcher",
+    "run_discovery_experiment",
     "synthetic_ohlcv_data",
     "validate_research_input",
+    "validate_discovery_experiment_spec",
 ]
