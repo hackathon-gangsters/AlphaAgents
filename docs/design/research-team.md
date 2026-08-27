@@ -82,6 +82,9 @@ Hypothesis:
     exit_rule
     holding_period
     parameters
+    strategy_code
+    warmup_trading_days
+    max_positions
     benchmark
     supporting_evidence
 ```
@@ -97,6 +100,9 @@ Example:
   "signal": "6-month return",
   "entry_rule": "Long top-decile momentum stocks",
   "rebalance_frequency": "monthly",
+  "strategy_code": "def generate_signals(data, parameters): ...",
+  "warmup_trading_days": 126,
+  "max_positions": 50,
   "benchmark": "SPY",
   "supporting_evidence": [
     "market_01",
@@ -108,8 +114,9 @@ Example:
 The stored hypothesis is frozen before its experiment runs. Subsequent changes
 create a new version rather than silently rewriting the tested hypothesis.
 
-The Research Team does not select the backtest start or end date. Those dates
-belong to the downstream Experiment Planner, which chooses and freezes a test
-window before acquiring Yahoo Finance data or observing validation results.
-The hypothesis supplies the investment horizon and strategy semantics needed
-to justify that choice without prescribing the validation sample itself.
+The Strategy Researcher must emit executable, parameterized
+`generate_signals(data, parameters)` code alongside the strategy semantics.
+The frozen hypothesis also declares its warmup requirement and maximum
+positions. The Research Team does not select backtest dates: validation derives
+the four complete calendar years preceding the persisted job `as_of_date`
+before acquiring Yahoo Finance data or observing results.

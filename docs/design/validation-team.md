@@ -6,8 +6,9 @@ The Validation Team determines whether a selected hypothesis is supported by
 empirical evidence. Experiment execution is deterministic; investigator agents
 interpret the results from complementary perspectives.
 
-One Validation Orchestrator owns all four validation subagents. It controls the
-sequence of work and acts as the Research Judge after the subagents return.
+One Validation Orchestrator owns the three validation investigators. It first
+uses deterministic code to build and execute the standard experiment, then acts
+as the Research Judge after the investigators return.
 
 ## Team Flow
 
@@ -15,7 +16,7 @@ sequence of work and acts as the Research Judge after the subagents return.
 sequenceDiagram
     participant H as Hypothesis Store
     participant VO as Validation Orchestrator
-    participant EP as Experiment Planner
+    participant SB as build_standard_experiment_spec
     participant BT as run_validation_experiment
     participant PI as Performance Investigator
     participant RI as Risk Investigator
@@ -25,11 +26,10 @@ sequenceDiagram
     participant RC as Report Compiler
     participant FR as Final Report
 
-    H->>VO: Frozen hypothesis
-    VO->>EP: Plan and run experiment
-    EP->>BT: ExperimentSpec
-    BT-->>EP: ValidationExperimentResult
-    EP-->>VO: Frozen spec + complete result
+    H->>VO: Executable frozen hypothesis + as_of_date
+    VO->>SB: Deterministically build ExperimentSpec
+    SB->>BT: Frozen ExperimentSpec
+    BT-->>VO: Complete ValidationExperimentResult
 
     Note over PI,RBI: Domain-specific views of frozen core evidence
     par Performance review
@@ -58,30 +58,26 @@ sequenceDiagram
 
 The flow is intentionally simple:
 
-1. The Validation Orchestrator sends the frozen hypothesis to the Experiment
-   Planner.
-2. The Experiment Planner creates the experiment specification and calls its
-   deterministic `run_validation_experiment` tool.
-3. The tool validates and freezes the specification, then runs the baseline,
-   benchmark, planned robustness variants, and deterministic diagnostics.
-4. The planner returns the frozen specification and complete experiment result
-   to the orchestrator without deciding whether the hypothesis is supported.
-5. The orchestrator delegates the completed result to the performance, risk,
+1. The Validation Orchestrator passes the executable frozen hypothesis and
+   persisted `as_of_date` to deterministic specification construction.
+2. The standard builder freezes the test window and competition policy, then
+   `run_validation_experiment` executes the baseline, benchmark, cost stress,
+   delay stress, subperiods, and deterministic diagnostics.
+3. The orchestrator delegates the completed result to the performance, risk,
    and robustness investigators in parallel.
-6. An investigator may call its narrow deterministic tools to create append-only
+4. An investigator may call its narrow deterministic tools to create append-only
    derived evidence over the completed result.
-7. All three investigator reports return evidence-referenced conclusions to the
+5. All three investigator reports return evidence-referenced conclusions to the
    orchestrator.
-8. The orchestrator acts as the Research Judge and produces the verdict.
-9. Deterministic report-compilation code validates the conclusion references
+6. The orchestrator acts as the Research Judge and produces the verdict.
+7. Deterministic report-compilation code validates the conclusion references
    and applies fixed chart, metric-card, or table mappings.
 
 ## Orchestrator and Subagents
 
 | Component | Responsibility |
 | --- | --- |
-| Validation Orchestrator | Owns the four subagents, enforces their sequence, and produces the final verdict |
-| Experiment Planner | Converts the frozen hypothesis into a precise specification and executes it with its deterministic tool |
+| Validation Orchestrator | Builds and executes the standard specification, runs the three investigators, and produces the final verdict |
 | Performance Investigator | Determines where returns came from and whether they were consistent |
 | Risk Investigator | Examines losses, drawdowns, and downside behavior |
 | Robustness Investigator | Determines whether results survive reasonable changes in assumptions |
@@ -90,13 +86,6 @@ The intended registry makes the tool boundary explicit:
 
 ```python
 VALIDATION_SUBAGENTS = [
-    SubagentSpec(
-        name="experiment_planner",
-        description="Plans and executes a frozen validation experiment.",
-        instructions=EXPERIMENT_PLANNER_INSTRUCTIONS,
-        tools=(),
-        custom_tools=(run_validation_experiment,),
-    ),
     SubagentSpec(
         name="performance_investigator",
         description="Interprets performance and attribution results.",
@@ -125,7 +114,6 @@ VALIDATION_SUBAGENTS = [
         instructions=ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS,
         tools=(),
         custom_tools=(
-            compare_parameter_variants,
             compare_subperiods,
             compare_execution_assumptions,
         ),
@@ -133,34 +121,26 @@ VALIDATION_SUBAGENTS = [
 ]
 ```
 
-## Experiment Tool Ownership
+## Deterministic Experiment Construction
 
-`run_validation_experiment` is deterministic code, not a fifth subagent. It is
-a custom tool owned only by the Experiment Planner. The tool validates and
-freezes the experiment specification before execution. It then runs the
-baseline, benchmark, planned parameter variants, transaction-cost variants,
-execution-delay variants, and subperiod tests. It also calculates a mandatory
-core of standard performance, risk, and robustness evidence so every experiment
-has a consistent minimum validation bundle. The planner does not decide whether
-the hypothesis is supported.
+`build_standard_experiment_spec` is ordinary Python code, not an agent or a
+tool. It accepts the executable frozen hypothesis and persisted `as_of_date`,
+then freezes one experiment before data acquisition. The compact competition
+policy uses the four complete prior calendar years, a baseline and benchmark,
+20 bps cost stress, one-day execution-delay stress, and two equal subperiods.
+It uses `$100,000`, equal weighting, next-day-open long-only fills, and 10 bps
+baseline round-trip costs. Parameter variants are intentionally absent.
 
-```text
-Experiment Planner
-    -> create ExperimentSpec
-    -> run_validation_experiment(ExperimentSpec)
-    -> return Frozen ExperimentSpec + ValidationExperimentResult
-```
+`run_validation_experiment` executes that frozen specification and returns the
+complete result; it does not decide whether the hypothesis is supported.
 
 ## Market Data and Test Window
 
-The Experiment Planner must specify an explicit test start date, test end date,
-and date-selection rationale in every `ExperimentSpec`, together with the
-universe, benchmark, daily interval, warmup requirement, and data-semantic Yahoo
-Finance options. The Research Team provides the frozen hypothesis but does not
-provide validation dates. Selecting and explaining a feasible test window is
-the Experiment Planner's responsibility. The choice must be frozen before data
-acquisition or result observation. The planner must not leave dates open-ended
-or use an implicit period such as "maximum available."
+The standard builder specifies the explicit test start date, test end date, and
+date-selection rationale in every `ExperimentSpec`, together with the universe,
+benchmark, daily interval, warmup requirement, and Yahoo Finance options. It
+derives the dates as the four complete calendar years before `as_of_date`; the
+choice is frozen before data acquisition and never uses an open-ended period.
 
 `run_validation_experiment` fetches the union of the strategy universe and
 benchmark through `yfinance` once. It normalizes and validates the response,
@@ -188,7 +168,7 @@ the first implementation.
 | --- | --- | --- |
 | Performance | Experiment summary, performance metrics, and compact return-series summaries | Attribution, rolling performance, and concentration |
 | Risk | Experiment summary, risk metrics, and compact drawdown summaries | Drawdown episodes, tail metrics, and worst periods |
-| Robustness | Experiment summary plus preregistered variant and subperiod results | Parameter, subperiod, and execution-assumption comparisons |
+| Robustness | Experiment summary plus preregistered variant and subperiod results | Subperiod and execution-assumption comparisons |
 
 The experiment always provides enough core evidence for a basic report. Tools
 exist for targeted follow-up questions; an investigator does not need to call
@@ -274,7 +254,6 @@ calculate_tail_metrics(experiment_id, confidence=0.95)
 calculate_worst_periods(experiment_id, window_days=21, top_n=5)
 
 # Robustness: comparisons only, never new variants
-compare_parameter_variants(experiment_id, metric="total_return_pct")
 compare_subperiods(experiment_id, metric="sharpe_ratio")
 compare_execution_assumptions(experiment_id, metric="total_return_pct")
 ```
@@ -568,31 +547,29 @@ repeated attempts cannot silently tune the strategy to observed results.
 
 | Stage | Retry behavior | Constraint |
 | --- | --- | --- |
-| Experiment planning | Allow the initial attempt plus two repair attempts when the `ExperimentSpec` fails schema or feasibility validation | The frozen hypothesis cannot change, and the planner cannot invent material details missing from it |
 | Experiment execution | Allow the initial attempt plus two retries for transient infrastructure, data-access, or timeout failures | Every retry uses the same experiment ID and `spec_hash`; the frozen specification cannot change |
 | Investigator calculation | Return a structured error for invalid parameters; retry a transient calculation failure once | The core result is unchanged; the investigator may continue with core evidence and record the missing analysis as a limitation |
 | Investigator report | Retry an individual investigator once if it fails or returns an invalid report | Conclusions must reference allowed paths in the completed `ValidationEvidence`; the experiment is not rerun |
 
 `run_validation_experiment` must be idempotent for an experiment ID and
-`spec_hash`, and every attempt must be recorded in `attempt_history`. Validation
-errors are returned to the planner before the specification is frozen. If a
-valid plan genuinely requires information missing from the hypothesis, the
-workflow returns the issue to the Research Team instead of guessing.
+`spec_hash`, and every attempt must be recorded in `attempt_history`. Invalid
+executable hypotheses are rejected at the input boundary; the standard builder
+does not guess or repair missing strategy details.
 
-The test window is a planner-owned experiment setting rather than a missing
-hypothesis detail. The planner may select it, but only before market data or
-backtest results are observed, and it must preserve its rationale in the frozen
+The test window is a deterministic experiment setting rather than a hypothesis
+detail. It is selected from the persisted `as_of_date` before market data or
+backtest results are observed and its rationale is preserved in the frozen
 specification.
 
 The orchestrator starts the investigators only after it receives a valid,
-complete `ValidationExperimentResult`. If planning or execution still fails
-after the retry budget is exhausted, it skips the investigators and returns
+complete `ValidationExperimentResult`. If execution fails after the retry
+budget is exhausted, it skips the investigators and returns
 `INSUFFICIENT EVIDENCE` with the failure reason and attempt history.
 
 ## Validation Verdict
 
-The Validation Orchestrator acts as the Research Judge after the Experiment
-Planner and all three investigators have returned successfully. It does not
+The Validation Orchestrator acts as the Research Judge after the deterministic
+experiment and all three investigators have returned successfully. It does not
 search for new evidence or modify the strategy. It evaluates the completed
 experiment and returns one of four outcomes:
 

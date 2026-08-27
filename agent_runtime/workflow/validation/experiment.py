@@ -1,7 +1,7 @@
 """Deterministic execution of one frozen validation experiment.
 
 This module is intentionally independent of agents, prompts, and reports.  It
-owns the narrow boundary from a planner-produced :class:`ExperimentSpec` to
+owns the narrow boundary from a deterministically built :class:`ExperimentSpec` to
 typed, immutable core evidence.
 """
 
@@ -73,7 +73,7 @@ _KNOWN_LIMITATIONS = (
 
 
 class ExperimentSpecValidationError(ValueError):
-    """The planner submitted a spec the current engine cannot execute."""
+    """A submitted spec is incompatible with the current engine."""
 
 
 class ExperimentIdentityError(ValueError):
@@ -89,8 +89,8 @@ def validate_experiment_spec(spec: ExperimentSpec) -> ExperimentSpec:
 
     Pydantic validates an ``ExperimentSpec`` when it is constructed.  Replaying
     that validation at the execution boundary protects callers that built a
-    model with ``model_construct`` and makes this function the explicit planner
-    to runner gate.
+    model with ``model_construct`` and makes this function the explicit
+    specification-to-runner gate.
     """
     try:
         frozen = ExperimentSpec.model_validate(spec.model_dump())
@@ -242,7 +242,7 @@ class ValidationExperimentRunner:
 
 
 def run_validation_experiment(spec: ExperimentSpec) -> ValidationExperimentResult:
-    """Run one planner-owned validation experiment through the default runner."""
+    """Run one frozen validation experiment through the default runner."""
     return _DEFAULT_RUNNER.run(spec)
 
 
@@ -377,7 +377,7 @@ def _backtest_config(
     transaction_cost_bps: float | None = None,
     execution_delay_trading_days: int = 0,
 ) -> FrozenBacktestConfig:
-    """Translate immutable planner fields into one immutable engine config."""
+    """Translate immutable specification fields into one engine config."""
     return FrozenBacktestConfig(
         run_id=run_id,
         run_kind=kind,
@@ -604,10 +604,7 @@ def _is_transient_acquisition_error(error: Exception) -> bool:
     """Retry only provider-transport failures; data defects are deterministic."""
     return isinstance(
         error,
-        ConnectionError
-        | OSError
-        | TimeoutError
-        | TransientMarketDataAcquisitionError,
+        ConnectionError | OSError | TimeoutError | TransientMarketDataAcquisitionError,
     ) and not isinstance(error, MarketDataCoverageError)
 
 

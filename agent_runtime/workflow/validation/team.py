@@ -1,8 +1,8 @@
 """Job-bound Validation Team assembly and orchestration.
 
 The deterministic experiment runner and investigator calculations deliberately
-remain outside agent code.  This module binds those capabilities to one job,
-enforces the planner-before-investigator transition, and gives each review its
+remain outside agent code. This module binds those capabilities to one job,
+enforces experiment-before-investigator sequencing, and gives each review its
 own typed-response repair budget.
 """
 
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from datetime import date
 from typing import Literal
 
 from agent_runtime.models import TraceEvent
@@ -18,7 +19,6 @@ from agent_runtime.workflow.agents import (
     SubagentSpec,
     build_direct_agent_config,
     copy_safe_custom_tool,
-    run_agent,
     run_agent_with_response_model,
 )
 from agent_runtime.workflow.trace_client import TRACE_HOOKS
@@ -40,7 +40,6 @@ from agent_runtime.workflow.validation.models import (
     ValidationVerdict,
 )
 from agent_runtime.workflow.validation.prompts import (
-    EXPERIMENT_PLANNER_INSTRUCTIONS,
     PERFORMANCE_INVESTIGATOR_INSTRUCTIONS,
     RISK_INVESTIGATOR_INSTRUCTIONS,
     ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS,
@@ -50,6 +49,9 @@ from agent_runtime.workflow.validation.references import (
     EvidenceReferenceValidationError,
     validate_investigator_report,
     validate_validation_verdict,
+)
+from agent_runtime.workflow.validation.specification import (
+    build_standard_experiment_spec,
 )
 from agent_runtime.workflow.validation.tools import ValidationInvestigatorTools
 
@@ -65,54 +67,30 @@ class ValidationTeamStateError(RuntimeError):
     """A validation action was attempted in an invalid job-local state."""
 
 
-class ValidationPlanningError(RuntimeError):
-    """The planner did not execute a valid experiment within its repair budget."""
-
-    def __init__(self, attempts: int, error: str) -> None:
-        super().__init__(
-            f"experiment planner did not produce an executed experiment after "
-            f"{attempts} attempt(s): {error}"
-        )
-        self.attempts = attempts
-        self.error = error
-
-
 class ValidationTeamContext:
     """All validation capabilities bound to exactly one workflow job.
 
-    The planner is the only entrypoint that can invoke the deterministic
-    experiment runner.  Investigator tool methods remain unavailable until that
-    runner has produced complete evidence, and they all resolve through the
-    same append-only :class:`ValidationRunContext`.
+    The orchestrator executes one deterministic, already-frozen specification.
+    Investigator tool methods remain unavailable until that runner has produced
+    complete evidence, and they all resolve through the same append-only
+    :class:`ValidationRunContext`.
     """
 
     def __init__(
         self,
         *,
-        hypothesis: FrozenHypothesis | None = None,
         experiment_runner: ValidationExperimentRunner | None = None,
-        max_planning_attempts: int = 3,
     ) -> None:
-        if max_planning_attempts < 1:
-            raise ValueError("max_planning_attempts must be at least one")
-        self._hypothesis = hypothesis
         self._experiment_runner = experiment_runner or ValidationExperimentRunner()
-        self._max_planning_attempts = max_planning_attempts
-        self._planner_attempts = 0
         self._experiment: ValidationExperimentResult | None = None
         self._investigator_context: ValidationRunContext | None = None
 
     @property
-    def hypothesis(self) -> FrozenHypothesis | None:
-        """Return the read-only upstream handoff, if one was supplied."""
-        return self._hypothesis
-
-    @property
     def experiment(self) -> ValidationExperimentResult:
-        """Return the current evidence view after planner execution."""
+        """Return the current evidence view after deterministic execution."""
         if self._experiment is None:
             raise ValidationTeamStateError(
-                "the experiment planner must execute an experiment before review"
+                "the validation experiment must execute before review"
             )
         if self._investigator_context is None:
             return self._experiment
@@ -120,26 +98,11 @@ class ValidationTeamContext:
 
     @property
     def has_experiment(self) -> bool:
-        """Whether the planner has completed its deterministic tool call."""
+        """Whether deterministic execution has completed for this job."""
         return self._experiment is not None
 
-    @property
-    def planner_attempts(self) -> int:
-        """Number of valid-schema planner tool calls made for this job."""
-        return self._planner_attempts
-
-    @property
-    def max_planning_attempts(self) -> int:
-        """Maximum planner calls permitted before the job must stop planning."""
-        return self._max_planning_attempts
-
-    def run_validation_experiment(self, spec: ExperimentSpec) -> dict[str, object]:
-        """Planner-only custom tool that executes and records one frozen spec.
-
-        Returning JSON-safe data keeps this method compatible with the
-        Antigravity custom-tool boundary while ``experiment`` retains the typed
-        immutable result for Python orchestration.
-        """
+    def execute_experiment(self, spec: ExperimentSpec) -> ValidationExperimentResult:
+        """Execute and record one deterministic, internally built specification."""
         if self._experiment is not None:
             if (
                 spec.experiment_id != self._experiment.experiment_id
@@ -149,19 +112,13 @@ class ValidationTeamContext:
                     "one validation job cannot execute a second experiment or "
                     "reuse its experiment_id with a different specification"
                 )
-            return self.experiment.model_dump(mode="json")
+            return self.experiment
 
-        if self._planner_attempts >= self._max_planning_attempts:
-            raise ValidationTeamStateError(
-                "experiment planner exhausted its bounded planning-attempt budget"
-            )
-        self._planner_attempts += 1
-        self._validate_hypothesis_handoff(spec)
         result = self._experiment_runner.run(spec)
         self._experiment = result
         if result.status == "completed":
             self._investigator_context = ValidationRunContext(result)
-        return result.model_dump(mode="json")
+        return result
 
     def calculate_attribution(
         self,
@@ -212,15 +169,6 @@ class ValidationTeamContext:
             experiment_id, window_days, top_n
         )
 
-    def compare_parameter_variants(
-        self,
-        experiment_id: str,
-        metric: ExecutionComparisonMetric = "total_return_pct",
-    ) -> ToolEvidenceResult:
-        return self._investigator_tools().compare_parameter_variants(
-            experiment_id, metric
-        )
-
     def compare_subperiods(
         self,
         experiment_id: str,
@@ -244,39 +192,10 @@ class ValidationTeamContext:
             )
         return ValidationInvestigatorTools(self._investigator_context)
 
-    def _validate_hypothesis_handoff(self, spec: ExperimentSpec) -> None:
-        """Reject a planner attempt that alters supplied frozen hypothesis fields."""
-        hypothesis = self._hypothesis
-        if hypothesis is None:
-            return
-        mismatches: list[str] = []
-        for field_name in (
-            "hypothesis_id",
-            "hypothesis_version",
-            "universe",
-            "benchmark",
-        ):
-            if getattr(spec, field_name) != getattr(hypothesis, field_name):
-                mismatches.append(field_name)
-        if spec.baseline_parameters != hypothesis.parameters:
-            mismatches.append("baseline_parameters")
-        if mismatches:
-            raise ValidationTeamStateError(
-                "experiment spec changes frozen hypothesis field(s): "
-                + ", ".join(mismatches)
-            )
-
 
 def build_validation_subagents(context: ValidationTeamContext) -> list[SubagentSpec]:
-    """Build the four validation subagents with job-local capabilities only."""
+    """Build the three validation investigators with job-local capabilities."""
     return [
-        SubagentSpec(
-            name="experiment_planner",
-            description="Plans and executes a frozen validation experiment.",
-            instructions=EXPERIMENT_PLANNER_INSTRUCTIONS,
-            tools=(),
-            custom_tools=_copy_safe_tools(context.run_validation_experiment),
-        ),
         SubagentSpec(
             name="performance_investigator",
             description="Interprets performance and attribution results.",
@@ -305,60 +224,11 @@ def build_validation_subagents(context: ValidationTeamContext) -> list[SubagentS
             instructions=ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS,
             tools=(),
             custom_tools=_copy_safe_tools(
-                context.compare_parameter_variants,
                 context.compare_subperiods,
                 context.compare_execution_assumptions,
             ),
         ),
     ]
-
-
-async def run_experiment_planner(
-    context: ValidationTeamContext,
-    hypothesis: FrozenHypothesis,
-    *,
-    max_repairs: int = 2,
-) -> ValidationExperimentResult:
-    """Ask the job-bound planner to execute exactly one experiment.
-
-    Each agent attempt can correct an invalid tool invocation itself.  If it
-    returns without executing, Python gives it two focused repair attempts; no
-    investigator can run during that interval because the context has no
-    completed experiment.
-    """
-    if max_repairs < 0:
-        raise ValueError("max_repairs must be non-negative")
-    if context.hypothesis is not None and context.hypothesis != hypothesis:
-        raise ValidationTeamStateError(
-            "the planner hypothesis must match the job-bound frozen hypothesis"
-        )
-    config = build_direct_agent_config(
-        EXPERIMENT_PLANNER_INSTRUCTIONS,
-        custom_tools=_copy_safe_tools(context.run_validation_experiment),
-        hooks=TRACE_HOOKS,
-    )
-    base_prompt = (
-        "Create and execute one validation experiment for this frozen hypothesis. "
-        "Call run_validation_experiment with the complete ExperimentSpec before "
-        "returning.\n\n## Frozen hypothesis\n" + hypothesis.model_dump_json(indent=2)
-    )
-    prompt = base_prompt
-    last_error = "planner returned without calling run_validation_experiment"
-    attempt_limit = min(max_repairs + 1, context.max_planning_attempts)
-    for attempt in range(attempt_limit):
-        try:
-            await run_agent(config, prompt)
-        except Exception as exc:  # noqa: BLE001 - bounded model-call boundary.
-            last_error = f"{type(exc).__name__}: {exc}"
-        if context.has_experiment:
-            return context.experiment
-        if attempt < attempt_limit - 1:
-            prompt = (
-                f"{base_prompt}\n\nThe previous planning attempt did not execute a "
-                "valid experiment. Correct the specification and call the custom "
-                f"tool now. Failure: {last_error}"
-            )
-    raise ValidationPlanningError(attempt_limit, last_error)
 
 
 async def run_investigator_reviews(
@@ -451,17 +321,17 @@ async def review_validation_experiment(
 async def run_validation_pipeline(
     hypothesis: FrozenHypothesis,
     *,
+    as_of_date: date | None = None,
     experiment_runner: ValidationExperimentRunner | None = None,
 ) -> ValidationReviewResult:
-    """Run the Phase-5 planner, reviews, and verdict for one frozen hypothesis."""
-    context = ValidationTeamContext(
-        hypothesis=hypothesis,
-        experiment_runner=experiment_runner,
-    )
-    await _emit_validation_stage("planning", status="started")
-    await run_experiment_planner(context, hypothesis)
+    """Execute the standard spec, then review one frozen hypothesis."""
+    effective_as_of_date = as_of_date or date.today()
+    context = ValidationTeamContext(experiment_runner=experiment_runner)
+    await _emit_validation_stage("specification", status="started")
+    spec = build_standard_experiment_spec(hypothesis, effective_as_of_date)
+    context.execute_experiment(spec)
     await _emit_validation_stage(
-        "planning", status="completed", text=context.experiment.experiment_id
+        "specification", status="completed", text=context.experiment.experiment_id
     )
     await _emit_experiment_stages(context.experiment)
     return await review_validation_experiment(context)
@@ -551,7 +421,6 @@ def _investigator_inputs(
         build_robustness_context(experiment, experiment_id=experiment.experiment_id),
         ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS,
         _copy_safe_tools(
-            context.compare_parameter_variants,
             context.compare_subperiods,
             context.compare_execution_assumptions,
         ),
@@ -581,13 +450,7 @@ def _report_evidence_references(reports: tuple[InvestigatorReport, ...]) -> list
 
 
 async def _emit_experiment_stages(experiment: ValidationExperimentResult) -> None:
-    """Emit provenance-bearing stages after the planner-owned tool returns.
-
-    The custom tool is synchronous at the Antigravity boundary, so it cannot
-    directly await the trace collector.  Its immutable result carries the
-    completed attempt history; emitting immediately afterwards preserves every
-    stage without giving the child workflow Redis access.
-    """
+    """Emit provenance-bearing stages after deterministic execution returns."""
     data_hash = (
         experiment.data_snapshot.data_hash
         if experiment.data_snapshot is not None

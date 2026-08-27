@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 
 import pytest
 from google.antigravity.tools.tool_runner import ToolRunner
@@ -14,6 +15,9 @@ from agent_runtime.tests.fixtures.validation import (
     FROZEN_HYPOTHESIS,
 )
 from agent_runtime.workflow.validation.models import ExperimentSpec, FrozenHypothesis
+from agent_runtime.workflow.validation.specification import (
+    build_standard_experiment_spec,
+)
 
 
 def inspect_experiment_spec(spec: ExperimentSpec) -> dict[str, str]:
@@ -47,6 +51,26 @@ def test_canonical_hash_is_stable_for_equivalent_specs():
     assert first.canonical_json() == second.canonical_json()
 
 
+def test_standard_competition_spec_is_deterministic_and_compact():
+    spec = build_standard_experiment_spec(FROZEN_HYPOTHESIS, date(2025, 1, 1))
+
+    assert spec == EXPECTED_EXPERIMENT_SPEC
+    assert spec.parameter_variants == ()
+    assert spec.market_data.test_start_date == date(2021, 1, 1)
+    assert spec.market_data.test_end_date == date(2024, 12, 31)
+    assert [item.variant_id for item in spec.transaction_cost_variants] == [
+        "cost_20bps"
+    ]
+    assert [item.variant_id for item in spec.execution_delay_variants] == ["delay_1d"]
+    assert [item.subperiod_id for item in spec.subperiods] == ["2021_2022", "2023_2024"]
+    assert (
+        2
+        + len(spec.transaction_cost_variants)
+        + len(spec.execution_delay_variants)
+        + len(spec.subperiods)
+    ) == 6
+
+
 def test_unknown_and_missing_material_fields_fail_structurally():
     with pytest.raises(ValidationError) as unknown:
         FrozenHypothesis.model_validate(
@@ -59,6 +83,40 @@ def test_unknown_and_missing_material_fields_fail_structurally():
     with pytest.raises(ValidationError) as missing:
         FrozenHypothesis.model_validate(incomplete)
     assert "benchmark" in str(missing.value)
+
+    incomplete = FROZEN_HYPOTHESIS.model_dump()
+    incomplete.pop("strategy_code")
+    with pytest.raises(ValidationError) as missing_strategy:
+        FrozenHypothesis.model_validate(incomplete)
+    assert "strategy_code" in str(missing_strategy.value)
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected_error"),
+    [
+        ({"warmup_trading_days": -1}, "warmup_trading_days"),
+        ({"max_positions": 6}, "max_positions cannot exceed universe size"),
+        (
+            {
+                "strategy_code": (
+                    "def generate_signals(data, parameters):\n"
+                    "    return data['close'].shift(-1).gt(0)\n"
+                )
+            },
+            "future-looking",
+        ),
+    ],
+)
+def test_executable_hypothesis_rejects_invalid_strategy_contract(
+    changes, expected_error
+):
+    with pytest.raises(ValidationError, match=expected_error):
+        FrozenHypothesis.model_validate({**FROZEN_HYPOTHESIS.model_dump(), **changes})
+
+
+def test_standard_spec_rejects_a_future_as_of_date():
+    with pytest.raises(ValueError, match="as_of_date cannot be in the future"):
+        build_standard_experiment_spec(FROZEN_HYPOTHESIS, date(2999, 1, 1))
 
 
 @pytest.mark.asyncio

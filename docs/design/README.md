@@ -13,10 +13,12 @@ and an `analyst`/`validation` workflow selector that defaults to `analyst`.
 It also has a runtime-owned deterministic backtest package with immutable
 engine and market-data contracts, a parameterized and look-ahead-guarded
 strategy sandbox, normalized/hashable Yahoo snapshots, and an in-memory test
-provider. It also has a planner-owned deterministic experiment runner that
-acquires one snapshot for the baseline, benchmark, and all preregistered
-variants, records provenance and attempts, caches idempotent results, and
-returns immutable core performance, risk, and robustness evidence. It also has
+provider. It also has deterministic standard-spec construction that converts an
+executable frozen hypothesis and persisted `as_of_date` into one fixed
+competition experiment. The runner acquires one snapshot for the baseline,
+benchmark, cost and delay stresses, and two subperiods; records provenance and
+attempts; caches idempotent results; and returns immutable core performance,
+risk, and robustness evidence. It also has
 job-local, append-only derived evidence with deterministic reuse IDs and nine
 constrained calculations: attribution, rolling performance, concentration,
 drawdown episodes, tail metrics, worst periods, and the three preregistered
@@ -24,9 +26,9 @@ variant comparisons. It now also creates separate compact performance, risk,
 and robustness investigator contexts that retain scalar metrics and bounded
 series summaries, and validates report references against role-specific,
 experiment-bound core and registered derived evidence paths. It now has a
-job-local Validation Team with a planner-only experiment tool, role-specific
-investigator tools, concurrent compact-context reviews, one repair per invalid
-investigator response, and a typed verdict constrained to investigator
+job-local Validation Team with role-specific investigator tools, concurrent
+compact-context reviews, one repair per invalid investigator response, and a
+typed verdict constrained to investigator
 conclusions and valid evidence paths. It also has a deterministic report
 compiler that resolves every cited canonical evidence reference into one fixed,
 traceable render view without adding calculations or changing investigator or
@@ -34,7 +36,7 @@ verdict text. Validation jobs now accept typed frozen hypotheses, return a
 versioned result envelope containing the complete compiled report and canonical
 evidence, and retain existing analyst text jobs. The workflow-image build pins
 and verifies `yfinance`; the isolated sandbox network permits Yahoo HTTPS but
-not Redis access, and validation traces include planning, acquisition, execution,
+not Redis access, and validation traces include specification, acquisition, execution,
 each investigator, verdict, and report completion. The detailed status and
 handoff are in the
 [Validation Team implementation plan](validation-team-implementation-plan.md).
@@ -88,7 +90,7 @@ flowchart TB
 
     subgraph VT[Validation Team]
         VO[Validation Orchestrator]
-        EP[Experiment Planner]
+        SB[[build_standard_experiment_spec]]
         BT[[run_validation_experiment]]
         ER[(Frozen Spec + ValidationEvidence)]
         PI[Performance Investigator]
@@ -115,7 +117,7 @@ flowchart TB
     AO -.->|runtime provenance| ES
     RTI --> TR --> SR --> RC --> SS --> HS
     ES -.->|resolve evidence IDs| TR
-    HS --> VO --> EP --> BT --> ER
+    HS --> VO --> SB --> BT --> ER
     ER --> PI
     ER --> RI
     ER --> RBI
@@ -126,14 +128,12 @@ flowchart TB
     VV --> VRC --> FR
 ```
 
-The Validation Orchestrator owns four subagents: the Experiment Planner and the
-performance, risk, and robustness investigators. The Experiment Planner owns
-the deterministic `run_validation_experiment` tool. It returns the frozen
-experiment specification and result to the orchestrator, which delegates the
-completed result to the three investigators and synthesizes their reports into
-the final validation verdict. The diagram shows the resulting data flow without
-drawing return arrows back into the same orchestrator node; the detailed team
-design shows the delegate-and-return sequence.
+The Validation Orchestrator owns three subagents: the performance, risk, and
+robustness investigators. Before delegating, ordinary Python code builds a
+standard frozen experiment specification from the executable hypothesis and
+the job's persisted `as_of_date`, then runs it deterministically. The
+orchestrator delegates the completed result to the investigators and
+synthesizes their reports into the final validation verdict.
 
 Within the Analyst Team, the Research Planner acts as a lightweight
 orchestrator. It selects relevant analysts, validates their minimal
@@ -152,9 +152,9 @@ compact projection of only its relevant section plus the shared experiment
 summary. The core evidence is frozen, while narrow investigator tools may append
 typed derived analyses such as attribution, rolling performance, drawdown
 episodes, or variant comparisons. The complete evidence stays in workflow
-memory for validation and report rendering. Only the Experiment Planner can
-execute a backtest, and verdict-affecting strategy variants must be frozen in
-the experiment specification before execution.
+memory for validation and report rendering. The standard specification fixes
+the baseline, benchmark, cost and delay stresses, and subperiods before data is
+acquired; investigators cannot execute or alter a backtest.
 
 Investigators return a small set of conclusions backed by exact field paths
 such as `performance.metrics.total_return_pct` or
@@ -167,10 +167,10 @@ conclusion that cited them. This keeps the agents focused on interpretation
 while giving the user a visual, traceable path from each conclusion to its
 underlying numbers.
 
-Planning, execution, and investigator failures use bounded retries. Execution
-retries are idempotent and always reuse the same frozen specification; exhausted
-planning or execution retries produce `INSUFFICIENT EVIDENCE` rather than
-launching investigators with incomplete results.
+Execution and investigator failures use bounded retries. Execution retries are
+idempotent and always reuse the same frozen specification; exhausted execution
+retries produce `INSUFFICIENT EVIDENCE` rather than launching investigators
+with incomplete results.
 
 ## Team Documentation
 

@@ -51,16 +51,18 @@ def run_workflow(
     request = spec.validation_request
     if request is None:  # Defensive guard for callers that bypass Pydantic.
         raise ValueError("validation jobs require validation_request")
-    validation_result = asyncio.run(_run_validation_workflow(request.hypothesis))
+    validation_result = asyncio.run(
+        _run_validation_workflow(request.hypothesis, request.as_of_date)
+    )
     return JobResultEnvelope(
         kind="validation_run",
         payload=validation_result,
     )
 
 
-async def _run_validation_workflow(hypothesis) -> ValidationRunResult:
+async def _run_validation_workflow(hypothesis, as_of_date) -> ValidationRunResult:
     """Run and trace the final deterministic report-compilation boundary."""
-    review = await run_validation_pipeline(hypothesis)
+    review = await run_validation_pipeline(hypothesis, as_of_date=as_of_date)
     report = compile_validation_report(review)
     await trace_client.emit(
         TraceEvent(

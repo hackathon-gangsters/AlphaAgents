@@ -6,6 +6,7 @@ import asyncio
 import json
 from collections import Counter
 from copy import deepcopy
+from datetime import date
 
 import pytest
 from google.antigravity import Agent
@@ -38,7 +39,7 @@ def _completed_context() -> ValidationTeamContext:
             provider=InMemoryHistoricalDataProvider(_bars())
         )
     )
-    context.run_validation_experiment(_spec(experiment_id="phase-5-synthetic"))
+    context.execute_experiment(_spec(experiment_id="phase-5-synthetic"))
     return context
 
 
@@ -79,15 +80,11 @@ def test_validation_subagents_have_only_their_job_bound_capabilities():
     subagents = {spec.name: spec for spec in build_validation_subagents(context)}
 
     assert set(subagents) == {
-        "experiment_planner",
         "performance_investigator",
         "risk_investigator",
         "robustness_investigator",
     }
     assert all(spec.tools == () for spec in subagents.values())
-    assert [tool.__name__ for tool in subagents["experiment_planner"].custom_tools] == [
-        "run_validation_experiment"
-    ]
     assert {
         tool.__name__ for tool in subagents["performance_investigator"].custom_tools
     } == {
@@ -103,13 +100,12 @@ def test_validation_subagents_have_only_their_job_bound_capabilities():
     assert {
         tool.__name__ for tool in subagents["robustness_investigator"].custom_tools
     } == {
-        "compare_parameter_variants",
         "compare_subperiods",
         "compare_execution_assumptions",
     }
 
 
-def test_investigator_tools_are_rejected_before_planner_completion():
+def test_investigator_tools_are_rejected_before_experiment_completion():
     context = ValidationTeamContext()
 
     with pytest.raises(ValidationTeamStateError, match="completed validation"):
@@ -117,44 +113,23 @@ def test_investigator_tools_are_rejected_before_planner_completion():
 
 
 async def test_validation_tools_survive_agent_config_deepcopy_and_share_context():
-    context = ValidationTeamContext(
-        experiment_runner=ValidationExperimentRunner(
-            provider=InMemoryHistoricalDataProvider(_bars())
-        )
-    )
-    planner = build_validation_subagents(context)[0]
-    planner_config = build_direct_agent_config(
-        planner.instructions,
-        custom_tools=planner.custom_tools,
-    )
-
-    copied_planner_config = deepcopy(planner_config)
-    Agent(planner_config)
-    planner_schema = json.loads(
-        callable_to_tool_proto(planner.custom_tools[0]).parameters_json_schema
-    )
-    assert planner_schema["properties"]["spec"]["type"] == "object"
-    assert "ParameterVariantSpec" in planner_schema["$defs"]
-    assert "$defs" not in planner_schema["properties"]["spec"]
-    planner_result = await ToolRunner(copied_planner_config.tools).execute(
-        "run_validation_experiment",
-        spec=_spec(experiment_id="copy-safe-planner").model_dump(mode="json"),
-    )
-
-    assert planner_result["status"] == "completed"
-    assert context.has_experiment
-    assert context.experiment.experiment_id == "copy-safe-planner"
-
-    for domain in ("performance", "risk", "robustness"):
-        _, instructions, custom_tools = validation_team._investigator_inputs(
-            context, domain
-        )
-        Agent(build_direct_agent_config(instructions, custom_tools=custom_tools))
-
-    _, _, performance_tools = validation_team._investigator_inputs(
+    context = _completed_context()
+    _, instructions, performance_tools = validation_team._investigator_inputs(
         context, "performance"
     )
-    attribution = await ToolRunner(list(performance_tools)).execute(
+    performance_config = build_direct_agent_config(
+        instructions,
+        custom_tools=performance_tools,
+    )
+
+    copied_performance_config = deepcopy(performance_config)
+    Agent(performance_config)
+    performance_schema = json.loads(
+        callable_to_tool_proto(performance_tools[0]).parameters_json_schema
+    )
+    assert performance_schema["properties"]["experiment_id"]["type"] == "string"
+    assert "$defs" not in performance_schema["properties"]
+    attribution = await ToolRunner(copied_performance_config.tools).execute(
         "calculate_attribution",
         experiment_id=context.experiment.experiment_id,
     )
@@ -233,7 +208,7 @@ async def test_incomplete_experiment_skips_all_investigators(monkeypatch):
             provider=InMemoryHistoricalDataProvider([])
         )
     )
-    context.run_validation_experiment(_spec(experiment_id="phase-5-insufficient"))
+    context.execute_experiment(_spec(experiment_id="phase-5-insufficient"))
 
     async def no_agent_call(*args, **kwargs):
         raise AssertionError("incomplete experiments must skip investigators")
@@ -266,6 +241,11 @@ async def test_validation_pipeline_emits_all_required_workflow_stages(monkeypatc
                 description="Synthetic parameter used by a variant.",
             )
         },
+        strategy_code=(
+            "def generate_signals(data, parameters):\n    return data['close'].gt(0)\n"
+        ),
+        warmup_trading_days=2,
+        max_positions=2,
         benchmark="SPY",
         supporting_evidence=("synthetic.trace.fixture",),
     )
@@ -274,10 +254,10 @@ async def test_validation_pipeline_emits_all_required_workflow_stages(monkeypatc
     async def fake_emit(event):
         emitted.append(event)
 
-    async def fake_planner(context, received_hypothesis):
+    def fake_specification_builder(received_hypothesis, as_of_date):
         assert received_hypothesis == hypothesis
-        context.run_validation_experiment(_spec(experiment_id="phase-8-trace"))
-        return context.experiment
+        assert as_of_date == date(2025, 1, 1)
+        return _spec(experiment_id="phase-8-trace")
 
     async def fake_run_agent(config, prompt):
         del prompt
@@ -309,11 +289,16 @@ async def test_validation_pipeline_emits_all_required_workflow_stages(monkeypatc
         return json.dumps(_report(domain))
 
     monkeypatch.setattr(validation_team.trace_client, "emit", fake_emit)
-    monkeypatch.setattr(validation_team, "run_experiment_planner", fake_planner)
+    monkeypatch.setattr(
+        validation_team,
+        "build_standard_experiment_spec",
+        fake_specification_builder,
+    )
     monkeypatch.setattr(agents, "run_agent", fake_run_agent)
 
     review = await validation_team.run_validation_pipeline(
         hypothesis,
+        as_of_date=date(2025, 1, 1),
         experiment_runner=ValidationExperimentRunner(
             provider=InMemoryHistoricalDataProvider(_bars())
         ),
@@ -324,8 +309,8 @@ async def test_validation_pipeline_emits_all_required_workflow_stages(monkeypatc
         (event.actor, event.name, event.text.split(";", 1)[0]) for event in emitted
     }
     assert {
-        ("validation_orchestrator", "planning", "started"),
-        ("validation_orchestrator", "planning", "completed"),
+        ("validation_orchestrator", "specification", "started"),
+        ("validation_orchestrator", "specification", "completed"),
         ("validation_orchestrator", "acquisition", "completed"),
         ("validation_orchestrator", "execution", "completed"),
         ("performance_investigator", "performance_investigator", "started"),

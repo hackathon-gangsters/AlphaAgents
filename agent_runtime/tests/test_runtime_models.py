@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from agent_runtime.models import (
     AnalystTextResult,
     JobRecord,
@@ -59,6 +61,24 @@ def test_jobspec_validation_workflow_selector_roundtrips_without_changing_defaul
     assert restored.workflow_kind is WorkflowKind.VALIDATION
     assert restored.validation_request is not None
     assert restored.validation_request.hypothesis == FROZEN_HYPOTHESIS
+    assert restored.validation_request.as_of_date == date.today()
+
+
+def test_validation_request_persists_as_of_date_and_rejects_future_dates():
+    request = ValidationJobRequest(
+        hypothesis=FROZEN_HYPOTHESIS,
+        as_of_date=date(2025, 1, 1),
+    )
+    assert (
+        ValidationJobRequest.model_validate_json(request.model_dump_json()) == request
+    )
+
+    try:
+        ValidationJobRequest(hypothesis=FROZEN_HYPOTHESIS, as_of_date=date(2999, 1, 1))
+    except ValueError as exc:
+        assert "as_of_date" in str(exc)
+    else:
+        raise AssertionError("future as_of_date was accepted")
 
 
 def test_jobspec_requires_a_typed_request_for_validation_jobs():

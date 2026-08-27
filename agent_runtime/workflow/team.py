@@ -96,7 +96,7 @@ def build_research_team_config():
 def build_validation_team_config(
     context: ValidationTeamContext | None = None,
 ):
-    """Build four validation subagents bound to one job-local context."""
+    """Build three validation investigators bound to one job-local context."""
     context = context or ValidationTeamContext()
     return build_team_config(
         VALIDATION_ORCHESTRATOR_INSTRUCTIONS,

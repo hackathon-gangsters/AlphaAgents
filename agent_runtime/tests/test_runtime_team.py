@@ -107,14 +107,12 @@ def test_research_team_remains_empty_and_validation_team_is_job_bound():
     assert research.capabilities.allowed_subagents == []
 
     assert {subagent.name for subagent in validation.subagents} == {
-        "experiment_planner",
         "performance_investigator",
         "risk_investigator",
         "robustness_investigator",
     }
     assert validation.capabilities.enable_subagents is True
     assert validation.capabilities.allowed_subagents == [
-        "experiment_planner",
         "performance_investigator",
         "risk_investigator",
         "robustness_investigator",

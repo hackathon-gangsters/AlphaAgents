@@ -250,7 +250,7 @@ class ValidationInvestigatorTools:
         experiment_id: str,
         metric: ExecutionComparisonMetric = "total_return_pct",
     ) -> ToolEvidenceResult:
-        """Compare only the planner's completed parameter variants."""
+        """Compare only completed preregistered parameter variants."""
         _validate_comparison_metric(metric)
         result = self._context.get_completed_experiment(experiment_id)
         assert result.completed_runs is not None
@@ -281,7 +281,7 @@ class ValidationInvestigatorTools:
         experiment_id: str,
         metric: ExecutionComparisonMetric = "sharpe_ratio",
     ) -> ToolEvidenceResult:
-        """Compare only the planner's completed preregistered subperiod runs."""
+        """Compare only completed preregistered subperiod runs."""
         _validate_comparison_metric(metric)
         result = self._context.get_completed_experiment(experiment_id)
         assert result.evidence is not None

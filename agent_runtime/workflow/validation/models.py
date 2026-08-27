@@ -1,4 +1,4 @@
-"""Immutable, JSON-safe validation planning and core-evidence contracts.
+"""Immutable, JSON-safe validation specification and core-evidence contracts.
 
 These models define the frozen boundary between a selected research hypothesis,
 the deterministic experiment runner, and later investigator/report phases.
@@ -24,6 +24,7 @@ from agent_runtime.backtest.models import (
     DrawdownPoint,
     RunKind,
 )
+from agent_runtime.backtest.sandbox import validate_code
 
 _SYMBOL_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,14}$")
 
@@ -52,7 +53,7 @@ class ScalarParameter(FrozenValidationModel):
 
 
 class FrozenHypothesis(FrozenValidationModel):
-    """The complete, read-only handoff received by the Validation Team."""
+    """The complete, executable handoff received by the Validation Team."""
 
     hypothesis_id: str = Field(min_length=1)
     hypothesis_version: int = Field(ge=1)
@@ -64,6 +65,9 @@ class FrozenHypothesis(FrozenValidationModel):
     exit_rule: str = Field(min_length=1)
     holding_period: str | None = None
     parameters: dict[str, ScalarParameter] = Field(min_length=1)
+    strategy_code: str = Field(min_length=1)
+    warmup_trading_days: int = Field(ge=0)
+    max_positions: int = Field(gt=0)
     benchmark: str = Field(min_length=1)
     supporting_evidence: tuple[str, ...] = Field(min_length=1)
 
@@ -89,6 +93,20 @@ class FrozenHypothesis(FrozenValidationModel):
         if any(not name.strip() for name in parameters):
             raise ValueError("parameter names must be non-empty")
         return parameters
+
+    @field_validator("strategy_code")
+    @classmethod
+    def strategy_code_must_pass_static_validation(cls, strategy_code: str) -> str:
+        violations = validate_code(strategy_code)
+        if violations:
+            raise ValueError("Invalid strategy_code: " + " ".join(violations))
+        return strategy_code
+
+    @model_validator(mode="after")
+    def max_positions_must_fit_universe(self) -> FrozenHypothesis:
+        if self.max_positions > len(self.universe):
+            raise ValueError("max_positions cannot exceed universe size")
+        return self
 
 
 class ParameterVariantSpec(FrozenValidationModel):

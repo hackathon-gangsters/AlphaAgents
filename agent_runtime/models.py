@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from datetime import date
 from enum import Enum
 from typing import TYPE_CHECKING, Literal
 
@@ -53,6 +54,14 @@ class ValidationJobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     hypothesis: FrozenHypothesis
+    as_of_date: date = Field(default_factory=date.today)
+
+    @field_validator("as_of_date")
+    @classmethod
+    def as_of_date_must_not_be_future(cls, as_of_date: date) -> date:
+        if as_of_date > date.today():
+            raise ValueError("as_of_date cannot be in the future")
+        return as_of_date
 
 
 class JobSpec(BaseModel):
