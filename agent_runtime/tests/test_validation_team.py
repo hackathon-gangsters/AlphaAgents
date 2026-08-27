@@ -14,6 +14,7 @@ from google.antigravity.connections.local.local_connection import callable_to_to
 from google.antigravity.tools.tool_runner import ToolRunner
 
 from agent_runtime.backtest import InMemoryHistoricalDataProvider
+from agent_runtime.tests.fixtures.validation import FROZEN_HYPOTHESIS
 from agent_runtime.tests.test_validation_experiment import _bars, _spec
 from agent_runtime.workflow import agents
 from agent_runtime.workflow.agents import build_direct_agent_config
@@ -21,6 +22,7 @@ from agent_runtime.workflow.validation import team as validation_team
 from agent_runtime.workflow.validation.experiment import ValidationExperimentRunner
 from agent_runtime.workflow.validation.models import (
     FrozenHypothesis,
+    ParameterVariantSpec,
     ScalarParameter,
     ValidationVerdict,
 )
@@ -103,6 +105,36 @@ def test_validation_subagents_have_only_their_job_bound_capabilities():
         "compare_subperiods",
         "compare_execution_assumptions",
     }
+
+
+def test_research_variants_enable_only_the_robustness_comparison_tool():
+    context = _completed_context()
+    subagents = {spec.name: spec for spec in build_validation_subagents(context)}
+    _, _, review_tools = validation_team._investigator_inputs(context, "robustness")
+
+    assert context.has_parameter_variants
+    assert {
+        tool.__name__ for tool in subagents["performance_investigator"].custom_tools
+    }.isdisjoint({"compare_parameter_variants"})
+    assert {
+        tool.__name__ for tool in subagents["risk_investigator"].custom_tools
+    }.isdisjoint({"compare_parameter_variants"})
+    assert {
+        tool.__name__ for tool in subagents["robustness_investigator"].custom_tools
+    } == {
+        "compare_parameter_variants",
+        "compare_subperiods",
+        "compare_execution_assumptions",
+    }
+    assert {tool.__name__ for tool in review_tools} == {
+        "compare_parameter_variants",
+        "compare_subperiods",
+        "compare_execution_assumptions",
+    }
+
+    comparison = context.compare_parameter_variants(context.experiment.experiment_id)
+    assert comparison.evidence_ref == "robustness.parameter_comparison.total_return_pct"
+    assert context.experiment.evidence.robustness.parameter_comparisons
 
 
 def test_investigator_tools_are_rejected_before_experiment_completion():
@@ -223,6 +255,39 @@ async def test_incomplete_experiment_skips_all_investigators(monkeypatch):
         reasoning="The experiment did not produce complete validation evidence.",
         limitations=(review.experiment.failure.message,),
     )
+
+
+async def test_validation_pipeline_freezes_research_variants_before_acquisition():
+    variants = (
+        ParameterVariantSpec(
+            variant_id="shorter_lookback",
+            parameters={
+                "lookback_trading_days": ScalarParameter(
+                    value=63,
+                    description="Shorter preregistered momentum lookback.",
+                    unit="trading_days",
+                ),
+                "entry_percentile": FROZEN_HYPOTHESIS.parameters[
+                    "entry_percentile"
+                ],
+            },
+            rationale="Research discovery's low parameter configuration.",
+        ),
+    )
+
+    review = await validation_team.run_validation_pipeline(
+        FROZEN_HYPOTHESIS,
+        as_of_date=date(2025, 1, 1),
+        parameter_variants=variants,
+        experiment_runner=ValidationExperimentRunner(
+            provider=InMemoryHistoricalDataProvider([])
+        ),
+    )
+
+    assert review.experiment.status == "insufficient_evidence"
+    assert review.experiment.frozen_spec.parameter_variants == variants
+    assert review.experiment.frozen_spec.baseline_parameters == FROZEN_HYPOTHESIS.parameters
+    assert review.experiment.frozen_spec.strategy_code == FROZEN_HYPOTHESIS.strategy_code
 
 
 async def test_validation_pipeline_emits_all_required_workflow_stages(monkeypatch):

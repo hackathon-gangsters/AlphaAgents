@@ -14,7 +14,12 @@ from agent_runtime.tests.fixtures.validation import (
     EXPECTED_SPEC_HASH,
     FROZEN_HYPOTHESIS,
 )
-from agent_runtime.workflow.validation.models import ExperimentSpec, FrozenHypothesis
+from agent_runtime.workflow.validation.models import (
+    ExperimentSpec,
+    FrozenHypothesis,
+    ParameterVariantSpec,
+    ScalarParameter,
+)
 from agent_runtime.workflow.validation.specification import (
     build_standard_experiment_spec,
 )
@@ -69,6 +74,63 @@ def test_standard_competition_spec_is_deterministic_and_compact():
         + len(spec.execution_delay_variants)
         + len(spec.subperiods)
     ) == 6
+
+
+def test_standard_spec_freezes_research_parameter_variants_without_changing_default():
+    variants = (
+        ParameterVariantSpec(
+            variant_id="shorter_lookback",
+            parameters={
+                "lookback_trading_days": ScalarParameter(
+                    value=63,
+                    description="Shorter preregistered momentum lookback.",
+                    unit="trading_days",
+                ),
+                "entry_percentile": FROZEN_HYPOTHESIS.parameters[
+                    "entry_percentile"
+                ],
+            },
+            rationale="Research discovery's low parameter configuration.",
+        ),
+    )
+
+    direct_spec = build_standard_experiment_spec(
+        FROZEN_HYPOTHESIS, date(2025, 1, 1)
+    )
+    research_spec = build_standard_experiment_spec(
+        FROZEN_HYPOTHESIS,
+        date(2025, 1, 1),
+        parameter_variants=variants,
+    )
+
+    assert direct_spec == EXPECTED_EXPERIMENT_SPEC
+    assert research_spec.parameter_variants == variants
+    assert research_spec.strategy_code == FROZEN_HYPOTHESIS.strategy_code
+    assert research_spec.baseline_parameters == FROZEN_HYPOTHESIS.parameters
+    assert research_spec.spec_hash != direct_spec.spec_hash
+
+
+def test_parameter_variants_must_supply_every_baseline_parameter():
+    incomplete_variant = ParameterVariantSpec(
+        variant_id="shorter_lookback",
+        parameters={
+            "lookback_trading_days": ScalarParameter(
+                value=63,
+                description="Shorter preregistered momentum lookback.",
+                unit="trading_days",
+            ),
+        },
+        rationale="An intentionally incomplete sensitivity setting.",
+    )
+
+    with pytest.raises(ValidationError, match="exactly the baseline parameter names"):
+        ExperimentSpec.model_validate(
+            {
+                **EXPECTED_EXPERIMENT_SPEC.model_dump(),
+                "parameter_variants": [incomplete_variant],
+                "spec_hash": None,
+            }
+        )
 
 
 def test_unknown_and_missing_material_fields_fail_structurally():

@@ -42,8 +42,10 @@ RISK_INVESTIGATOR_INSTRUCTIONS = (
 ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS = (
     "You are the Robustness Investigator. Interpret only the compact experiment "
     "summary and preregistered robustness evidence supplied in the prompt. You "
-    "may use only your subperiod and execution-assumption comparison tools; they "
-    "compare completed runs and cannot create a new variant. Do not "
+    "may use only your registered parameter, subperiod, and execution-assumption "
+    "comparison tools; they compare completed runs and cannot create a new "
+    "variant. A parameter-comparison tool is registered only when preregistered "
+    "parameter variants exist. Do not "
     "fetch data, run a backtest, inspect performance or risk-only evidence, or "
     "create variants. Return JSON only matching InvestigatorReport with "
     "investigator set to 'robustness', two to four concise conclusions, and only "

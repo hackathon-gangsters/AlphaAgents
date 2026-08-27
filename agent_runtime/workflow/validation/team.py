@@ -34,6 +34,8 @@ from agent_runtime.workflow.validation.models import (
     ExperimentSpec,
     FrozenHypothesis,
     InvestigatorReport,
+    ParameterComparisonMetric,
+    ParameterVariantSpec,
     ToolEvidenceResult,
     ValidationExperimentResult,
     ValidationReviewResult,
@@ -169,6 +171,16 @@ class ValidationTeamContext:
             experiment_id, window_days, top_n
         )
 
+    def compare_parameter_variants(
+        self,
+        experiment_id: str,
+        metric: ParameterComparisonMetric = "total_return_pct",
+    ) -> ToolEvidenceResult:
+        """Compare only variants frozen with this validation experiment."""
+        return self._investigator_tools().compare_parameter_variants(
+            experiment_id, metric
+        )
+
     def compare_subperiods(
         self,
         experiment_id: str,
@@ -183,6 +195,14 @@ class ValidationTeamContext:
     ) -> ToolEvidenceResult:
         return self._investigator_tools().compare_execution_assumptions(
             experiment_id, metric
+        )
+
+    @property
+    def has_parameter_variants(self) -> bool:
+        """Whether this completed job has preregistered parameter variants."""
+        return bool(
+            self._experiment is not None
+            and self._experiment.frozen_spec.parameter_variants
         )
 
     def _investigator_tools(self) -> ValidationInvestigatorTools:
@@ -223,10 +243,7 @@ def build_validation_subagents(context: ValidationTeamContext) -> list[SubagentS
             description="Interprets preregistered robustness results.",
             instructions=ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS,
             tools=(),
-            custom_tools=_copy_safe_tools(
-                context.compare_subperiods,
-                context.compare_execution_assumptions,
-            ),
+            custom_tools=_robustness_tools(context),
         ),
     ]
 
@@ -322,13 +339,23 @@ async def run_validation_pipeline(
     hypothesis: FrozenHypothesis,
     *,
     as_of_date: date | None = None,
+    parameter_variants: tuple[ParameterVariantSpec, ...] = (),
     experiment_runner: ValidationExperimentRunner | None = None,
 ) -> ValidationReviewResult:
     """Execute the standard spec, then review one frozen hypothesis."""
     effective_as_of_date = as_of_date or date.today()
     context = ValidationTeamContext(experiment_runner=experiment_runner)
     await _emit_validation_stage("specification", status="started")
-    spec = build_standard_experiment_spec(hypothesis, effective_as_of_date)
+    if parameter_variants:
+        spec = build_standard_experiment_spec(
+            hypothesis,
+            effective_as_of_date,
+            parameter_variants=parameter_variants,
+        )
+    else:
+        # Preserve the two-argument call for direct jobs and integrations that
+        # wrap the standard builder with its legacy signature.
+        spec = build_standard_experiment_spec(hypothesis, effective_as_of_date)
     context.execute_experiment(spec)
     await _emit_validation_stage(
         "specification", status="completed", text=context.experiment.experiment_id
@@ -420,16 +447,24 @@ def _investigator_inputs(
     return (
         build_robustness_context(experiment, experiment_id=experiment.experiment_id),
         ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS,
-        _copy_safe_tools(
-            context.compare_subperiods,
-            context.compare_execution_assumptions,
-        ),
+        _robustness_tools(context),
     )
 
 
 def _copy_safe_tools(*tools):
     """Keep job-local tool owners shared across Antigravity config copies."""
     return tuple(copy_safe_custom_tool(tool) for tool in tools)
+
+
+def _robustness_tools(context: ValidationTeamContext):
+    """Expose parameter comparison only for frozen preregistered variants."""
+    tools = [
+        context.compare_subperiods,
+        context.compare_execution_assumptions,
+    ]
+    if context.has_parameter_variants:
+        tools.insert(0, context.compare_parameter_variants)
+    return _copy_safe_tools(*tools)
 
 
 def _json_payload(value: object) -> str:

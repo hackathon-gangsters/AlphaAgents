@@ -11,6 +11,7 @@ from agent_runtime.workflow.validation.models import (
     ExperimentSpec,
     FrozenHypothesis,
     MarketDataRequest,
+    ParameterVariantSpec,
     PortfolioSpec,
     SubperiodSpec,
     strategy_code_digest,
@@ -26,12 +27,16 @@ _EXECUTION_DELAY_TRADING_DAYS = 1
 def build_standard_experiment_spec(
     hypothesis: FrozenHypothesis,
     as_of_date: date,
+    *,
+    parameter_variants: tuple[ParameterVariantSpec, ...] = (),
 ) -> ExperimentSpec:
     """Build one fully frozen experiment without model planning.
 
     The dated window contains the four complete calendar years before the
     persisted ``as_of_date``.  All other testing choices are competition
     defaults, so no agent can alter the protocol after the strategy is frozen.
+    Research-origin callers may supply already-preregistered parameter variants;
+    direct Validation jobs retain the empty default and their existing hashes.
     """
     if as_of_date > date.today():
         raise ValueError("as_of_date cannot be in the future")
@@ -68,6 +73,7 @@ def build_standard_experiment_spec(
         strategy_code=hypothesis.strategy_code,
         strategy_code_hash=strategy_code_digest(hypothesis.strategy_code),
         baseline_parameters=hypothesis.parameters,
+        parameter_variants=parameter_variants,
         transaction_cost_variants=(
             CostVariantSpec(
                 variant_id="cost_20bps",

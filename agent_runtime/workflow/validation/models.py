@@ -202,15 +202,28 @@ class ExperimentSpec(FrozenValidationModel):
 
         baseline_names = set(self.baseline_parameters)
         for variant in self.parameter_variants:
-            unknown = set(variant.parameters) - baseline_names
-            if unknown:
+            variant_names = set(variant.parameters)
+            if variant_names != baseline_names:
+                missing = baseline_names - variant_names
+                unknown = variant_names - baseline_names
+                details = []
+                if missing:
+                    details.append(
+                        "missing baseline parameter(s): " + ", ".join(sorted(missing))
+                    )
+                if unknown:
+                    details.append(
+                        "unknown baseline parameter(s): " + ", ".join(sorted(unknown))
+                    )
                 raise ValueError(
-                    "parameter variant contains unknown baseline parameter(s): "
-                    + ", ".join(sorted(unknown))
+                    "parameter variants must use exactly the baseline parameter names"
+                    + " ("
+                    + "; ".join(details)
+                    + ")"
                 )
             if all(
                 variant.parameters[name] == self.baseline_parameters[name]
-                for name in variant.parameters
+                for name in baseline_names
             ):
                 raise ValueError("parameter variant must change a baseline parameter")
 
