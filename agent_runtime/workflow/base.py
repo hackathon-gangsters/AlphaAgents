@@ -1,26 +1,34 @@
 """Workflow entrypoint.
 
-``run_workflow`` is the seam the sandbox process invokes per job.  It drives the
-Google Antigravity analyst team (``team.run_team``) and returns the synthesized
-answer string.  It runs inside the per-job ``k2-workflow`` container, so the
-injected ``secrets`` (incl. ``GEMINI_API_KEY``) are already in the environment
-for the SDK to read.
+``run_workflow`` is the seam the sandbox process invokes per job.  It routes a
+job to either the existing Analyst Team or the typed Validation Team and
+returns a versioned transport envelope.  It runs inside the per-job
+``k2-workflow`` container, so the injected ``secrets`` (including
+``GEMINI_API_KEY``) are already in the environment for the SDK to read.
 """
 
 from __future__ import annotations
 
 import asyncio
 
-from agent_runtime.models import JobSpec
+from agent_runtime.models import (
+    AnalystTextResult,
+    JobResultEnvelope,
+    JobSpec,
+    WorkflowKind,
+)
 from agent_runtime.workflow.team import run_team
+from agent_runtime.workflow.validation.report import compile_validation_report
+from agent_runtime.workflow.validation.results import ValidationRunResult
+from agent_runtime.workflow.validation.team import run_validation_pipeline
 
 
 def run_workflow(
     spec: JobSpec,
     skills: list[str],
     secrets: dict[str, str],
-) -> str:
-    """Execute the analyst team for a job and return its answer.
+) -> JobResultEnvelope:
+    """Execute the workflow selected by ``spec`` and return its typed result.
 
     Args:
         spec: the submitted job request (``message`` is the task, ``history`` the
@@ -29,6 +37,26 @@ def run_workflow(
         secrets: forwarded secrets (already in ``os.environ`` for the SDK).
 
     Returns:
-        The team's final answer as a plain string.
+        A versioned envelope that remains JSON-safe across the sandbox boundary.
     """
-    return asyncio.run(run_team(spec.message, spec.history, skills))
+    if spec.workflow_kind is WorkflowKind.ANALYST:
+        answer = asyncio.run(run_team(spec.message, spec.history, skills))
+        return JobResultEnvelope(
+            kind="analyst_text",
+            payload=AnalystTextResult(text=answer),
+        )
+
+    request = spec.validation_request
+    if request is None:  # Defensive guard for callers that bypass Pydantic.
+        raise ValueError("validation jobs require validation_request")
+    review = asyncio.run(run_validation_pipeline(request.hypothesis))
+    report = compile_validation_report(review)
+    return JobResultEnvelope(
+        kind="validation_run",
+        payload=ValidationRunResult(
+            experiment=review.experiment,
+            investigator_reports=review.investigator_reports,
+            verdict=review.verdict,
+            report=report,
+        ),
+    )

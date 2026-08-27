@@ -1,0 +1,41 @@
+"""Phase 7 tests for validation routing at the in-container workflow seam."""
+
+from __future__ import annotations
+
+from agent_runtime.models import JobSpec
+from agent_runtime.tests.fixtures.validation import FROZEN_HYPOTHESIS
+from agent_runtime.tests.test_validation_report import _review
+from agent_runtime.workflow import base
+from agent_runtime.workflow.validation.results import ValidationRunResult
+
+
+def test_run_workflow_routes_validation_request_and_preserves_report(monkeypatch):
+    review = _review()
+    seen: dict[str, object] = {}
+
+    async def fake_pipeline(hypothesis):
+        seen["hypothesis"] = hypothesis
+        return review
+
+    monkeypatch.setattr(base, "run_validation_pipeline", fake_pipeline)
+    monkeypatch.setattr(
+        base,
+        "run_team",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("wrong route")),
+    )
+    spec = JobSpec(
+        session_id="validation-job",
+        message="this text must not become validation input",
+        workflow_kind="validation",
+        validation_request={"hypothesis": FROZEN_HYPOTHESIS},
+    )
+
+    result = base.run_workflow(spec, skills=["unused"], secrets={})
+
+    assert seen["hypothesis"] == FROZEN_HYPOTHESIS
+    assert result.schema_version == "1"
+    assert result.kind == "validation_run"
+    assert isinstance(result.payload, ValidationRunResult)
+    assert result.payload.experiment == review.experiment
+    assert result.payload.report.experiment_id == review.experiment.experiment_id
+    assert result.payload.experiment.evidence is not None

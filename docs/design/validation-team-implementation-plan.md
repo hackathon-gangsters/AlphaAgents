@@ -1,6 +1,6 @@
 # Validation Team Implementation Plan
 
-**Status: implementation handoff — Phases 0–6 complete (2026-08-27).**
+**Status: implementation handoff — Phases 0–7 complete (2026-08-27).**
 
 This document turns the target [Validation Team design](validation-team.md)
 into a file-by-file implementation plan for the current `agent_runtime`.
@@ -14,9 +14,9 @@ product behavior and this document owns the recommended implementation order.
 
 ## Implementation Status and Next Handoff
 
-Phases 0–6 are complete. The next agent should begin **Phase 7 — Runtime
-routing and result serialization**. It should preserve the typed report payload
-while keeping current analyst jobs backward-compatible.
+Phases 0–7 are complete. The next agent should begin **Phase 8 — Workflow
+networking and end-to-end validation**. The typed report payload now survives
+the job boundary while current analyst submissions remain compatible.
 
 Completed artifacts:
 
@@ -40,9 +40,9 @@ Completed artifacts:
   that response one repair attempt. Phase 5 should use this per-investigator
   boundary instead of attempting to identify named subagent final responses in
   the orchestrator transcript.
-- `JobSpec.workflow_kind` is an enum with `analyst` as its default and
-  `validation` reserved for Phase 7 routing. Existing analyst job submission
-  and execution are therefore unchanged.
+- `JobSpec.workflow_kind` is an enum with `analyst` as its default. Validation
+  jobs require a typed `ValidationJobRequest` containing `FrozenHypothesis`,
+  while analyst job submission remains unchanged.
 - `agent_runtime/backtest` is a standalone package with strict engine/result
   contracts, normalized/hashable market snapshots, in-memory and Yahoo Finance
   providers, parameterized strategy execution, deterministic next-open
@@ -102,16 +102,22 @@ Completed artifacts:
   evidence-to-view mapping. It renders each cited path once, retains the exact
   citing conclusion IDs and experiment ID, and does not calculate or rewrite
   evidence, conclusion text, or verdict text.
+- `ValidationRunResult` combines the complete experiment, investigator
+  reports, verdict, and compiled report. The versioned `JobResultEnvelope`
+  carries either that payload or the legacy analyst text result.
+- `run_workflow` routes by `workflow_kind`; the worker serializes its envelope
+  as JSON before base64 transport, the sandbox validates it on decode, and
+  `JobRecord` persists the typed result for API retrieval.
 
 Still deliberately absent:
 
-- validation workflow routing and its transport result envelope.
+- workflow-image networking and end-to-end Yahoo Finance verification.
 
-Verification completed after Phase 6:
+Verification completed after Phase 7:
 
-- `pytest -q agent_runtime/tests` — 108 passed (one pre-existing third-party
+- `pytest -q agent_runtime/tests` — 117 passed (one pre-existing third-party
   Pydantic deprecation warning);
-- `pre-commit run --files` over the Phase 6 Python files — passed.
+- `pre-commit run --files` over the Phase 7 Python files — passed.
 
 ## Outcome
 
@@ -1002,6 +1008,12 @@ Acceptance criteria:
 ### Phase 7 — Runtime routing and result serialization
 
 **Goal:** execute the validation workflow through the real job system.
+
+**Status: complete (2026-08-27).** `ValidationJobRequest` makes the frozen
+hypothesis explicit at submission; `run_workflow` routes it to the validation
+pipeline and returns a versioned `JobResultEnvelope`. The worker and sandbox
+round-trip JSON-safe envelopes over the existing base64 channel, and `JobRecord`
+now persists the typed payload for API retrieval.
 
 Work:
 

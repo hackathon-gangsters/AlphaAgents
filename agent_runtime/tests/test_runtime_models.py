@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from agent_runtime.models import (
+    AnalystTextResult,
     JobRecord,
+    JobResultEnvelope,
     JobSpec,
     JobStatus,
     Message,
+    ValidationJobRequest,
     WorkflowKind,
 )
+from agent_runtime.tests.fixtures.validation import FROZEN_HYPOTHESIS
 
 
 def test_jobspec_defaults():
@@ -45,9 +49,38 @@ def test_jobspec_history_json_roundtrip():
 
 
 def test_jobspec_validation_workflow_selector_roundtrips_without_changing_default():
-    spec = JobSpec(session_id="s1", message="validate", workflow_kind="validation")
+    spec = JobSpec(
+        session_id="s1",
+        message="validate",
+        workflow_kind="validation",
+        validation_request=ValidationJobRequest(hypothesis=FROZEN_HYPOTHESIS),
+    )
     restored = JobSpec.model_validate_json(spec.model_dump_json())
     assert restored.workflow_kind is WorkflowKind.VALIDATION
+    assert restored.validation_request is not None
+    assert restored.validation_request.hypothesis == FROZEN_HYPOTHESIS
+
+
+def test_jobspec_requires_a_typed_request_for_validation_jobs():
+    try:
+        JobSpec(session_id="s1", message="validate", workflow_kind="validation")
+    except ValueError as exc:
+        assert "validation_request" in str(exc)
+    else:
+        raise AssertionError("validation job without a typed request was accepted")
+
+
+def test_jobspec_rejects_validation_request_on_analyst_job():
+    try:
+        JobSpec(
+            session_id="s1",
+            message="analyze",
+            validation_request={"hypothesis": FROZEN_HYPOTHESIS},
+        )
+    except ValueError as exc:
+        assert "analyst jobs" in str(exc)
+    else:
+        raise AssertionError("analyst job accepted a validation request")
 
 
 def test_jobrecord_generates_unique_ids():
@@ -70,10 +103,42 @@ def test_jobrecord_json_roundtrip_preserves_state():
     rec = JobRecord(
         spec=JobSpec(session_id="s1", message="hi", skills=["demo"]),
         status=JobStatus.SUCCEEDED,
-        result="# done",
+        result=JobResultEnvelope(
+            kind="analyst_text",
+            payload=AnalystTextResult(text="# done"),
+        ),
     )
     restored = JobRecord.model_validate_json(rec.model_dump_json())
     assert restored.job_id == rec.job_id
     assert restored.status is JobStatus.SUCCEEDED
-    assert restored.result == "# done"
+    assert restored.result is not None
+    assert restored.result.kind == "analyst_text"
+    assert restored.result.payload == AnalystTextResult(text="# done")
     assert restored.spec.skills == ["demo"]
+
+
+def test_jobrecord_upgrades_a_legacy_analyst_text_result():
+    record = JobRecord.model_validate(
+        {
+            "job_id": "legacy-job",
+            "spec": {"session_id": "s1", "message": "hi"},
+            "result": "# legacy answer",
+        }
+    )
+
+    assert record.result == JobResultEnvelope(
+        kind="analyst_text",
+        payload=AnalystTextResult(text="# legacy answer"),
+    )
+
+
+def test_job_result_envelope_rejects_a_payload_for_the_wrong_kind():
+    try:
+        JobResultEnvelope(
+            kind="validation_run",
+            payload=AnalystTextResult(text="not a validation run"),
+        )
+    except ValueError as exc:
+        assert "invalid payload" in str(exc)
+    else:
+        raise AssertionError("mismatched result kind and payload was accepted")

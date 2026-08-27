@@ -7,7 +7,13 @@ is covered by ``test_runtime_sandbox_runner.py``.
 from __future__ import annotations
 
 from agent_runtime.inngest_function import agent_workflow as fx
-from agent_runtime.models import JobRecord, JobSpec, JobStatus
+from agent_runtime.models import (
+    AnalystTextResult,
+    JobRecord,
+    JobResultEnvelope,
+    JobSpec,
+    JobStatus,
+)
 
 
 async def _new_job(**spec_kwargs) -> JobRecord:
@@ -21,7 +27,10 @@ async def test_execute_job_succeeds(monkeypatch):
 
     def fake_sandbox(spec, skills, secrets, job_id, run_id):
         captured.update(job_id=job_id, run_id=run_id, skills=skills)
-        return "# sandbox out"
+        return JobResultEnvelope(
+            kind="analyst_text",
+            payload=AnalystTextResult(text="# sandbox out"),
+        )
 
     monkeypatch.setattr(fx, "run_in_sandbox", fake_sandbox)
     rec = await _new_job()
@@ -30,7 +39,10 @@ async def test_execute_job_succeeds(monkeypatch):
     assert out == {"job_id": rec.job_id, "status": "succeeded"}
     saved = await fx.store.get(rec.job_id)
     assert saved.status is JobStatus.SUCCEEDED
-    assert saved.result == "# sandbox out"
+    assert saved.result == JobResultEnvelope(
+        kind="analyst_text",
+        payload=AnalystTextResult(text="# sandbox out"),
+    )
     # execute_job passes job_id + run_id (and resolved skill names) into the sandbox.
     assert captured["job_id"] == rec.job_id
     assert captured["run_id"] == "run-1"

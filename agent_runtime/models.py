@@ -11,8 +11,13 @@ from __future__ import annotations
 import time
 import uuid
 from enum import Enum
+from typing import TYPE_CHECKING, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+if TYPE_CHECKING:
+    from agent_runtime.workflow.validation.models import FrozenHypothesis
+    from agent_runtime.workflow.validation.results import ValidationRunResult
 
 
 class JobStatus(str, Enum):
@@ -42,17 +47,40 @@ class Message(BaseModel):
     content: str
 
 
+class ValidationJobRequest(BaseModel):
+    """Typed input for a validation job independent of conversation text."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    hypothesis: FrozenHypothesis
+
+
 class JobSpec(BaseModel):
     """The work request submitted to the runtime"""
 
     session_id: str
     message: str
     workflow_kind: WorkflowKind = WorkflowKind.ANALYST
+    validation_request: ValidationJobRequest | None = None
     # prior conversation turns (empty for a fresh session)
     history: list[Message] = Field(default_factory=list)
     # selected skills to load; all skills are loaded if empty
     skills: list[str] = Field(default_factory=list)
     params: dict = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def workflow_request_matches_kind(self) -> JobSpec:
+        if (
+            self.workflow_kind is WorkflowKind.VALIDATION
+            and self.validation_request is None
+        ):
+            raise ValueError("validation jobs require validation_request")
+        if (
+            self.workflow_kind is WorkflowKind.ANALYST
+            and self.validation_request is not None
+        ):
+            raise ValueError("analyst jobs cannot include validation_request")
+        return self
 
 
 class TraceEvent(BaseModel):
@@ -69,17 +97,66 @@ class TraceEvent(BaseModel):
     ts: float = Field(default_factory=time.time)
 
 
+class AnalystTextResult(BaseModel):
+    """The legacy analyst response represented in the typed job envelope."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    text: str
+
+
+class JobResultEnvelope(BaseModel):
+    """Versioned, discriminated transport result for every workflow kind."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal["1"] = "1"
+    kind: Literal["analyst_text", "validation_run"]
+    payload: AnalystTextResult | ValidationRunResult
+
+    @model_validator(mode="after")
+    def payload_matches_kind(self) -> JobResultEnvelope:
+        expected_type = (
+            AnalystTextResult if self.kind == "analyst_text" else ValidationRunResult
+        )
+        if not isinstance(self.payload, expected_type):
+            raise ValueError(f"{self.kind} result has an invalid payload")
+        return self
+
+
 class JobRecord(BaseModel):
     """The persisted state of a job as it moves through the pipeline."""
 
     job_id: str = Field(default_factory=lambda: uuid.uuid4().hex)
     spec: JobSpec
     status: JobStatus = JobStatus.QUEUED
-    result: str | None = None
+    result: JobResultEnvelope | None = None
     error: str | None = None
     created_at: float = Field(default_factory=time.time)
     updated_at: float = Field(default_factory=time.time)
 
+    @field_validator("result", mode="before")
+    @classmethod
+    def upgrade_legacy_analyst_text_result(cls, value: object) -> object:
+        """Read persisted pre-envelope analyst results without losing text."""
+        if isinstance(value, str):
+            return JobResultEnvelope(
+                kind="analyst_text",
+                payload=AnalystTextResult(text=value),
+            )
+        return value
+
     def touch(self) -> None:
         """Refresh ``updated_at`` to now (called on every state change)."""
         self.updated_at = time.time()
+
+
+# The validation package itself imports the runtime's tracing contracts.  Keep
+# those imports at the bottom so both packages can retain strong Pydantic types
+# without an import-time cycle.
+from agent_runtime.workflow.validation.models import FrozenHypothesis  # noqa: E402
+from agent_runtime.workflow.validation.results import ValidationRunResult  # noqa: E402
+
+ValidationJobRequest.model_rebuild()
+JobSpec.model_rebuild()
+JobResultEnvelope.model_rebuild()
