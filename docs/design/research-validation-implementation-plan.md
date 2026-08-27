@@ -36,8 +36,8 @@ implemented behavior.
 
 1. [Research organization architecture](README.md) — current-versus-target
    organization and team boundaries.
-2. [Research Team](research-team.md) — the older target Research Team design
-   that this implementation replaces.
+2. [Research Team](research-team.md) — the approved target team structure and
+   behavioral boundaries that this plan implements.
 3. [Validation Team](validation-team.md) — maintained implementation guide and
    invariants for the existing validator.
 4. [Agent runtime](../agent-runtime.md) — durable job routing, sandbox,
@@ -194,10 +194,8 @@ StrategyFamilySpec:
     warmup_trading_days: int
     max_positions: int
     parameter_sets: tuple[StrategyParameterSet, ...]
-    assumptions: tuple[str, ...]
-    expected_failure_regimes: tuple[str, ...]
-    self_review: tuple[str, ...]
-    family_hash: str
+    limitations: tuple[str, ...]
+    family_hash: computed str
 
 StrategyResearchResult:
     families: tuple[StrategyFamilySpec, ...]
@@ -208,47 +206,70 @@ A valid result contains one family per thesis, exactly three parameter sets in
 least one scalar value must differ between every pair. A structural change to
 signal, entry, or exit logic is a different family, not a parameter set.
 
+The prompt requires the Strategy Researcher to perform an internal consistency
+check before returning JSON, but that checklist is not a durable artifact.
+Assumptions and expected failure regimes are recorded together as
+`limitations`. Deterministic code computes and persists `family_hash` only
+after preflight; it is never accepted from the agent.
+
 ### Discovery artifacts
 
 Define:
 
 ```python
-DiscoveryExperimentSpec:
-    campaign_id: str
+CampaignWindows:
     discovery_start_date: date
     discovery_end_date: date
-    research_cutoff_date: date
     validation_start_date: date
     validation_end_date: date
+    research_cutoff_date: date  # computed as discovery_end_date
+
+DiscoveryExperimentSpec:
+    campaign_id: str
     market_data: MarketDataRequest
     subperiods: tuple[SubperiodSpec, ...]
     candidates: tuple[DiscoveryCandidateSpec, ...]
-    initial_capital: float
-    transaction_cost_bps: float
-    cost_stress_bps: float
-    delay_stress_trading_days: int
+    portfolio: PortfolioSpec
+    cost_stress: CostVariantSpec
+    delay_stress: DelayVariantSpec
     engine_version: str
-    spec_hash: str
+    spec_hash: computed str
+
+DiscoveryRunSummary:
+    run_id: str
+    metrics: BacktestMetrics
+    warnings: tuple[str, ...]
 
 DiscoveryCandidateResult:
     candidate_id: str
-    family_id: str
-    parameter_set_id: low | base | high
     status: COMPLETED | FAILED
-    baseline: BacktestResult | None
-    cost_stress: BacktestResult | None
-    delay_stress: BacktestResult | None
-    subperiods: tuple[CompletedVariantRun, ...]
+    baseline: DiscoveryRunSummary | None
+    cost_stress: DiscoveryRunSummary | None
+    delay_stress: DiscoveryRunSummary | None
+    subperiods: tuple[DiscoveryRunSummary, ...]
     warnings: tuple[str, ...]
     eligibility_failures: tuple[str, ...]
+    failure: ExperimentFailure | None
 
 DiscoveryResult:
     specification: DiscoveryExperimentSpec
     snapshot: MarketDataSnapshotMetadata | None
-    benchmark_runs: tuple[BacktestResult, ...]
+    benchmark: tuple[DiscoveryRunSummary, ...]
     candidates: tuple[DiscoveryCandidateResult, ...]
+    diagnostics: tuple[SelectionDiagnostics, ...]
     failure: ExperimentFailure | None
 ```
+
+`MarketDataRequest` is the single source of discovery dates. `PortfolioSpec`
+contains the baseline capital and transaction cost, while the two variant
+specifications contain the stress settings. Deterministic code computes and
+persists `spec_hash`; callers and agents cannot supply it.
+
+Full `BacktestResult` objects remain job-local while eligibility, diagnostics,
+and evidence paths are calculated. The persisted campaign stores compact run
+summaries instead of dozens of repeated equity and trade series. Candidate
+family and parameter identities resolve through `candidate_id` in the frozen
+specification rather than being duplicated in every result.
 
 Add immutable `SelectionDiagnostics`, `StrategySelection`, and
 `ValidationCandidate` models. Each selection reason must reference registered
@@ -267,29 +288,30 @@ discovery evidence paths; narrative alone cannot establish eligibility.
 Define a self-contained `ResearchCampaignResult`:
 
 ```python
+FinalistValidationResult:
+    hypothesis_id: str
+    discovery_rank: int
+    result: ValidationRunResult
+
 ResearchCampaignResult:
-    status: CampaignStatus
+    outcome: CampaignOutcome
     campaign_id: str
-    research_cutoff_date: date
-    discovery_start_date: date
-    discovery_end_date: date
-    validation_start_date: date
-    validation_end_date: date
+    windows: CampaignWindows
     theses: tuple[CandidateThesis, ...]
     strategy_families: tuple[StrategyFamilySpec, ...]
     discovery: DiscoveryResult | None
-    diagnostics: tuple[SelectionDiagnostics, ...]
     selection: StrategySelection | None
     finalists: tuple[ValidationCandidate, ...]
-    validation_runs: tuple[ValidationRunResult, ...]
+    validations: tuple[FinalistValidationResult, ...]
     selected_hypothesis_id: str | None
-    final_selection_status: FinalSelectionStatus
     limitations: tuple[str, ...]
 ```
 
-Campaign statuses must distinguish:
+`CampaignOutcome` is the one terminal status for both campaign completion and
+final selection. It must distinguish:
 
-- `COMPLETED`;
+- `SUPPORTED`;
+- `MIXED_FALLBACK`;
 - `INSUFFICIENT_RESEARCH_EVIDENCE`;
 - `DISCOVERY_INSUFFICIENT_EVIDENCE`;
 - `NO_ELIGIBLE_FINALISTS`; and
@@ -328,7 +350,7 @@ contracts such as `ScalarParameter`, `FrozenHypothesis`, `ParameterVariantSpec`,
 `MarketDataRequest`, and `SubperiodSpec` rather than defining incompatible
 copies.
 
-Add a deterministic date builder:
+Add a deterministic date builder that returns one `CampaignWindows` value:
 
 - validation is the four complete calendar years before `as_of_date`;
 - discovery is the eight complete calendar years immediately before
@@ -344,9 +366,12 @@ research cutoff 2021-12-31
 validation      2022-01-01 through 2025-12-31
 ```
 
-Validate evidence dates before invoking an agent. Canonically hash each family
-and the discovery specification. Hash payloads include source code, parameter
-sets, universe, benchmark, dates, execution assumptions, and engine version.
+Validate evidence dates before invoking an agent. The builder derives, rather
+than accepts, `research_cutoff_date` from the discovery end date. Canonically
+hash each preflight-approved family and the discovery specification in code;
+agents and API callers never provide hashes. Hash payloads include source code,
+parameter sets, universe, benchmark, dates, execution assumptions, and engine
+version.
 
 Add `agent_runtime/tests/test_research_models.py` covering:
 
@@ -377,8 +402,9 @@ Implement `run_strategy_researcher()`:
 - produces one distinct OHLCV family per thesis;
 - produces `low`, `base`, and `high` parameter bundles;
 - emits executable `generate_signals(data, parameters)` source;
-- declares assumptions and expected failure regimes; and
-- completes a self-review checklist in its typed output.
+- records assumptions and expected failure regimes in one `limitations` field;
+  and
+- performs an internal self-check before returning its typed output.
 
 The Strategy Researcher prompt must require:
 
@@ -389,7 +415,8 @@ The Strategy Researcher prompt must require:
 - meaningful neighboring configurations around an evidence-backed base;
 - consistency among prose, parameters, and code;
 - no claims or guesses about backtest performance; and
-- final checklist review before returning JSON.
+- a final checklist review before returning JSON, without persisting that
+  checklist as an artifact.
 
 Add `agent_runtime/tests/test_research_team.py` covering valid typed responses,
 JSON repair, invalid thesis references, duplicate families, unavailable data
@@ -418,8 +445,8 @@ messages, then preflight the complete repaired output again.
 
 After exhausted repair, reject invalid families without replacements. Continue
 with one valid family if available; return insufficient research evidence if
-none survive. Freeze hashes immediately after preflight. No code path may repair
-or regenerate strategies after this boundary.
+none survive. Compute and freeze family hashes immediately after preflight. No
+code path may repair or regenerate strategies after this boundary.
 
 Add `agent_runtime/tests/test_research_preflight.py` covering safe code,
 look-ahead rejection, parameter-key extraction, dry-run failure attribution,
@@ -449,6 +476,12 @@ Execution order:
 8. Retry only transient acquisition or execution errors without changing the
    frozen specification.
 
+Keep complete `BacktestResult` objects in memory only as long as needed to
+calculate eligibility, diagnostics, and registered evidence. Persist a
+`DiscoveryRunSummary` for each required run and benchmark period. This retains
+all selection inputs while avoiding repeated price, equity, position, and trade
+series in the campaign payload.
+
 A configuration is eligible only when:
 
 - baseline, cost, delay, and all subperiod runs complete;
@@ -461,7 +494,8 @@ eligible.
 
 Add `agent_runtime/tests/test_research_experiment.py` covering one provider
 acquisition, snapshot object reuse, dates, six-candidate cap, run assumptions,
-partial failures, eligibility edges, identity reuse, and retry behavior.
+partial failures, eligibility edges, identity reuse, retry behavior, and proof
+that persisted summaries contain no raw equity, position, or trade series.
 
 ### Step 5 — Add diagnostics and Strategy Selector
 
@@ -476,6 +510,9 @@ Deterministic code calculates and registers evidence paths for:
 - maximum drawdown;
 - baseline trade count; and
 - agreement among the three family configurations.
+
+Store these diagnostics inside `DiscoveryResult`, beside the compact run
+summaries from which they were derived.
 
 The typed Strategy Selector:
 
@@ -530,7 +567,8 @@ Create `research/results.py` and the top-level campaign orchestration function.
 For every ordered finalist:
 
 1. Run the existing validation pipeline with its preregistered variants.
-2. Compile and retain the complete `ValidationRunResult`.
+2. Wrap the complete `ValidationRunResult` with its `hypothesis_id` and
+   discovery rank in `FinalistValidationResult`.
 3. Continue when the other finalist returns insufficient evidence.
 
 Run no more than two validation pipelines. Use sequential execution in the
@@ -545,10 +583,16 @@ Apply the final gate deterministically:
 4. Return no selected strategy when all finalists are vetoed.
 5. Never reorder finalists using validation metrics.
 
+Derive exactly one terminal `CampaignOutcome`: `SUPPORTED` when the selected
+finalist is supported, `MIXED_FALLBACK` for the explicit fallback, or the
+applicable no-result outcome from the earlier campaign boundary. Do not persist
+a second status that can disagree with it.
+
 Add `agent_runtime/tests/test_research_campaign.py` covering two validations,
 one finalist, supported-first selection, mixed fallback, all vetoed, one
-insufficient validation, no-finalist short circuit, and complete preservation
-of individual reports.
+insufficient validation, no-finalist short circuit, one unambiguous terminal
+outcome, finalist-to-result association, and complete preservation of individual
+reports.
 
 ### Step 8 — Add routing, persistence, transport, and traces
 
@@ -598,7 +642,7 @@ The compact result view must show:
 - eligibility failures and diagnostics;
 - ordered finalists;
 - each validation verdict; and
-- the selected strategy or explicit no-selection status.
+- the selected strategy and single campaign outcome.
 
 Do not add charts, a visual parameter editor, editable generated code, main-chat
 integration, or polished campaign authoring in this phase.
@@ -641,16 +685,16 @@ Docker image, provider availability, model quota, and expected runtime.
 | --- | --- |
 | Invalid Research input | Reject before invoking an agent |
 | Thesis response invalid | One typed-response repair; then fail the job |
-| Insufficient thesis evidence | Return `INSUFFICIENT_RESEARCH_EVIDENCE`; do not generate strategies |
+| Insufficient thesis evidence | Set outcome `INSUFFICIENT_RESEARCH_EVIDENCE`; do not generate strategies |
 | Strategy response/preflight invalid | One pre-result repair with deterministic errors only |
 | Family still invalid | Reject that family without replacement |
 | Data acquisition transient failure | Bounded retry with the frozen specification |
-| Data coverage failure | Return `DISCOVERY_INSUFFICIENT_EVIDENCE` |
+| Data coverage failure | Set outcome `DISCOVERY_INSUFFICIENT_EVIDENCE` |
 | One candidate execution failure | Record failure and continue other candidates |
 | Selector response invalid | One typed/reference repair; then fail the job |
-| No eligible family | Return `NO_ELIGIBLE_FINALISTS`; skip validation |
+| No eligible family | Set outcome `NO_ELIGIBLE_FINALISTS`; skip validation |
 | One validation insufficient | Preserve it and continue the other finalist |
-| All validation verdicts vetoed | Return `NO_VALIDATED_STRATEGY` |
+| All validation verdicts vetoed | Set outcome `NO_VALIDATED_STRATEGY` |
 
 Operational retries must be idempotent. They reuse the same IDs, hashes,
 parameters, dates, and snapshot. No retry may become a strategy-design retry
@@ -689,6 +733,10 @@ The implementation is complete when:
 - parameter variants remain preregistered sensitivity evidence;
 - the final selection uses discovery order and verdict labels, not validation
   metric ranking;
+- discovery persistence contains compact metrics and failures, not repeated raw
+  backtest series;
+- every validation result is associated with its finalist and the campaign has
+  exactly one terminal outcome;
 - the complete campaign result survives API, sandbox, store, and frontend
   serialization;
 - the minimal admin UI can submit and display the campaign;

@@ -1,130 +1,206 @@
 # Research Team Design
 
-**Status: target architecture.**
+**Status: approved target architecture; not yet implemented.**
 
-> **Approved redesign:** The
-> [Research-to-Validation implementation plan](research-validation-implementation-plan.md)
-> supersedes this older target for future implementation. It removes the
-> Research Critic, uses one sequential Strategy Researcher, tests six frozen
-> configurations deterministically, and advances at most one finalist per
-> strategy. The rest of this page documents the previous target until the code
-> and maintained design guide are updated together.
+The detailed implementation sequence, contracts, tests, and non-goals live in
+the [Research-to-Validation implementation plan](research-validation-implementation-plan.md).
+This page defines the intended team structure and behavioral boundaries.
 
-The Research Team converts collected evidence into explicit investment theses
-and testable strategy hypotheses. It operates before backtesting so observed
-results cannot influence the initial strategy definition.
+The Research Team converts typed analyst evidence into two explicit investment
+theses, two executable strategy families, and up to two frozen validation
+finalists. It uses deterministic discovery experiments to choose a representative
+parameter configuration from each strategy without reusing discovery results as
+validation evidence.
 
-Its input is the original research question plus the validated, unchanged
-`AnalystOutput` objects assembled by the Analyst Team's Research Planner. Each
-finding contains a stable `evidence_id` and a claim. The input also contains the
-decision-relevant data for every referenced ID. Full runtime provenance remains
-in the Evidence Store and is resolved only when source quality or timing affects
-the Research Critic's review.
+## Input and Time Boundary
+
+The first implementation accepts a typed `ResearchJobRequest` directly because
+the durable Analyst workflow still returns narrative `analyst_text`. Its
+`ResearchTeamInput` contains the research question, unchanged analyst reports,
+and the decision-relevant data for every cited evidence ID.
+
+Every evidence record declares `observation_end_date`. Ordinary code derives a
+research cutoff before invoking an agent and rejects evidence observed after
+that cutoff. With an `as_of_date` in 2026, the standard policy is:
+
+```text
+Discovery and research evidence: 2014-01-01 through 2021-12-31
+Untouched validation:            2022-01-01 through 2025-12-31
+```
+
+The discovery and validation windows never overlap. The Strategy Researcher
+cannot see discovery results, and no strategy may change after the discovery
+specification is frozen.
 
 ## Agents
 
 | Agent | Responsibility |
 | --- | --- |
-| Thesis Researcher | Synthesizes analyst evidence into candidate investment theses |
-| Strategy Researcher | Converts supported theses into explicit trading strategies |
-| Research Critic | Challenges assumptions, logic, data usage, and testability |
-| Strategy Selector | Chooses the strongest strategies to advance to validation |
+| Thesis Researcher | Produces two falsifiable theses with supporting and conflicting evidence IDs |
+| Strategy Researcher | Produces one executable OHLCV strategy per thesis with low/base/high parameter sets |
+| Strategy Selector | Chooses one eligible configuration per surviving strategy from deterministic discovery evidence |
+
+There is no Research Critic, Selection Auditor, parallel Strategy Researcher,
+or model-driven experiment planner. Ordinary workflow code sequences the three
+agents and owns every retry, validation, date, calculation, and state transition.
+
+## Deterministic Components
+
+| Component | Responsibility |
+| --- | --- |
+| Input validator | Resolves evidence IDs and enforces the research cutoff |
+| Strategy preflight | Validates schemas, code, parameters, OHLCV access, dry-runs, and prefix invariance |
+| Discovery specification builder | Freezes dates, six candidates, costs, delay, subperiods, and canonical hashes |
+| Discovery runner | Executes all accepted configurations from one older-data snapshot |
+| Eligibility and diagnostics | Calculates fixed gates, stability, execution sensitivity, and evidence paths |
+| Campaign gate | Applies validation verdicts to discovery order without ranking holdout metrics |
 
 ## Flow
 
 ```mermaid
 sequenceDiagram
     participant RP as Analyst Research Planner
+    participant ES as Evidence Store
     participant TR as Thesis Researcher
     participant SR as Strategy Researcher
-    participant RC as Research Critic
+    participant PF as Deterministic Preflight
+    participant DR as Discovery Runner
     participant SS as Strategy Selector
-    participant ES as Evidence Store
     participant HS as Hypothesis Store
+    participant VT as Validation Campaign
 
-    RP->>TR: Question + validated analyst reports
+    RP->>TR: Typed ResearchTeamInput at research cutoff
     ES-->>TR: Decision-relevant data for referenced evidence IDs
-    TR-->>SR: Candidate theses with evidence_id references
-    SR-->>RC: Candidate strategies with thesis and evidence references
-    RC->>ES: Resolve provenance when source quality or timing matters
-    ES-->>RC: Tool result and provenance
-    RC-->>SS: Critical reviews of candidate strategies
-    SS->>HS: Selected frozen hypotheses with supporting_evidence IDs
+    TR-->>SR: Two theses with evidence and falsification criteria
+    SR-->>PF: Two strategy families x low/base/high settings
+    alt Deterministic preflight errors
+        PF-->>SR: Exact errors for one pre-result repair
+        SR-->>PF: Complete repaired strategy result
+    end
+    PF->>DR: Frozen discovery specification (up to six candidates)
+    DR->>DR: Backtest older window, costs, delay, and four subperiods
+    DR-->>SS: Eligible candidates + compact diagnostics + evidence paths
+    SS->>HS: Up to two ordered ValidationCandidates
+    HS->>VT: Frozen baselines + preregistered family variants
 ```
-
-There is no additional Research Team orchestrator in the minimal design. The
-workflow routes `ResearchTeamInput` to the Thesis Researcher and then passes the
-typed artifact from each stage to the next agent.
 
 | Stage | Primary input | Output |
 | --- | --- | --- |
-| Thesis Researcher | Full `ResearchTeamInput` | Candidate theses citing supporting and conflicting evidence IDs |
-| Strategy Researcher | Candidate theses and their referenced findings | Explicit candidate strategies |
-| Research Critic | Candidate strategies, cited findings, and resolvable provenance | Critical reviews and rejection reasons |
-| Strategy Selector | Candidate strategies and critical reviews | Selected frozen hypotheses for the Hypothesis Store |
+| Thesis Researcher | Full validated `ResearchTeamInput` | Exactly two evidence-cited theses, or structured insufficient evidence |
+| Strategy Researcher | Two theses and their referenced evidence | One strategy family per thesis, each with low/base/high parameter sets |
+| Deterministic preflight | Two strategy families | Valid frozen families, with one bounded pre-result repair if needed |
+| Discovery runner | Frozen candidates and older data window | Baseline, cost, delay, benchmark, and subperiod results for up to six candidates |
+| Eligibility and diagnostics | Complete discovery results | Fixed eligibility failures and citable selection evidence |
+| Strategy Selector | Compact eligible results and diagnostics | One ordered finalist per eligible family |
+| Validation campaign | Up to two `ValidationCandidate` records | Independent validation runs and a deterministic final selection |
 
-The Research Critic should reject strategies that are ambiguous, unsupported,
-not reproducible with available data, or vulnerable to obvious look-ahead and
-selection biases. The Strategy Selector records why a strategy advances or is
-discarded.
+## Strategy Construction
 
-The Thesis Researcher, not the Analyst Team's Research Planner, decides which
-findings are important and how evidence across domains fits together. It must
-preserve relevant counterevidence and cite the `evidence_id` values supporting
-each candidate thesis. When source quality or timing matters, the Research
-Critic resolves the associated runtime provenance from the Evidence Store.
+Each thesis maps to one distinct strategy family. A family contains one fixed
+signal/entry/exit mechanism and exactly three coherent parameter bundles:
 
-## Hypothesis Store
+- `low` — the shorter, looser, or less aggressive neighbor;
+- `base` — the evidence-backed default; and
+- `high` — the longer, stricter, or more aggressive neighbor.
 
-A selected hypothesis must contain enough detail for the Validation Team to
-build an experiment without reading the original conversation:
+All three bundles use identical parameter names. Changing a scalar value stays
+inside the family; changing signal, entry, or exit logic creates a different
+family. The Strategy Researcher must emit parameterized
+`generate_signals(data, parameters)` code plus the strategy semantics, warmup,
+explicit symbol universe, benchmark, position limit, and one compact
+`limitations` list. That list carries assumptions and expected failure regimes
+without creating separate overlapping fields.
+
+The current engine calls strategy code separately for each symbol. Code can use
+only `date`, `open`, `high`, `low`, `close`, `adj_close`, and `volume`; analyst
+news, sentiment, macro, and fundamental evidence may motivate a thesis but is
+not an executable historical feature in this version.
+
+The Strategy Researcher prompt requires an internal self-check before returning
+JSON, but the checklist is not persisted. Deterministic preflight statically
+validates the source, checks declared parameters, dry-runs all configurations,
+and verifies prefix invariance. Only exact preflight failures can trigger one
+repair, and that repair occurs before any discovery data is acquired. Family
+and discovery hashes are computed by runtime code, never supplied by the agent.
+
+## Discovery and Selection
+
+The standard discovery policy uses the eight complete calendar years immediately
+before the four-year validation window. Every candidate uses the same normalized
+snapshot and the same assumptions:
+
+- 10 bps baseline round-trip cost;
+- 20 bps cost stress;
+- one additional trading-day delay stress;
+- one benchmark; and
+- four consecutive two-year subperiods.
+
+A parameter configuration is eligible only when all required runs complete, it
+has at least 20 completed baseline trades, its 20 bps cost-stress return remains
+positive, and at least three of four subperiod Sharpe ratios are positive. A
+family advances only when at least two of its three configurations are eligible.
+
+Deterministic diagnostics flag subperiod concentration, neighbor disagreement,
+cost and delay degradation, maximum drawdown, and insufficient activity. The
+Strategy Selector receives those compact metrics and evidence paths, not raw
+market or equity series. It chooses one representative per eligible family and
+orders the resulting finalists. It cannot alter a strategy, relax a gate, or
+select an ineligible configuration.
+
+Complete discovery backtest objects stay job-local while those metrics and
+evidence paths are calculated. The durable campaign stores compact run
+summaries, candidate failures, eligibility failures, and diagnostics rather
+than duplicating dozens of equity, position, and trade series. Candidate
+identity resolves through the frozen discovery specification.
+
+## Validation Handoff
+
+The Hypothesis Store receives up to two ordered `ValidationCandidate` records:
 
 ```python
-Hypothesis:
-    hypothesis_id
-    thesis
-    rationale
-    universe
-    signal
-    entry_rule
-    exit_rule
-    holding_period
-    parameters
-    strategy_code
-    warmup_trading_days
-    max_positions
-    benchmark
-    supporting_evidence
+ValidationCandidate:
+    hypothesis: FrozenHypothesis
+    parameter_variants: tuple[ParameterVariantSpec, ...]
+    discovery_lineage:
+        campaign_id
+        discovery_spec_hash
+        family_id
+        family_hash
+        selected_candidate_id
 ```
 
-Example:
+The selected parameter set becomes the immutable validation baseline. Other
+successfully executed settings from the same family become preregistered
+sensitivity variants. Validation may compare those variants but may never swap
+one into the baseline.
 
-```json
-{
-  "hypothesis_id": "H01",
-  "thesis": "Strong price momentum persists over intermediate horizons.",
-  "rationale": "Recent market evidence shows persistent intermediate-horizon momentum.",
-  "universe": "S&P 500",
-  "signal": "6-month return",
-  "entry_rule": "Long top-decile momentum stocks",
-  "rebalance_frequency": "monthly",
-  "strategy_code": "def generate_signals(data, parameters): ...",
-  "warmup_trading_days": 126,
-  "max_positions": 50,
-  "benchmark": "SPY",
-  "supporting_evidence": [
-    "market_01",
-    "market_03"
-  ]
-}
-```
+Each finalist runs through the existing Validation Team independently on the
+untouched four-year window. The final deterministic gate selects the highest
+discovery-ranked `SUPPORTED` finalist, uses the highest-ranked `MIXED` finalist
+only as an explicitly labeled fallback, and vetoes `NOT_SUPPORTED` or
+`INSUFFICIENT_EVIDENCE`. It never ranks finalists by validation-period metrics.
+Each validation result carries its finalist hypothesis ID and discovery rank;
+the campaign has one terminal outcome rather than separate workflow and final
+selection statuses.
 
-The stored hypothesis is frozen before its experiment runs. Subsequent changes
-create a new version rather than silently rewriting the tested hypothesis.
+## Failure Rules
 
-The Strategy Researcher must emit executable, parameterized
-`generate_signals(data, parameters)` code alongside the strategy semantics.
-The frozen hypothesis also declares its warmup requirement and maximum
-positions. The Research Team does not select backtest dates: validation derives
-the four complete calendar years preceding the persisted job `as_of_date`
-before acquiring Yahoo Finance data or observing results.
+- Insufficient evidence for two defensible theses stops the campaign.
+- A family that still fails preflight after one repair is rejected without a
+  replacement; the other valid family may continue.
+- Candidate execution failures are recorded and do not erase successful trials.
+- Fewer than two eligible families yields fewer than two finalists; gates are
+  never relaxed to fill a quota.
+- No eligible family skips validation and sets outcome `NO_ELIGIBLE_FINALISTS`.
+- If every validation verdict is vetoed, the campaign sets outcome
+  `NO_VALIDATED_STRATEGY` rather than selecting a loser.
+
+## Implementation Boundary
+
+This page is a target architecture. Until the implementation plan lands:
+
+- the durable runtime has no `research` workflow or `research_campaign` result;
+- the Analyst workflow does not emit typed `ResearchTeamInput`;
+- validation accepts `FrozenHypothesis` directly;
+- the standard validation builder creates no parameter variants; and
+- the admin UI has no Research campaign submission or result view.

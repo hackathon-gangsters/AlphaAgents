@@ -71,7 +71,7 @@ coverage as a limitation rather than inventing evidence.
 | Domain analyst | One focused task and its tool results | One `AnalystOutput` |
 | Analyst tool/runtime | Constrained retrieval or calculation request | An `evidence_id` and bounded result for the analyst; complete record and provenance in the Evidence Store |
 | Research Planner after collection | All requested `AnalystOutput` objects | One validated `ResearchTeamInput` |
-| Research Team | `ResearchTeamInput` | Candidate theses, strategies, critiques, and ultimately frozen hypotheses |
+| Research Team | `ResearchTeamInput` | Two theses, two strategy families, discovery results, and up to two validation finalists |
 
 ## Tools and Data
 
@@ -135,12 +135,14 @@ includes those evidence records alongside the reports. The Research Team cites
 the same IDs when it creates a thesis or hypothesis.
 
 The analyst does not emit source, retrieval time, observation dates, or a
-numeric confidence score. Source and time metadata are still required for
-financial evidence, but the tool/runtime records them automatically in the
-job-local Evidence Store under the same `evidence_id`. This keeps provenance out
-of the LLM response contract without discarding it. A numeric model-generated
-confidence score is omitted because it adds false precision; limitations and
-the underlying provenance are more useful to the Research Critic.
+numeric confidence score in its LLM response. Source and time metadata are still
+required for financial evidence, so the tool/runtime records them automatically
+under the same `evidence_id`; deterministic handoff assembly copies only
+`observation_end_date` into `ResearchEvidence` so the Research workflow can
+enforce its cutoff. This keeps operational provenance out of the LLM response
+without discarding it. A numeric model-generated confidence score is omitted
+because it adds false precision; limitations and underlying provenance are more
+useful than a model-generated confidence.
 
 ## Research Team Handoff
 
@@ -155,6 +157,7 @@ ResearchTeamInput:
 
 ResearchEvidence:
     evidence_id
+    observation_end_date
     data
 ```
 
@@ -196,6 +199,7 @@ Example bundle:
   "evidence": [
     {
       "evidence_id": "market_01",
+      "observation_end_date": "2021-12-31",
       "data": {
         "symbol": "AAPL",
         "lookback_months": 6,
@@ -206,6 +210,7 @@ Example bundle:
     },
     {
       "evidence_id": "macro_01",
+      "observation_end_date": "2021-12-31",
       "data": {
         "series": "DGS10",
         "start_value_pct": 4.62,
@@ -224,6 +229,6 @@ output or a general-purpose database. For each `evidence_id`, it retains the
 tool result and provenance needed to verify the finding, including its provider,
 request or series identifier, retrieval time, and observation period when
 applicable. The Thesis Researcher receives only the values and measurement
-context needed to evaluate each cited finding. Full provenance remains available
-to the Research Critic through an on-demand lookup; large raw provider payloads
-do not enter any model context.
+context needed to evaluate each cited finding. Full provenance remains in the
+runtime for audit and deterministic input validation; large raw provider
+payloads do not enter any model context.

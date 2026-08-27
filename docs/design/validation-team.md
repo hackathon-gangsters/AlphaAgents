@@ -11,8 +11,11 @@ frontend-ready report without adding calculations during rendering.
 
 The approved [Research-to-Validation implementation plan](research-validation-implementation-plan.md)
 describes the future typed Research workflow, preregistered family variants,
-and two-finalist campaign that will extend this implementation. Those behaviors
-remain targets until the plan is implemented.
+and two-finalist campaign that will extend this implementation. The campaign
+will keep full validation reports, but only compact discovery run summaries;
+each validation result will be keyed to its finalist and the campaign will emit
+one terminal outcome. Those behaviors remain targets until the plan is
+implemented.
 
 ## Start Here
 

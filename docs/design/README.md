@@ -14,10 +14,10 @@ See [Validation Team](validation-team.md) for the runtime flow, invariants,
 module map, tests, and extension points.
 
 The approved [Research-to-Validation implementation plan](research-validation-implementation-plan.md)
-defines the simplified target that will replace the older Research Team roster:
-one Thesis Researcher, one Strategy Researcher, deterministic discovery over six
-configurations, one Strategy Selector, and up to two validation finalists. The
-diagram below continues to show the older target until that plan is implemented.
+defines the simplified target shown below: one Thesis Researcher, one Strategy
+Researcher, deterministic discovery over six configurations, one Strategy
+Selector, and up to two validation finalists. This target does not imply that
+the Research workflow is implemented.
 
 The current application already provides market-data exploration, strategy
 generation, deterministic backtesting, and post-backtest analysis. The durable
@@ -57,16 +57,17 @@ flowchart TB
     RTI[ResearchTeamInput]
     ES[(Evidence Store)]
 
-    subgraph RT[Research Team]
+    subgraph RT[Research Team — target]
         TR[Thesis Researcher]
         SR[Strategy Researcher]
-        RC[Research Critic]
+        PF[[deterministic preflight]]
+        DR[[discovery backtests<br/>up to 6 configurations<br/>compact persisted summaries]]
         SS[Strategy Selector]
     end
 
-    HS[(Hypothesis Store)]
+    HS[(Up to 2 ValidationCandidates)]
 
-    subgraph VT[Validation Team]
+    subgraph VT[Validation Team — implemented per finalist]
         VO[Validation Orchestrator]
         SB[[build_standard_experiment_spec]]
         BT[[run_validation_experiment]]
@@ -78,7 +79,8 @@ flowchart TB
         VRC[[compile_validation_report]]
     end
 
-    FR[Final Report]
+    CG[[deterministic campaign gate — target]]
+    FR[Research Campaign Result]
 
     U --> RP
     RP --> MA
@@ -93,9 +95,10 @@ flowchart TB
     FA --> AO
     AO -->|planner validates and bundles| RTI
     AO -.->|runtime provenance| ES
-    RTI --> TR --> SR --> RC --> SS --> HS
+    RTI --> TR --> SR --> PF --> DR --> SS --> HS
+    PF -.->|one pre-result repair| SR
     ES -.->|resolve evidence IDs| TR
-    HS --> VO --> SB --> BT --> ER
+    HS -->|each frozen finalist| VO --> SB --> BT --> ER
     ER --> PI
     ER --> RI
     ER --> RBI
@@ -103,7 +106,9 @@ flowchart TB
     RI --> VV
     RBI --> VV
     ER --> VRC
-    VV --> VRC --> FR
+    VV --> VRC --> CG
+    HS -.->|discovery order| CG
+    CG --> FR
 ```
 
 The Validation Orchestrator owns three subagents: the performance, risk, and
@@ -112,6 +117,20 @@ standard frozen experiment specification from the executable hypothesis and
 the job's persisted `as_of_date`, then runs it deterministically. The
 orchestrator delegates the completed result to the investigators and
 synthesizes their reports into the final validation verdict.
+The target campaign wrapper associates each compiled report with its finalist,
+applies verdict labels to the discovery-stage order, and emits one terminal
+outcome. It does not rank finalists by validation-period performance.
+
+In the target Research workflow, the Thesis Researcher produces two theses and
+one sequential Strategy Researcher produces one OHLCV strategy per thesis with
+low/base/high parameter settings. Deterministic preflight freezes the accepted
+candidates before a shared older-data snapshot is acquired. Discovery code
+tests up to six configurations, applies fixed eligibility and stability
+diagnostics, persists compact run summaries instead of full backtest series, and
+gives compact evidence to the Strategy Selector. The Selector advances at most
+one baseline per strategy; the other settings become preregistered validation
+sensitivity checks rather than replacement baselines. Runtime code derives
+campaign windows, hashes, eligibility, and the final outcome.
 
 Within the Analyst Team, the Research Planner acts as a lightweight
 orchestrator. It selects relevant analysts, validates their minimal
@@ -155,7 +174,7 @@ with incomplete results.
 | Team | Status | Responsibility | Documentation |
 | --- | --- | --- | --- |
 | Analyst Team | Partially implemented | Retrieve, calculate, and structure source evidence | [Analyst Team](analyst-team.md) |
-| Research Team | Target | Form theses and freeze testable strategy hypotheses | [Research Team](research-team.md) |
+| Research Team | Approved target | Form two theses, test six frozen discovery configurations, and select up to two validation finalists | [Research Team](research-team.md) |
 | Validation Team | Implemented in `agent_runtime` | Execute experiments and evaluate performance, risk, and robustness | [Validation Team](validation-team.md) |
 
 ## Shared Artifacts
@@ -169,10 +188,10 @@ Analyst subagents
 Research Planner
     ↓ validated ResearchTeamInput
 Research Team          ← Evidence Store (lookup by evidence_id)
-    ↓
-Hypothesis Store
-    ↓
-Validation Team
+    ↓ 2 theses → 2 strategies × 3 parameter sets
+Deterministic discovery on older data
+    ↓ up to 2 frozen ValidationCandidates
+Validation Team on untouched data
     ↓
 Final Report
 ```
@@ -184,10 +203,11 @@ contains only an `evidence_id` and claim. The Research Planner validates and
 bundles those reports with the original question. The Thesis Researcher receives
 only the decision-relevant data for each referenced ID alongside that bundle.
 Full provenance, raw provider responses, and operational metadata remain in the
-Evidence Store and are resolved on demand rather than copied into the normal
-research prompt. The Research Team cites evidence IDs when forming theses and
-hypotheses. The Hypothesis Store contains strategies precise enough to test
-without reinterpreting the original discussion.
+Evidence Store for audit and deterministic input validation rather than being
+copied into the normal research prompt. The Research Team cites evidence IDs
+when forming theses and hypotheses. The Hypothesis Store contains up to two
+ordered validation candidates: each selected baseline, its preregistered family
+variants, and the discovery lineage needed to reproduce the handoff.
 
 The exact Analyst-to-Research payload is:
 
@@ -208,9 +228,12 @@ EvidenceFinding:
 
 ResearchEvidence:
     evidence_id
+    observation_end_date
     data
 ```
 
+`ResearchEvidence.observation_end_date` is the latest observation represented
+by the evidence and must be on or before the derived research cutoff.
 `ResearchEvidence.data` contains the values and measurement context needed to
 evaluate the finding, such as symbol, metric, period, and result. It excludes
 provider requests, retrieval timestamps, hashes, raw responses, and other
@@ -239,10 +262,13 @@ visualization presents existing evidence; it never creates new evidence.
 Candidate strategies are derived from collected evidence, not generated
 directly from the initial prompt.
 
-### Hypothesis before result
+### Candidate set before discovery; hypothesis before validation
 
-The strategy definition is frozen before the backtest. Results must not silently
-change the hypothesis that produced them.
+Both strategy families and all six parameter configurations are frozen before
+discovery begins. Discovery results may choose a representative configuration
+but may not create or edit one. The selected baseline is then frozen before the
+untouched validation experiment and can never be replaced by a better-looking
+validation variant.
 
 ### Structured handoffs
 
