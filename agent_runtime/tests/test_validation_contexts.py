@@ -144,7 +144,7 @@ def test_evidence_reference_validation_is_role_and_experiment_bound():
         )
 
 
-def test_report_validation_checks_schema_importance_and_registered_references():
+def test_report_validation_checks_simplified_schema_and_registered_references():
     context = ValidationRunContext(_completed_result())
     rolling = ValidationInvestigatorTools(context).calculate_rolling_performance(
         context.experiment_id, 21
@@ -155,7 +155,6 @@ def test_report_validation_checks_schema_importance_and_registered_references():
             {
                 "conclusion_id": "performance_01",
                 "text": "The tested strategy exceeded its benchmark.",
-                "importance": "primary",
                 "evidence_refs": [
                     "performance.metrics.excess_return_pct",
                     "performance.cumulative_returns",
@@ -164,7 +163,6 @@ def test_report_validation_checks_schema_importance_and_registered_references():
             {
                 "conclusion_id": "performance_02",
                 "text": "Rolling results show the return range across completed windows.",
-                "importance": "supporting",
                 "evidence_refs": [rolling.evidence_ref],
             },
         ],
@@ -187,16 +185,6 @@ def test_report_validation_checks_schema_importance_and_registered_references():
     }
     with pytest.raises(EvidenceReferenceValidationError, match="not allowed"):
         validate_investigator_report(invalid_reference, context.result)
-
-    multiple_primary = {
-        **valid,
-        "conclusions": [
-            *valid["conclusions"][:1],
-            {**valid["conclusions"][1], "importance": "primary"},
-        ],
-    }
-    with pytest.raises(ValueError, match="at most one primary"):
-        validate_investigator_report(multiple_primary, context.result)
 
 
 def test_tool_reference_rejects_a_cross_experiment_identifier():

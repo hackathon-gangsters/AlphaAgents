@@ -37,8 +37,8 @@ PERFORMANCE_INVESTIGATOR_INSTRUCTIONS = (
     "follow-up; they operate on the completed experiment only. Do not fetch data, "
     "run a backtest, inspect risk or robustness-only evidence, or create variants. "
     "Return JSON only matching InvestigatorReport with investigator set to "
-    "'performance', two to four concise conclusions, at most one primary, and "
-    "only allowed canonical evidence_refs."
+    "'performance', two to four concise conclusions, and only allowed canonical "
+    "evidence_refs."
 )
 
 RISK_INVESTIGATOR_INSTRUCTIONS = (
@@ -48,8 +48,8 @@ RISK_INVESTIGATOR_INSTRUCTIONS = (
     "follow-up; they operate on the completed experiment only. Do not fetch data, "
     "run a backtest, inspect performance or robustness-only evidence, or create "
     "variants. Return JSON only matching InvestigatorReport with investigator set "
-    "to 'risk', two to four concise conclusions, at most one primary, and only "
-    "allowed canonical evidence_refs."
+    "to 'risk', two to four concise conclusions, and only allowed canonical "
+    "evidence_refs."
 )
 
 ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS = (
@@ -59,8 +59,8 @@ ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS = (
     "tools; they compare completed runs and cannot create a new variant. Do not "
     "fetch data, run a backtest, inspect performance or risk-only evidence, or "
     "create variants. Return JSON only matching InvestigatorReport with "
-    "investigator set to 'robustness', two to four concise conclusions, at most "
-    "one primary, and only allowed canonical evidence_refs."
+    "investigator set to 'robustness', two to four concise conclusions, and only "
+    "allowed canonical evidence_refs."
 )
 
 VALIDATION_VERDICT_INSTRUCTIONS = (

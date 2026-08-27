@@ -424,12 +424,10 @@ InvestigatorReport:
     investigator
     conclusions
     limitations
-    follow_up_recommendations
 
 InvestigatorConclusion:
     conclusion_id
     text
-    importance  # primary | supporting
     evidence_refs
 ```
 
@@ -439,7 +437,6 @@ Example:
 {
   "conclusion_id": "performance_01",
   "text": "The strategy outperformed the benchmark over the test period.",
-  "importance": "primary",
   "evidence_refs": [
     "performance.metrics.total_return_pct",
     "performance.metrics.benchmark_return_pct",
@@ -471,9 +468,9 @@ robustness.subperiod_comparison.sharpe_ratio
 robustness.execution_comparison.total_return_pct
 ```
 
-Each investigator should normally return two to four conclusions, with at most
-one marked `primary`. This provides enough detail for the verdict without
-producing a chart for every observation.
+Each investigator should normally return two to four conclusions. This provides
+enough detail for the verdict while limiting the evidence surface presented in
+the report.
 
 ## Automatic Evidence Visualization
 
@@ -499,10 +496,12 @@ validation is complete. It resolves referenced paths through a fixed mapping:
 | `robustness.subperiod_comparison.*` | Comparison bars or table |
 | `robustness.execution_comparison.*` | Comparison bars |
 
-The compiler should normally create one primary visual per investigator. It may
-render supporting conclusions as metric cards or compact tables. Every rendered
-view retains the `conclusion_id`, `evidence_refs`, and `experiment_id` so the
-user can trace it back to the validated run.
+The compiler resolves every unique evidence reference cited by an investigator
+conclusion and renders it with this mapping. Repeated references are rendered
+once and retain all citing `conclusion_id` values, together with the
+`evidence_ref` and `experiment_id`, so the user can trace each view back to the
+validated run. The compiler does not rank conclusions or select a standard
+visual for an investigator.
 
 The compiler only presents existing evidence. It cannot calculate new metrics,
 alter evidence data, reinterpret the strategy, or influence the validation
@@ -557,10 +556,10 @@ in the frozen `ExperimentSpec` and executed by `run_validation_experiment`. The
 Robustness Investigator may compare those completed variants in different ways,
 but it cannot generate a new variant after seeing the results.
 
-If an investigator identifies a useful unplanned backtest, it records a
-follow-up recommendation. Running that test creates a new experiment ID and is
-labelled exploratory; it cannot upgrade the verdict of the original
-confirmatory experiment.
+If an unplanned test materially constrains an investigator's interpretation,
+the investigator records that gap as a limitation. Running any new test creates
+a new experiment ID and is labelled exploratory; it cannot upgrade the verdict
+of the original confirmatory experiment.
 
 ## Failure and Retry Policy
 
@@ -625,9 +624,9 @@ The final report should present the complete research chain:
 11. Limitations
 
 Performance, risk, and robustness sections combine the investigators'
-conclusions with automatically selected charts, metric cards, or tables. The
-main report should normally show about three primary charts in total rather than
-visualizing every supporting conclusion.
+conclusions with automatically selected charts, metric cards, or tables for
+their cited evidence. Repeated evidence paths are rendered once with links to
+every conclusion that cited them.
 
 The complete workflow result is intentionally self-contained:
 

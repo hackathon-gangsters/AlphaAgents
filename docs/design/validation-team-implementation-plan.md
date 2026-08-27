@@ -560,12 +560,10 @@ InvestigatorReport:
     investigator: performance | risk | robustness
     conclusions: tuple[InvestigatorConclusion, ...]
     limitations: tuple[str, ...]
-    follow_up_recommendations: tuple[str, ...]
 
 InvestigatorConclusion:
     conclusion_id: str
     text: str
-    importance: primary | supporting
     evidence_refs: tuple[str, ...]
 
 ValidationVerdict:
@@ -576,9 +574,8 @@ ValidationVerdict:
     limitations: tuple[str, ...]
 ```
 
-Each investigator should return two to four conclusions with no more than one
-primary conclusion. A material conclusion without an allowed evidence path is
-invalid.
+Each investigator should return two to four conclusions. A material conclusion
+without an allowed evidence path is invalid.
 
 ### Job result envelope
 
@@ -901,8 +898,8 @@ Work:
    small preview.
 4. Build the core evidence-path allowlist from explicit model paths.
 5. Register derived parameterized paths as analyses are appended.
-6. Add report validation for conclusion counts, primary importance, and
-   evidence references.
+6. Add report validation for conclusion counts, unique IDs, and evidence
+   references.
 
 Files:
 
@@ -973,8 +970,8 @@ Work:
 
 1. Implement the fixed evidence-prefix-to-view mapping from the target design.
 2. Resolve values and series from canonical evidence paths.
-3. Select normally one primary visual per investigator.
-4. Render supporting evidence as metric cards or compact tables.
+3. Render every unique evidence reference cited by investigator conclusions.
+4. Deduplicate repeated references while retaining every citing conclusion ID.
 5. Retain conclusion, evidence, and experiment identifiers on every view.
 6. Assemble the complete `CompiledValidationReport`.
 
@@ -989,7 +986,8 @@ Acceptance criteria:
 - the compiler performs no financial calculation;
 - the compiler cannot change conclusion or verdict text;
 - output views are deterministic for the same result; and
-- the main report normally contains no more than three primary charts.
+- every cited evidence reference is rendered once with links to its citing
+  conclusions.
 
 ### Phase 7 — Runtime routing and result serialization
 

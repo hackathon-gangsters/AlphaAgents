@@ -752,7 +752,6 @@ class InvestigatorConclusion(FrozenValidationModel):
 
     conclusion_id: str = Field(min_length=1)
     text: str = Field(min_length=1)
-    importance: Literal["primary", "supporting"]
     evidence_refs: tuple[str, ...] = Field(min_length=1)
 
     @field_validator("evidence_refs")
@@ -777,17 +776,9 @@ class InvestigatorReport(FrozenValidationModel):
     investigator: Literal["performance", "risk", "robustness"]
     conclusions: tuple[InvestigatorConclusion, ...] = Field(min_length=2, max_length=4)
     limitations: tuple[str, ...] = ()
-    follow_up_recommendations: tuple[str, ...] = ()
 
     @model_validator(mode="after")
-    def conclusions_must_have_one_primary_and_unique_ids(self) -> InvestigatorReport:
-        primary_count = sum(
-            conclusion.importance == "primary" for conclusion in self.conclusions
-        )
-        if primary_count > 1:
-            raise ValueError(
-                "an investigator report may contain at most one primary conclusion"
-            )
+    def conclusions_must_have_unique_ids(self) -> InvestigatorReport:
         conclusion_ids = [conclusion.conclusion_id for conclusion in self.conclusions]
         if len(conclusion_ids) != len(set(conclusion_ids)):
             raise ValueError("investigator conclusion IDs must be unique")

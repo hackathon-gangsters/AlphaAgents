@@ -53,15 +53,13 @@ def _report(domain: str) -> dict[str, object]:
         "investigator": domain,
         "conclusions": [
             {
-                "conclusion_id": f"{domain}_primary",
-                "text": f"Primary {domain} conclusion.",
-                "importance": "primary",
+                "conclusion_id": f"{domain}_01",
+                "text": f"{domain.capitalize()} conclusion one.",
                 "evidence_refs": [references[0]],
             },
             {
-                "conclusion_id": f"{domain}_supporting",
-                "text": f"Supporting {domain} conclusion.",
-                "importance": "supporting",
+                "conclusion_id": f"{domain}_02",
+                "text": f"{domain.capitalize()} conclusion two.",
                 "evidence_refs": [references[1]],
             },
         ],
@@ -127,9 +125,9 @@ async def test_investigator_reports_run_concurrently_and_retry_only_invalid_role
                     "outcome": "MIXED",
                     "reasoning": "The investigator reports disagree.",
                     "conclusion_refs": [
-                        "performance_primary",
-                        "risk_primary",
-                        "robustness_primary",
+                        "performance_01",
+                        "risk_01",
+                        "robustness_01",
                     ],
                     "evidence_refs": [
                         "performance.metrics.excess_return_pct",

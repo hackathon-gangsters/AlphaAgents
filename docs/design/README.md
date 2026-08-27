@@ -142,9 +142,11 @@ such as `performance.metrics.total_return_pct` or
 `risk.drawdown_series`. They do not choose chart types or construct chart
 specifications. After the Validation Orchestrator produces the verdict,
 deterministic report-compilation code validates those paths and uses a fixed
-mapping to turn the referenced evidence into a chart, metric card, or table.
-This keeps the agents focused on interpretation while giving the user a visual,
-traceable path from each conclusion to its underlying numbers.
+mapping to turn every unique referenced evidence path into a chart, metric
+card, or table. Repeated paths are rendered once and retain links to every
+conclusion that cited them. This keeps the agents focused on interpretation
+while giving the user a visual, traceable path from each conclusion to its
+underlying numbers.
 
 Planning, execution, and investigator failures use bounded retries. Execution
 retries are idempotent and always reuse the same frozen specification; exhausted

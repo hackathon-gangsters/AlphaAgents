@@ -108,8 +108,8 @@ async def test_run_agent_with_response_model_retries_invalid_investigator_report
             """{
                 "investigator": "risk",
                 "conclusions": [
-                    {"conclusion_id": "risk_01", "text": "Drawdown was material.", "importance": "primary", "evidence_refs": ["risk.metrics.max_drawdown_pct"]},
-                    {"conclusion_id": "risk_02", "text": "Volatility was elevated.", "importance": "supporting", "evidence_refs": ["risk.metrics.annualized_volatility_pct"]}
+                    {"conclusion_id": "risk_01", "text": "Drawdown was material.", "evidence_refs": ["risk.metrics.max_drawdown_pct"]},
+                    {"conclusion_id": "risk_02", "text": "Volatility was elevated.", "evidence_refs": ["risk.metrics.annualized_volatility_pct"]}
                 ]
             }""",
         ]

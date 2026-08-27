@@ -191,9 +191,8 @@ def validate_investigator_report(
     """Validate a typed investigator report against its permitted evidence.
 
     Parsing through ``InvestigatorReport`` retains schema checks for conclusion
-    count, unique conclusion IDs, and primary-importance limits.  This helper
-    adds the result-dependent checks that a frozen Pydantic response model
-    cannot perform by itself.
+    count and unique conclusion IDs. This helper adds the result-dependent
+    checks that a frozen Pydantic response model cannot perform by itself.
     """
 
     parsed = InvestigatorReport.model_validate(report)
