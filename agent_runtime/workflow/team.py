@@ -1,11 +1,14 @@
 """Research workflow team definitions.
 
 The Analyst Team is the only stage currently invoked by the live runtime.
-Research and Validation Team seams live here too, with empty registries ready
-for their future subagents. SDK plumbing lives in ``agents.py``.
+The Research Team remains a future seam. Validation subagents are built per job
+so their deterministic tools never escape their run context. SDK plumbing lives
+in ``agents.py``.
 """
 
 from __future__ import annotations
+
+from google.antigravity import types
 
 from agent_runtime.models import Message
 from agent_runtime.workflow.agents import (
@@ -26,6 +29,10 @@ from agent_runtime.workflow.prompts import (
     VALIDATION_ORCHESTRATOR_INSTRUCTIONS,
 )
 from agent_runtime.workflow.trace_client import TRACE_HOOKS
+from agent_runtime.workflow.validation.team import (
+    ValidationTeamContext,
+    build_validation_subagents,
+)
 
 # Add analyst subagents here. Their names automatically become the root
 # orchestrator's allowed_subagents.
@@ -49,9 +56,8 @@ ANALYST_SUBAGENTS = [
     ),
 ]
 
-# Future team seams. Add SubagentSpec entries as those teams are implemented.
+# Future team seam. Add SubagentSpec entries when Research Team is implemented.
 RESEARCH_SUBAGENTS: list[SubagentSpec] = []
-VALIDATION_SUBAGENTS: list[SubagentSpec] = []
 
 # Backwards-compatible name for callers that previously imported SUBAGENTS.
 SUBAGENTS = ANALYST_SUBAGENTS
@@ -87,12 +93,17 @@ def build_research_team_config():
     )
 
 
-def build_validation_team_config():
-    """Build the Validation Team skeleton; it has no subagents yet."""
+def build_validation_team_config(
+    context: ValidationTeamContext | None = None,
+):
+    """Build four validation subagents bound to one job-local context."""
+    context = context or ValidationTeamContext()
     return build_team_config(
         VALIDATION_ORCHESTRATOR_INSTRUCTIONS,
-        VALIDATION_SUBAGENTS,
+        build_validation_subagents(context),
+        skills_paths=[],
         hooks=TRACE_HOOKS,
+        enabled_tools=[types.BuiltinTools.START_SUBAGENT],
     )
 
 
@@ -111,7 +122,12 @@ async def run_research_team(evidence: str, skills: list[str]) -> str:
 
 
 async def run_validation_team(hypotheses: str, skills: list[str]) -> str:
-    """Run the Validation Team skeleton against future research hypotheses."""
+    """Run the validation registry against a future typed Research handoff.
+
+    Phase 7 will route typed ``FrozenHypothesis`` requests through the explicit
+    ``run_validation_pipeline`` helper.  Retain this string-based compatibility
+    seam until that transport change lands.
+    """
     config = build_validation_team_config()
     return await run_agent(config, f"## Research hypotheses\n{hypotheses}")
 

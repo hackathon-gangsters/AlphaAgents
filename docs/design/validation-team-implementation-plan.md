@@ -1,6 +1,6 @@
 # Validation Team Implementation Plan
 
-**Status: implementation handoff — Phases 0–4 complete (2026-08-27).**
+**Status: implementation handoff — Phases 0–5 complete (2026-08-27).**
 
 This document turns the target [Validation Team design](validation-team.md)
 into a file-by-file implementation plan for the current `agent_runtime`.
@@ -14,10 +14,9 @@ product behavior and this document owns the recommended implementation order.
 
 ## Implementation Status and Next Handoff
 
-Phases 0–4 are complete. The next agent should begin **Phase 5 — Validation
-agents and bounded retries**. Phase 5 should use the completed compact-context
-builders and result-bound evidence-reference validation; it must not expose
-full series or cross-domain references to an investigator.
+Phases 0–5 are complete. The next agent should begin **Phase 6 — Deterministic
+report compiler**. It should consume the completed evidence-referenced verdict
+without adding any calculation or reasoning step.
 
 Completed artifacts:
 
@@ -88,17 +87,27 @@ Completed artifacts:
   completed experiment. It validates tool and investigator-report references
   against the target experiment and the investigator's domain; unknown,
   cross-domain, and cross-experiment references fail deterministically.
+- `agent_runtime/workflow/validation/team.py` binds one
+  `ValidationTeamContext` to each job. The Experiment Planner alone receives
+  the experiment tool; each investigator receives only its three narrow domain
+  tools after a completed result exists. The performance, risk, and robustness
+  reviews execute concurrently, and each report gets its own one-repair typed
+  response budget.
+- `ValidationVerdict` and the interim `ValidationReviewResult` are strict,
+  frozen contracts. Verdict synthesis receives investigator reports and allowed
+  evidence paths only, and validates both conclusion IDs and evidence paths
+  against the completed experiment.
 
 Still deliberately absent:
 
-- validation-team subagent registration and workflow routing; and
-- verdict, report, and result-envelope models.
+- deterministic report compilation; and
+- validation workflow routing and its transport result envelope.
 
-Verification completed after Phase 4:
+Verification completed after Phase 5:
 
-- `pytest -q agent_runtime/tests` — 100 passed (one pre-existing third-party
+- `pytest -q agent_runtime/tests` — 104 passed (one pre-existing third-party
   Pydantic deprecation warning);
-- `pre-commit run --files` over the Phase 4 Python files — passed.
+- `pre-commit run --files` over the Phase 5 Python files — passed.
 
 ## Outcome
 
@@ -913,6 +922,13 @@ Acceptance criteria:
 ### Phase 5 — Validation agents and bounded retries
 
 **Goal:** populate the Validation Team with real, job-bound subagents.
+
+**Status: complete (2026-08-27).** `ValidationTeamContext` enforces the
+planner-to-investigator transition and owns the append-only result view.
+Validation agents have no built-in tools, planner execution is bound only to
+the Experiment Planner, investigator reviews run concurrently with independent
+repair budgets, and typed verdict validation accepts only returned conclusion
+IDs and evidence paths from the completed experiment.
 
 Work:
 

@@ -794,6 +794,70 @@ class InvestigatorReport(FrozenValidationModel):
         return self
 
 
+class ValidationVerdict(FrozenValidationModel):
+    """The orchestrator's evidence-referenced judgment for one experiment."""
+
+    outcome: Literal["SUPPORTED", "MIXED", "NOT_SUPPORTED", "INSUFFICIENT_EVIDENCE"]
+    reasoning: str = Field(min_length=1)
+    conclusion_refs: tuple[str, ...] = ()
+    evidence_refs: tuple[str, ...] = ()
+    limitations: tuple[str, ...] = ()
+
+    @field_validator("conclusion_refs", "evidence_refs")
+    @classmethod
+    def references_must_be_unique_and_trimmed(
+        cls, references: tuple[str, ...]
+    ) -> tuple[str, ...]:
+        if any(not reference.strip() for reference in references):
+            raise ValueError("verdict references must be non-empty")
+        if any(reference != reference.strip() for reference in references):
+            raise ValueError(
+                "verdict references cannot have leading or trailing whitespace"
+            )
+        if len(references) != len(set(references)):
+            raise ValueError("verdict references must be unique")
+        return references
+
+    @model_validator(mode="after")
+    def completed_outcomes_require_references(self) -> ValidationVerdict:
+        if self.outcome != "INSUFFICIENT_EVIDENCE" and (
+            not self.conclusion_refs or not self.evidence_refs
+        ):
+            raise ValueError(
+                "completed validation verdicts require conclusion and evidence references"
+            )
+        return self
+
+
+class ValidationReviewResult(FrozenValidationModel):
+    """Phase-5 result before deterministic report compilation is introduced."""
+
+    experiment: ValidationExperimentResult
+    investigator_reports: tuple[InvestigatorReport, ...] = ()
+    verdict: ValidationVerdict
+
+    @model_validator(mode="after")
+    def review_matches_experiment_state(self) -> ValidationReviewResult:
+        if self.experiment.status == "insufficient_evidence":
+            if self.investigator_reports:
+                raise ValueError(
+                    "insufficient experiments cannot have investigator reports"
+                )
+            if self.verdict.outcome != "INSUFFICIENT_EVIDENCE":
+                raise ValueError(
+                    "insufficient experiments require an INSUFFICIENT_EVIDENCE verdict"
+                )
+            return self
+
+        expected_domains = {"performance", "risk", "robustness"}
+        actual_domains = {report.investigator for report in self.investigator_reports}
+        if actual_domains != expected_domains or len(self.investigator_reports) != 3:
+            raise ValueError(
+                "completed experiments require exactly one report from each investigator"
+            )
+        return self
+
+
 def strategy_code_digest(strategy_code: str) -> str:
     """Return the exact SHA-256 digest of frozen strategy source code."""
     return hashlib.sha256(strategy_code.encode("utf-8")).hexdigest()

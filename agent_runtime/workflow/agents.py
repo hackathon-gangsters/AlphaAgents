@@ -68,6 +68,7 @@ def build_team_config(
     subagents: Sequence[SubagentSpec],
     skills_paths: list[str] | None = None,
     hooks: list[Any] | None = None,
+    enabled_tools: Sequence[types.BuiltinTools] | None = None,
 ) -> LocalAgentConfig:
     """Assemble an orchestrator config from subagent specs"""
     return LocalAgentConfig(
@@ -76,8 +77,36 @@ def build_team_config(
         capabilities=types.CapabilitiesConfig(
             enable_subagents=True,
             allowed_subagents=[spec.name for spec in subagents],
+            enabled_tools=list(enabled_tools) if enabled_tools is not None else None,
         ),
-        skills_paths=skills_paths or [SKILLS_DIR],
+        skills_paths=skills_paths if skills_paths is not None else [SKILLS_DIR],
+        hooks=hooks,
+    )
+
+
+def build_direct_agent_config(
+    instructions: str,
+    *,
+    custom_tools: Sequence[Callable[..., Any]] = (),
+    response_model: type[BaseModel] | None = None,
+    hooks: list[Any] | None = None,
+) -> LocalAgentConfig:
+    """Build one directly invoked agent with no built-in tools or subagents.
+
+    Validation reviews need a final response that can be attributed to one
+    investigator and retried independently.  Running that investigator
+    directly, rather than asking a parent agent to delegate and then trying to
+    recover a named child response from a transcript, provides that boundary.
+    """
+    return LocalAgentConfig(
+        system_instructions=instructions,
+        capabilities=types.CapabilitiesConfig(
+            enable_subagents=False,
+            enabled_tools=[],
+        ),
+        tools=list(custom_tools),
+        response_schema=response_model,
+        skills_paths=[],
         hooks=hooks,
     )
 
@@ -114,6 +143,7 @@ async def run_agent_with_response_model(
     response_model: type[ResponseModelT],
     *,
     max_repairs: int = 1,
+    response_validator: Callable[[ResponseModelT], ResponseModelT] | None = None,
 ) -> ResponseModelT:
     """Capture, validate, and repair one agent's JSON final response.
 
@@ -121,18 +151,23 @@ async def run_agent_with_response_model(
     infer a named subagent's final response from an orchestrator transcript.
     The SDK exposes per-trajectory IDs but not a stable subagent-name-to-final-
     response mapping, so direct invocation gives every investigator an exact
-    response, its own parse result, and its own repair budget.
+    response, its own parse result, and its own repair budget.  A caller may
+    also supply a result-dependent validator, such as validation of evidence
+    paths against the completed experiment.  Those failures share the same
+    repair budget as schema failures.
     """
     if max_repairs < 0:
         raise ValueError("max_repairs must be non-negative")
 
     attempt_prompt = prompt
     last_error = ""
+    raw_response = ""
     for attempt in range(max_repairs + 1):
-        raw_response = await run_agent(config, attempt_prompt)
         try:
-            return parse_agent_response(raw_response, response_model)
-        except ValidationError as exc:
+            raw_response = await run_agent(config, attempt_prompt)
+            parsed = parse_agent_response(raw_response, response_model)
+            return response_validator(parsed) if response_validator else parsed
+        except (ValidationError, ValueError) as exc:
             last_error = str(exc)
             if attempt == max_repairs:
                 break
@@ -140,6 +175,15 @@ async def run_agent_with_response_model(
                 f"{prompt}\n\nYour previous final response was invalid:\n"
                 f"{raw_response}\n\nReturn a complete JSON object only that conforms "
                 f"to the requested schema. Validation errors:\n{last_error}"
+            )
+        except Exception as exc:  # noqa: BLE001 - an agent invocation boundary.
+            last_error = f"{type(exc).__name__}: {exc}"
+            if attempt == max_repairs:
+                break
+            attempt_prompt = (
+                f"{prompt}\n\nThe previous attempt failed before producing a "
+                "valid response. Return a complete JSON object only that conforms "
+                f"to the requested schema. Failure:\n{last_error}"
             )
 
     raise AgentResponseValidationError(max_repairs + 1, last_error)

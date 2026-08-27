@@ -10,6 +10,7 @@ from agent_runtime.workflow.validation.models import (
     ToolEvidenceResult,
     ValidationEvidence,
     ValidationExperimentResult,
+    ValidationVerdict,
 )
 
 InvestigatorDomain = Literal["performance", "risk", "robustness"]
@@ -205,6 +206,60 @@ def validate_investigator_report(
                 investigator=parsed.investigator,
                 experiment_id=experiment_id,
             )
+    return parsed
+
+
+def validate_validation_verdict(
+    verdict: ValidationVerdict | Mapping[str, object],
+    source: EvidenceSource,
+    reports: tuple[InvestigatorReport, ...],
+    *,
+    experiment_id: str | None = None,
+) -> ValidationVerdict:
+    """Validate that a verdict cites only returned conclusions and evidence.
+
+    Verdict wording remains an orchestrator responsibility, but its identifiers
+    are constrained here so it cannot promote an unreported claim or reach
+    across experiments.  The empty-reference form is reserved for an
+    ``INSUFFICIENT_EVIDENCE`` verdict emitted before investigators run.
+    """
+
+    parsed = ValidationVerdict.model_validate(verdict)
+    conclusion_ids = [
+        conclusion.conclusion_id
+        for report in reports
+        for conclusion in report.conclusions
+    ]
+    if len(conclusion_ids) != len(set(conclusion_ids)):
+        raise EvidenceReferenceValidationError(
+            "investigator conclusion IDs must be unique across the validation review"
+        )
+    unknown_conclusions = set(parsed.conclusion_refs) - set(conclusion_ids)
+    if unknown_conclusions:
+        raise EvidenceReferenceValidationError(
+            "verdict references conclusions that were not returned by an investigator: "
+            + ", ".join(sorted(unknown_conclusions))
+        )
+
+    report_evidence_refs = {
+        reference
+        for report in reports
+        for conclusion in report.conclusions
+        for reference in conclusion.evidence_refs
+    }
+    unreported_evidence = set(parsed.evidence_refs) - report_evidence_refs
+    if unreported_evidence:
+        raise EvidenceReferenceValidationError(
+            "verdict references evidence that no investigator conclusion cited: "
+            + ", ".join(sorted(unreported_evidence))
+        )
+
+    for reference in parsed.evidence_refs:
+        validate_evidence_reference(
+            reference,
+            source,
+            experiment_id=experiment_id,
+        )
     return parsed
 
 
