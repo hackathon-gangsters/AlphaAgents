@@ -26,9 +26,9 @@ def main() -> int:
     spec = JobSpec(**payload["spec"])
     skills = payload.get("skills", [])
 
-    result = run_workflow(spec, skills, worker_secrets())
+    answer = run_workflow(spec, skills, worker_secrets())
 
-    encoded = base64.b64encode(result.model_dump_json().encode("utf-8")).decode()
+    encoded = base64.b64encode(answer.encode()).decode()
     print(SANDBOX_RESULT_PREFIX + encoded)
     return 0
 

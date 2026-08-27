@@ -6,10 +6,6 @@ the agent registry or SDK plumbing.
 
 from __future__ import annotations
 
-from agent_runtime.workflow.validation.prompts import (  # noqa: F401
-    VALIDATION_ORCHESTRATOR_INSTRUCTIONS,
-)
-
 ORCHESTRATOR_INSTRUCTIONS = (
     "You are a lead trading analyst and Research Planner. Select and delegate "
     "only the analysts relevant to the user's request: use 'market_analyst' for "
@@ -47,10 +43,17 @@ MARKET_INSTRUCTIONS = (
     "explicit symbol is available."
 )
 
-# Team-level prompt for the later Research Team; its subagent registry remains
-# intentionally empty until that stage is implemented.
+# Team-level prompts for later pipeline stages. Their subagent registries are
+# intentionally empty until those stages are implemented.
 RESEARCH_ORCHESTRATOR_INSTRUCTIONS = (
     "You are the Research Team lead. Turn analyst evidence into explicit, "
     "testable investment hypotheses. This team is a skeleton: do not assume "
     "any specialist research subagents are available yet."
+)
+
+VALIDATION_ORCHESTRATOR_INSTRUCTIONS = (
+    "You are the Validation Team lead. Evaluate frozen strategy hypotheses "
+    "through reproducible experiments and report what the results support. "
+    "This team is a skeleton: do not assume any specialist validation subagents "
+    "are available yet."
 )

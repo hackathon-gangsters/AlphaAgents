@@ -7,18 +7,7 @@ is covered by ``test_runtime_sandbox_runner.py``.
 from __future__ import annotations
 
 from agent_runtime.inngest_function import agent_workflow as fx
-from agent_runtime.models import (
-    AnalystTextResult,
-    JobRecord,
-    JobResultEnvelope,
-    JobSpec,
-    JobStatus,
-)
-from agent_runtime.tests.fixtures.validation import FROZEN_HYPOTHESIS
-from agent_runtime.tests.fixtures.research import insufficient_campaign, research_request
-from agent_runtime.tests.test_validation_report import _review
-from agent_runtime.workflow.validation.report import compile_validation_report
-from agent_runtime.workflow.validation.results import ValidationRunResult
+from agent_runtime.models import JobRecord, JobSpec, JobStatus
 
 
 async def _new_job(**spec_kwargs) -> JobRecord:
@@ -32,10 +21,7 @@ async def test_execute_job_succeeds(monkeypatch):
 
     def fake_sandbox(spec, skills, secrets, job_id, run_id):
         captured.update(job_id=job_id, run_id=run_id, skills=skills)
-        return JobResultEnvelope(
-            kind="analyst_text",
-            payload=AnalystTextResult(text="# sandbox out"),
-        )
+        return "# sandbox out"
 
     monkeypatch.setattr(fx, "run_in_sandbox", fake_sandbox)
     rec = await _new_job()
@@ -44,10 +30,7 @@ async def test_execute_job_succeeds(monkeypatch):
     assert out == {"job_id": rec.job_id, "status": "succeeded"}
     saved = await fx.store.get(rec.job_id)
     assert saved.status is JobStatus.SUCCEEDED
-    assert saved.result == JobResultEnvelope(
-        kind="analyst_text",
-        payload=AnalystTextResult(text="# sandbox out"),
-    )
+    assert saved.result == "# sandbox out"
     # execute_job passes job_id + run_id (and resolved skill names) into the sandbox.
     assert captured["job_id"] == rec.job_id
     assert captured["run_id"] == "run-1"
@@ -71,59 +54,3 @@ async def test_execute_job_sandbox_error(monkeypatch):
     saved = await fx.store.get(rec.job_id)
     assert saved.status is JobStatus.FAILED
     assert "kaboom" in saved.error
-
-
-async def test_execute_validation_job_persists_complete_api_payload(monkeypatch):
-    review = _review()
-    expected = JobResultEnvelope(
-        kind="validation_run",
-        payload=ValidationRunResult(
-            experiment=review.experiment,
-            investigator_reports=review.investigator_reports,
-            verdict=review.verdict,
-            report=compile_validation_report(review),
-        ),
-    )
-
-    def fake_sandbox(*args, **kwargs):
-        del args, kwargs
-        return expected
-
-    monkeypatch.setattr(fx, "run_in_sandbox", fake_sandbox)
-    rec = await _new_job(
-        workflow_kind="validation",
-        validation_request={"hypothesis": FROZEN_HYPOTHESIS},
-    )
-
-    out = await fx.execute_job(rec.job_id, "validation-run")
-
-    saved = await fx.store.get(rec.job_id)
-    assert out == {"job_id": rec.job_id, "status": "succeeded"}
-    assert saved.status is JobStatus.SUCCEEDED
-    assert saved.result == expected
-    assert saved.result.payload.experiment.data_snapshot is not None
-    assert saved.result.payload.experiment.evidence is not None
-
-
-async def test_execute_research_job_persists_campaign_payload(monkeypatch):
-    expected = JobResultEnvelope(
-        kind="research_campaign",
-        payload=insufficient_campaign(),
-    )
-
-    def fake_sandbox(*args, **kwargs):
-        del args, kwargs
-        return expected
-
-    monkeypatch.setattr(fx, "run_in_sandbox", fake_sandbox)
-    rec = await _new_job(
-        workflow_kind="research",
-        research_request=research_request(),
-    )
-
-    out = await fx.execute_job(rec.job_id, "research-run")
-
-    saved = await fx.store.get(rec.job_id)
-    assert out == {"job_id": rec.job_id, "status": "succeeded"}
-    assert saved.status is JobStatus.SUCCEEDED
-    assert saved.result == expected

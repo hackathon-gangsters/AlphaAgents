@@ -1,11 +1,5 @@
 import { env } from '@/config/env'
-import type {
-  Message,
-  RuntimeJob,
-  TraceEvent,
-  ValidationJobRequest,
-  WorkflowKind,
-} from '@/api/runtimeTypes'
+import type { Message, RuntimeJob, TraceEvent } from '@/api/runtimeTypes'
 
 function base(): string {
   return env.runtimeApiBaseUrl.replace(/\/$/, '')
@@ -16,8 +10,6 @@ export interface SubmitJobInput {
   session_id: string
   history?: Message[]
   skills?: string[]
-  workflow_kind?: WorkflowKind
-  validation_request?: ValidationJobRequest
 }
 
 export async function submitJob(input: SubmitJobInput): Promise<RuntimeJob> {
@@ -29,8 +21,6 @@ export async function submitJob(input: SubmitJobInput): Promise<RuntimeJob> {
       message: input.message,
       history: input.history ?? [],
       skills: input.skills ?? [],
-      workflow_kind: input.workflow_kind ?? 'analyst',
-      validation_request: input.validation_request,
     }),
   })
   if (!res.ok) throw new Error(`submit job failed (${res.status})`)

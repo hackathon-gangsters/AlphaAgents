@@ -18,9 +18,7 @@ from agent_runtime.constants import (
     DEFAULT_SANDBOX_CONCURRENCY,
     DEFAULT_SANDBOX_TIMEOUT_SECONDS,
     DEFAULT_SKILLS_DIR,
-    DEFAULT_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     DEFAULT_WORKFLOW_IMAGE,
-    DEFAULT_YFINANCE_TIMEOUT_SECONDS,
     ENV_INNGEST_BASE_URL,
     ENV_INNGEST_DEV,
     ENV_INNGEST_EVENT_KEY,
@@ -31,10 +29,8 @@ from agent_runtime.constants import (
     ENV_SANDBOX_TIMEOUT,
     ENV_SKILLS_DIR,
     ENV_TRACE_COLLECTOR_URL,
-    ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     ENV_WORKFLOW_IMAGE,
     ENV_WORKFLOW_NETWORK,
-    ENV_YFINANCE_TIMEOUT,
     SECRET_KEYS,
 )
 
@@ -86,26 +82,6 @@ SANDBOX_TIMEOUT_SECONDS: int = int(
 SANDBOX_CONCURRENCY: int = int(
     os.getenv(ENV_SANDBOX_CONCURRENCY, str(DEFAULT_SANDBOX_CONCURRENCY))
 )
-
-# Yahoo Finance is an external, mutable provider.  Keep request timeouts and
-# retry budgets outside the frozen experiment specification so a planner cannot
-# tune transport behavior after seeing results.  These values are passed to the
-# child sandbox by ``run_in_sandbox``.
-YFINANCE_TIMEOUT_SECONDS: float = float(
-    os.getenv(ENV_YFINANCE_TIMEOUT, str(DEFAULT_YFINANCE_TIMEOUT_SECONDS))
-)
-VALIDATION_ACQUISITION_MAX_ATTEMPTS: int = int(
-    os.getenv(
-        ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
-        str(DEFAULT_VALIDATION_ACQUISITION_MAX_ATTEMPTS),
-    )
-)
-if YFINANCE_TIMEOUT_SECONDS <= 0:
-    raise ValueError(f"{ENV_YFINANCE_TIMEOUT} must be greater than zero")
-if VALIDATION_ACQUISITION_MAX_ATTEMPTS < 1:
-    raise ValueError(
-        f"{ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS} must be at least one"
-    )
 
 
 def worker_secrets() -> dict[str, str]:

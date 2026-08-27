@@ -1,8 +1,7 @@
 # Alpha Agents Documentation
 
-The documentation distinguishes implemented runtime behavior from the remaining
-target Analyst-team handoff. Code and tests are the source of truth for current
-behavior.
+The documentation distinguishes the implemented product from the target
+multi-agent design. Code and tests are the source of truth for current behavior.
 
 ## Start Here
 
@@ -11,8 +10,7 @@ behavior.
 | What is Alpha Agents and what can I do with it now? | [Product guide](product-guide.md) |
 | How does the current backend work? | [Backend architecture](backend/architecture.md) |
 | How are durable Antigravity jobs executed? | [Agent runtime](agent-runtime.md) |
-| How does the implemented Research-to-Validation campaign work? | [Research Team](design/research-team.md) |
-| How do the implemented and target teams fit together? | [Research organization architecture](design/README.md) |
+| What is the intended full multi-agent research system? | [Target research architecture](design/README.md) |
 | How do I run and test the project? | [Operations](backend/operations.md) |
 
 ## Current Implementation Reference
@@ -27,21 +25,14 @@ The [`backend/`](backend/README.md) pages describe behavior implemented under
 - [Post-backtest analysis](backend/analysis.md)
 - [Tool contracts](backend/tools.md)
 
-## Team Architecture and Implementation Guides
+## Target Design
 
-The [`design/`](design/README.md) pages describe the research organization and
-state the implementation status of each team:
+The [`design/`](design/README.md) pages describe the intended research
+organization:
 
 - [Analyst Team](design/analyst-team.md)
-- [Research Team current implementation](design/research-team.md)
-- [Validation Team current implementation](design/validation-team.md)
-
-The runtime accepts typed Research jobs and returns self-contained
-`research_campaign` results after evidence validation, thesis and strategy
-generation, deterministic discovery, finalist selection, and sequential
-Validation Team runs. The typed Analyst-to-Research handoff and a browser
-Research submission/result UI are not implemented; submit Research jobs through
-the runtime API.
+- [Research Team](design/research-team.md)
+- [Validation Team](design/validation-team.md)
 
 ## Status Convention
 

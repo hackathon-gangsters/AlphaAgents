@@ -6,17 +6,10 @@
 jobs. It powers the frontend's `/admin` pages and is separate from the main
 chat, strategy, and backtest path in `alpha_agents/`.
 
-## Available Workflows
+## Team Skeleton
 
-The runtime routes jobs to the Analyst, Research, or Validation workflow.
-`analyst` remains the default for existing clients. Research and Validation
-require the matching typed request; conversation text cannot become executable
-strategy input by accident.
-
-### Analyst workflow
-
-The Analyst Team configures one lead trading-analyst Research Planner and three
-subagents:
+The runtime currently configures one lead trading-analyst Research Planner and
+three subagents:
 
 | Agent | Current responsibility |
 | --- | --- |
@@ -28,57 +21,13 @@ The Research Planner delegates only to analysts relevant to the request and
 synthesizes their findings. Market-only requests receive a market-regime report;
 broad requests can combine all three analysts. Standalone sentiment, macro, and
 the remaining target-team capabilities are part of the
-[research organization architecture](design/README.md), but are not all
-registered in the runtime today.
+[target research architecture](design/README.md), but are not all registered in
+the runtime today.
 
-`run_team()` returns this workflow's narrative response in an `analyst_text`
-result envelope.
-
-### Validation workflow
-
-Validation jobs supply a typed executable frozen hypothesis and persisted
-`as_of_date`. Deterministic code builds a standard four-year experiment,
-downloads and freezes one Yahoo Finance snapshot, and runs the baseline,
-benchmark, cost stress, delay stress, and two subperiods. Performance, risk,
-and robustness investigators then review compact domain-specific evidence in
-parallel. A verdict agent produces a constrained judgment and deterministic
-code resolves cited evidence paths into report views.
-
-The returned `validation_run` envelope contains the complete experiment,
-canonical evidence, three investigator reports, verdict, and compiled report.
-See the [Validation Team code and design guide](design/validation-team.md) for
-contracts, invariants, source files, and tests.
-
-### Research workflow
-
-Research jobs supply a typed `ResearchJobRequest` containing an `as_of_date`
-and a self-contained `ResearchTeamInput`: a question, unchanged analyst
-reports, and dated data for every cited evidence ID. The runtime then:
-
-1. derives an eight-year discovery window followed by an untouched four-year
-   validation window and rejects evidence beyond the discovery cutoff;
-2. asks tool-free typed Thesis and Strategy Researchers for two theses and one
-   low/base/high strategy family per thesis;
-3. statically validates and dry-runs every strategy configuration, with one
-   bounded pre-discovery repair;
-4. runs up to six candidates from one discovery snapshot with fixed baseline,
-   cost, delay, benchmark, and subperiod experiments;
-5. computes deterministic eligibility and diagnostics, then lets a tool-free
-   Strategy Selector choose at most one eligible configuration per family;
-6. validates the one or two frozen finalists sequentially, including completed
-   sibling configurations as preregistered sensitivity variants; and
-7. applies a deterministic final gate using validation verdict labels and the
-   original discovery order, never validation-period metric ranking.
-
-The returned `research_campaign` envelope preserves the windows, theses,
-families and hashes, compact discovery results, evidence-cited selection,
-finalist lineage and variants, complete per-finalist Validation results, the
-selected hypothesis, and one terminal campaign outcome. Evidence insufficiency
-is represented as a successful typed campaign result; an exhausted agent
-response repair fails the runtime job.
-
-See the [Research Team implementation guide](design/research-team.md) for the
-full lifecycle, invariants, outcomes, code map, and tests.
+The workflow module also has empty Research Team and Validation Team registries
+ready for their future subagents. They are not yet connected to the live job
+path: `run_team()` continues to run only the Analyst Team and return its plain
+text response.
 
 ## Execution Flow
 
@@ -89,15 +38,15 @@ sequenceDiagram
     participant Store as Redis job store
     participant I as Inngest
     participant D as Docker sandbox
-    participant W as Selected workflow
+    participant A as Antigravity team
 
     UI->>API: POST /jobs
     API->>Store: save queued job
     API->>I: agent/job.submitted
     API-->>UI: job_id
     I->>D: start per-job container
-    D->>W: run analyst, research, or validation workflow
-    W-->>API: stream trace events
+    D->>A: run analyst workflow
+    A-->>API: stream trace events
     D-->>I: encoded result
     I->>Store: save succeeded or failed result
     UI->>API: GET /jobs/{id} or trace stream
@@ -126,17 +75,9 @@ not receive direct Redis access.
   and trace system of record.
 - Each workflow runs in a fresh Docker container with a timeout and concurrency
   limit.
-- Research and Validation sandboxes receive the configured workflow network and
-  bounded Yahoo timeout/retry controls, but no Redis or Docker credentials.
 - Skills under `skills/` are mounted read-only into the runtime service.
 - The runtime is experimental and is not yet the execution engine behind the
   main research workspace.
 
 Run it with `make runtime-up`, then open `http://localhost:5173/admin` during
 Vite development or `http://localhost:3000/admin` in the full Docker stack.
-The frontend exposes Analyst jobs, a direct Validation form, Validation result
-views, and shared traces. The Validation form currently omits required strategy
-source, warmup, and position-limit fields, so complete requests must use the
-API. The frontend also does not expose a Research campaign form or render
-`research_campaign` payloads; submit and consume those through the shared job
-and trace endpoints directly.
