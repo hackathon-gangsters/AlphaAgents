@@ -12,11 +12,15 @@ import time
 import uuid
 from datetime import date
 from enum import Enum
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 if TYPE_CHECKING:
+    from agent_runtime.workflow.research.models import (
+        ResearchCampaignResult,
+        ResearchJobRequest,
+    )
     from agent_runtime.workflow.validation.models import FrozenHypothesis
     from agent_runtime.workflow.validation.results import ValidationRunResult
 
@@ -34,11 +38,13 @@ class WorkflowKind(str, Enum):
     """The workflow selected for a job.
 
     ``ANALYST`` remains the default so every existing API caller retains its
-    current behavior.  Validation routing is added in Phase 7.
+    current behavior.  Typed Validation and Research requests are explicit so
+    conversation text can never become executable campaign input by accident.
     """
 
     ANALYST = "analyst"
     VALIDATION = "validation"
+    RESEARCH = "research"
 
 
 class Message(BaseModel):
@@ -71,6 +77,7 @@ class JobSpec(BaseModel):
     message: str
     workflow_kind: WorkflowKind = WorkflowKind.ANALYST
     validation_request: ValidationJobRequest | None = None
+    research_request: ResearchJobRequest | None = None
     # prior conversation turns (empty for a fresh session)
     history: list[Message] = Field(default_factory=list)
     # selected skills to load; all skills are loaded if empty
@@ -79,16 +86,33 @@ class JobSpec(BaseModel):
 
     @model_validator(mode="after")
     def workflow_request_matches_kind(self) -> JobSpec:
-        if (
-            self.workflow_kind is WorkflowKind.VALIDATION
-            and self.validation_request is None
-        ):
-            raise ValueError("validation jobs require validation_request")
-        if (
-            self.workflow_kind is WorkflowKind.ANALYST
-            and self.validation_request is not None
-        ):
-            raise ValueError("analyst jobs cannot include validation_request")
+        if self.workflow_kind is WorkflowKind.ANALYST:
+            if self.validation_request is not None:
+                # Retain the legacy validation error for existing API callers.
+                raise ValueError("analyst jobs cannot include validation_request")
+            if self.research_request is not None:
+                raise ValueError("analyst jobs cannot include research_request")
+            return self
+
+        expected_requests = {
+            WorkflowKind.VALIDATION: ("validation_request",),
+            WorkflowKind.RESEARCH: ("research_request",),
+        }[self.workflow_kind]
+        supplied_requests = tuple(
+            name
+            for name, value in (
+                ("validation_request", self.validation_request),
+                ("research_request", self.research_request),
+            )
+            if value is not None
+        )
+        if supplied_requests != expected_requests:
+            expected = ", ".join(expected_requests) or "no typed request"
+            supplied = ", ".join(supplied_requests) or "no typed request"
+            raise ValueError(
+                f"{self.workflow_kind.value} jobs require exactly {expected}; "
+                f"received {supplied}"
+            )
         return self
 
 
@@ -121,14 +145,14 @@ class JobResultEnvelope(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_version: Literal["1"] = "1"
-    kind: Literal["analyst_text", "validation_run"]
-    payload: AnalystTextResult | ValidationRunResult
+    kind: Literal["analyst_text", "validation_run", "research_campaign"]
+    payload: AnalystTextResult | ValidationRunResult | ResearchCampaignResult
+
+    _PAYLOAD_TYPES: ClassVar[dict[str, type[BaseModel]]]
 
     @model_validator(mode="after")
     def payload_matches_kind(self) -> JobResultEnvelope:
-        expected_type = (
-            AnalystTextResult if self.kind == "analyst_text" else ValidationRunResult
-        )
+        expected_type = self._PAYLOAD_TYPES[self.kind]
         if not isinstance(self.payload, expected_type):
             raise ValueError(f"{self.kind} result has an invalid payload")
         return self
@@ -164,9 +188,18 @@ class JobRecord(BaseModel):
 # The validation package itself imports the runtime's tracing contracts.  Keep
 # those imports at the bottom so both packages can retain strong Pydantic types
 # without an import-time cycle.
+from agent_runtime.workflow.research.models import (  # noqa: E402
+    ResearchCampaignResult,
+    ResearchJobRequest,
+)
 from agent_runtime.workflow.validation.models import FrozenHypothesis  # noqa: E402
 from agent_runtime.workflow.validation.results import ValidationRunResult  # noqa: E402
 
+JobResultEnvelope._PAYLOAD_TYPES = {
+    "analyst_text": AnalystTextResult,
+    "validation_run": ValidationRunResult,
+    "research_campaign": ResearchCampaignResult,
+}
 ValidationJobRequest.model_rebuild()
 JobSpec.model_rebuild()
 JobResultEnvelope.model_rebuild()

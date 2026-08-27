@@ -15,6 +15,7 @@ from agent_runtime.models import (
     JobStatus,
 )
 from agent_runtime.tests.fixtures.validation import FROZEN_HYPOTHESIS
+from agent_runtime.tests.fixtures.research import insufficient_campaign, research_request
 from agent_runtime.tests.test_validation_report import _review
 from agent_runtime.workflow.validation.report import compile_validation_report
 from agent_runtime.workflow.validation.results import ValidationRunResult
@@ -102,3 +103,27 @@ async def test_execute_validation_job_persists_complete_api_payload(monkeypatch)
     assert saved.result == expected
     assert saved.result.payload.experiment.data_snapshot is not None
     assert saved.result.payload.experiment.evidence is not None
+
+
+async def test_execute_research_job_persists_campaign_payload(monkeypatch):
+    expected = JobResultEnvelope(
+        kind="research_campaign",
+        payload=insufficient_campaign(),
+    )
+
+    def fake_sandbox(*args, **kwargs):
+        del args, kwargs
+        return expected
+
+    monkeypatch.setattr(fx, "run_in_sandbox", fake_sandbox)
+    rec = await _new_job(
+        workflow_kind="research",
+        research_request=research_request(),
+    )
+
+    out = await fx.execute_job(rec.job_id, "research-run")
+
+    saved = await fx.store.get(rec.job_id)
+    assert out == {"job_id": rec.job_id, "status": "succeeded"}
+    assert saved.status is JobStatus.SUCCEEDED
+    assert saved.result == expected

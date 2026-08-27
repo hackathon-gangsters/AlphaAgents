@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from agent_runtime.models import (
     AnalystTextResult,
     JobRecord,
@@ -14,6 +16,7 @@ from agent_runtime.models import (
     ValidationJobRequest,
     WorkflowKind,
 )
+from agent_runtime.tests.fixtures.research import insufficient_campaign, research_request
 from agent_runtime.tests.fixtures.validation import FROZEN_HYPOTHESIS
 
 
@@ -81,6 +84,25 @@ def test_validation_request_persists_as_of_date_and_rejects_future_dates():
         raise AssertionError("future as_of_date was accepted")
 
 
+def test_research_workflow_request_and_result_roundtrip():
+    request = research_request()
+    spec = JobSpec(
+        session_id="research-model",
+        message="ignored typed input",
+        workflow_kind="research",
+        research_request=request,
+    )
+    restored_spec = JobSpec.model_validate_json(spec.model_dump_json())
+    assert restored_spec.workflow_kind is WorkflowKind.RESEARCH
+    assert restored_spec.research_request == request
+
+    result = JobResultEnvelope(
+        kind="research_campaign",
+        payload=insufficient_campaign(),
+    )
+    assert JobResultEnvelope.model_validate_json(result.model_dump_json()) == result
+
+
 def test_jobspec_requires_a_typed_request_for_validation_jobs():
     try:
         JobSpec(session_id="s1", message="validate", workflow_kind="validation")
@@ -101,6 +123,33 @@ def test_jobspec_rejects_validation_request_on_analyst_job():
         assert "analyst jobs" in str(exc)
     else:
         raise AssertionError("analyst job accepted a validation request")
+
+
+def test_jobspec_requires_exactly_one_matching_typed_request():
+    request = research_request()
+    with pytest.raises(ValueError, match="research_request"):
+        JobSpec(session_id="s1", message="research", workflow_kind="research")
+    with pytest.raises(ValueError, match="received validation_request"):
+        JobSpec(
+            session_id="s1",
+            message="research",
+            workflow_kind="research",
+            validation_request={"hypothesis": FROZEN_HYPOTHESIS},
+        )
+    with pytest.raises(ValueError, match="exactly validation_request"):
+        JobSpec(
+            session_id="s1",
+            message="validation",
+            workflow_kind="validation",
+            validation_request={"hypothesis": FROZEN_HYPOTHESIS},
+            research_request=request,
+        )
+    with pytest.raises(ValueError, match="analyst jobs cannot include research_request"):
+        JobSpec(
+            session_id="s1",
+            message="analyst",
+            research_request=request,
+        )
 
 
 def test_jobrecord_generates_unique_ids():
@@ -162,3 +211,12 @@ def test_job_result_envelope_rejects_a_payload_for_the_wrong_kind():
         assert "invalid payload" in str(exc)
     else:
         raise AssertionError("mismatched result kind and payload was accepted")
+
+
+def test_job_result_envelope_uses_the_explicit_kind_to_model_mapping():
+    try:
+        JobResultEnvelope(kind="research_campaign", payload=AnalystTextResult(text="no"))
+    except ValueError as exc:
+        assert "research_campaign result has an invalid payload" in str(exc)
+    else:
+        raise AssertionError("mismatched research result kind was accepted")

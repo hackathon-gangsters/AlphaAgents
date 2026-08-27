@@ -16,6 +16,7 @@ from agent_runtime.constants import (
     SANDBOX_RESULT_PREFIX,
 )
 from agent_runtime.models import AnalystTextResult, JobResultEnvelope, JobSpec
+from agent_runtime.tests.fixtures.research import insufficient_campaign, research_request
 from agent_runtime.tests.test_validation_report import _review
 from agent_runtime.workflow.validation.report import compile_validation_report
 from agent_runtime.workflow.validation.results import ValidationRunResult
@@ -140,3 +141,32 @@ def test_parse_result_roundtrips_full_validation_evidence():
 
     assert restored == result
     assert restored.payload.experiment.evidence is not None
+
+
+def test_parse_result_roundtrips_research_campaign():
+    result = JobResultEnvelope(
+        kind="research_campaign",
+        payload=insufficient_campaign(),
+    )
+
+    restored = sandbox_runner._parse_result(_result_stdout(result).decode())
+
+    assert restored == result
+    assert restored.payload == insufficient_campaign()
+
+
+def test_sandbox_encodes_the_typed_research_request():
+    container = FakeContainer(0, stdout=_result_stdout(_analyst_result()))
+    client = FakeClient(container)
+    spec = JobSpec(
+        session_id="research-sandbox",
+        message="research",
+        workflow_kind="research",
+        research_request=research_request(),
+    )
+
+    sandbox_runner.run_in_sandbox(spec, [], {}, "job", "run", client=client)
+
+    payload = client.containers.run_kwargs["environment"][ENV_JOB_INPUT]
+    assert '"workflow_kind": "research"' in payload
+    assert '"research_request"' in payload

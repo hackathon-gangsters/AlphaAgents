@@ -41,7 +41,10 @@ def run_in_sandbox(
     """Run one job in a fresh container and return its validated result."""
     client = client or docker.from_env()  # reads DOCKER_HOST from the env
 
-    payload = json.dumps({"spec": spec.model_dump(), "skills": skills})
+    # ``JobSpec`` now carries dated typed requests.  Use Pydantic's JSON mode
+    # so dates and every nested immutable artifact cross the env boundary in
+    # the same representation the child validates.
+    payload = json.dumps({"spec": spec.model_dump(mode="json"), "skills": skills})
     run_kwargs: dict[str, Any] = {
         "image": WORKFLOW_IMAGE,
         "command": ["python", "-m", "agent_runtime.workflow_runner"],

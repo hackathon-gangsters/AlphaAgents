@@ -139,6 +139,7 @@ async def run_strategy_selector(
     prepared = add_selection_diagnostics(discovery)
     context = build_strategy_selector_context(prepared)
     if not _eligible_candidates_by_family(prepared):
+        await _emit_selection_stage(status="skipped")
         return None
 
     config = build_direct_agent_config(

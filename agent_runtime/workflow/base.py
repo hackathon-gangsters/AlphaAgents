@@ -1,8 +1,8 @@
 """Workflow entrypoint.
 
 ``run_workflow`` is the seam the sandbox process invokes per job.  It routes a
-job to either the existing Analyst Team or the typed Validation Team and
-returns a versioned transport envelope.  It runs inside the per-job
+job to the existing Analyst Team, the typed Validation Team, or the typed
+Research campaign and returns a versioned transport envelope.  It runs inside the per-job
 ``k2-workflow`` container, so the injected ``secrets`` (including
 ``GEMINI_API_KEY``) are already in the environment for the SDK to read.
 """
@@ -19,6 +19,7 @@ from agent_runtime.models import (
     WorkflowKind,
 )
 from agent_runtime.workflow import trace_client
+from agent_runtime.workflow.research.workflow import run_research_campaign
 from agent_runtime.workflow.team import run_team
 from agent_runtime.workflow.validation.report import compile_validation_report
 from agent_runtime.workflow.validation.results import ValidationRunResult
@@ -48,15 +49,25 @@ def run_workflow(
             payload=AnalystTextResult(text=answer),
         )
 
-    request = spec.validation_request
+    if spec.workflow_kind is WorkflowKind.VALIDATION:
+        request = spec.validation_request
+        if request is None:  # Defensive guard for callers that bypass Pydantic.
+            raise ValueError("validation jobs require validation_request")
+        validation_result = asyncio.run(
+            _run_validation_workflow(request.hypothesis, request.as_of_date)
+        )
+        return JobResultEnvelope(
+            kind="validation_run",
+            payload=validation_result,
+        )
+
+    request = spec.research_request
     if request is None:  # Defensive guard for callers that bypass Pydantic.
-        raise ValueError("validation jobs require validation_request")
-    validation_result = asyncio.run(
-        _run_validation_workflow(request.hypothesis, request.as_of_date)
-    )
+        raise ValueError("research jobs require research_request")
+    research_result = asyncio.run(run_research_campaign(request))
     return JobResultEnvelope(
-        kind="validation_run",
-        payload=validation_result,
+        kind="research_campaign",
+        payload=research_result,
     )
 
 

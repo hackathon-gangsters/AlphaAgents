@@ -11,6 +11,8 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from datetime import date
 
+from agent_runtime.models import TraceEvent
+from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.research.models import (
     CampaignOutcome,
     CampaignWindows,
@@ -89,11 +91,30 @@ async def run_validation_campaign(
     }
     validations: list[FinalistValidationResult] = []
     for finalist in finalists:
-        result = await validate(finalist, as_of_date)
+        hypothesis_id = finalist.hypothesis.hypothesis_id
+        await _emit_campaign_stage(
+            "finalist_validation",
+            "started",
+            text=hypothesis_id,
+        )
+        try:
+            result = await validate(finalist, as_of_date)
+        except Exception:
+            await _emit_campaign_stage(
+                "finalist_validation",
+                "failed",
+                text=hypothesis_id,
+            )
+            raise
+        await _emit_campaign_stage(
+            "finalist_validation",
+            "completed",
+            text=hypothesis_id,
+        )
         validations.append(
             FinalistValidationResult(
-                hypothesis_id=finalist.hypothesis.hypothesis_id,
-                discovery_rank=rank_by_hypothesis_id[finalist.hypothesis.hypothesis_id],
+                hypothesis_id=hypothesis_id,
+                discovery_rank=rank_by_hypothesis_id[hypothesis_id],
                 result=result,
             )
         )
@@ -205,3 +226,21 @@ def _validate_consecutive_ranks(
         raise ValueError(
             "validation discovery ranks must be consecutive starting at one"
         )
+
+
+async def _emit_campaign_stage(
+    stage: str,
+    status: str,
+    *,
+    text: str | None = None,
+) -> None:
+    """Emit Research-owned lifecycle events around sequential finalist runs."""
+    detail = status if text is None else f"{status}; {text}"
+    await trace_client.emit(
+        TraceEvent(
+            kind="workflow_stage",
+            actor="research_orchestrator",
+            name=stage,
+            text=detail,
+        )
+    )
