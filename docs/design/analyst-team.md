@@ -19,13 +19,34 @@ evidence and delegates only to the relevant domain analysts.
 
 ## Team Flow
 
-```text
-Research question
-    -> Research Planner selects relevant analysts
-    -> Analysts return minimal evidence-backed findings
-    -> Research Planner validates and bundles the reports
-    -> Research Team receives the unchanged reports
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant RP as Research Planner
+    participant A as Relevant Analyst(s)
+    participant T as Analyst Tools
+    participant ES as Evidence Store
+    participant RT as Research Team
+
+    U->>RP: Research question
+    Note over RP,A: Planner selects only relevant analysts; selected analysts may run in parallel
+    RP->>A: Focused analyst task
+    A->>T: Retrieve data or calculate metric
+    T->>ES: Register tool result and provenance
+    T-->>A: evidence_id + bounded tool result
+    A-->>RP: AnalystOutput
+    RP->>RP: Validate every report and evidence_id
+    alt Failed or malformed report
+        RP->>A: One repair attempt
+        A-->>RP: Repaired AnalystOutput
+    end
+    RP-->>RT: Question + validated, unchanged reports
+    ES-->>RT: Decision-relevant data for referenced evidence IDs
 ```
+
+The Evidence Store is not the cross-team message. It holds runtime provenance
+and tool results. `ResearchTeamInput` is the cross-team message, and its
+`evidence_id` values link back to that store.
 
 After delegation, the Research Planner has a deliberately small role:
 
@@ -41,6 +62,16 @@ an investment thesis, calculate new metrics, or generate a strategy. Those
 responsibilities belong to the Research Team. If an analyst still fails after
 one retry, the planner forwards the available reports and records the missing
 coverage as a limitation rather than inventing evidence.
+
+### Artifact ownership
+
+| Component | Receives | Returns or records |
+| --- | --- | --- |
+| Research Planner | User research question | Focused tasks for selected analysts |
+| Domain analyst | One focused task and its tool results | One `AnalystOutput` |
+| Analyst tool/runtime | Constrained retrieval or calculation request | An `evidence_id` and bounded result for the analyst; complete record and provenance in the Evidence Store |
+| Research Planner after collection | All requested `AnalystOutput` objects | One validated `ResearchTeamInput` |
+| Research Team | `ResearchTeamInput` | Candidate theses, strategies, critiques, and ultimately frozen hypotheses |
 
 ## Tools and Data
 
@@ -78,7 +109,6 @@ AnalystOutput:
 EvidenceFinding:
     evidence_id
     claim
-    supporting_data
 ```
 
 Example:
@@ -89,11 +119,7 @@ Example:
   "findings": [
     {
       "evidence_id": "macro_01",
-      "claim": "Long-term Treasury yields declined during the observation period.",
-      "supporting_data": {
-        "series": "DGS10",
-        "change_percentage_points": -0.42
-      }
+      "claim": "Long-term Treasury yields declined during the observation period."
     }
   ],
   "limitations": [
@@ -102,10 +128,11 @@ Example:
 }
 ```
 
-`supporting_data` remains a small JSON object so each domain can return the
-numbers or events relevant to its finding without introducing a large shared
-schema. The Research Team cites `evidence_id` values when it creates a thesis or
-hypothesis.
+`evidence_id` points to the complete canonical tool result in the Evidence
+Store. The analyst does not copy that data into its report. When the workflow
+constructs the Research Team context, it resolves every referenced ID and
+includes those evidence records alongside the reports. The Research Team cites
+the same IDs when it creates a thesis or hypothesis.
 
 The analyst does not emit source, retrieval time, observation dates, or a
 numeric confidence score. Source and time metadata are still required for
@@ -124,11 +151,71 @@ model to summarize the reports:
 ResearchTeamInput:
     research_question
     analyst_reports: list[AnalystOutput]
+    evidence: list[ResearchEvidence]
+
+ResearchEvidence:
+    evidence_id
+    data
 ```
 
 The reports remain grouped by analyst, and conflicting findings remain in the
-handoff. An empty `findings` list is valid when its `limitations` explain why no
-usable evidence was available.
+handoff. `evidence` contains only the decision-relevant data for every
+`evidence_id` cited by those reports. It does not copy runtime provenance into
+the normal Research Team context. An empty `findings` list is valid when its
+`limitations` explain why no usable evidence was available.
+
+Example bundle:
+
+```json
+{
+  "research_question": "Does the current environment support a momentum strategy?",
+  "analyst_reports": [
+    {
+      "analyst": "market",
+      "findings": [
+        {
+          "evidence_id": "market_01",
+          "claim": "Intermediate-horizon price momentum was positive."
+        }
+      ],
+      "limitations": []
+    },
+    {
+      "analyst": "macro",
+      "findings": [
+        {
+          "evidence_id": "macro_01",
+          "claim": "Long-term Treasury yields declined."
+        }
+      ],
+      "limitations": [
+        "The period does not cover a complete economic cycle."
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "evidence_id": "market_01",
+      "data": {
+        "symbol": "AAPL",
+        "lookback_months": 6,
+        "starting_price": 184.20,
+        "ending_price": 218.09,
+        "return_pct": 18.4
+      }
+    },
+    {
+      "evidence_id": "macro_01",
+      "data": {
+        "series": "DGS10",
+        "start_value_pct": 4.62,
+        "end_value_pct": 4.20,
+        "change_percentage_points": -0.42
+      }
+    }
+  ]
+}
+```
 
 ## Evidence Store
 
@@ -136,5 +223,7 @@ The Evidence Store is a small job-local runtime registry, not another agent
 output or a general-purpose database. For each `evidence_id`, it retains the
 tool result and provenance needed to verify the finding, including its provider,
 request or series identifier, retrieval time, and observation period when
-applicable. The Research Team and final report can resolve this metadata when
-needed, while their normal prompt context stays compact.
+applicable. The Thesis Researcher receives only the values and measurement
+context needed to evaluate each cited finding. Full provenance remains available
+to the Research Critic through an on-demand lookup; large raw provider payloads
+do not enter any model context.

@@ -8,9 +8,10 @@ results cannot influence the initial strategy definition.
 
 Its input is the original research question plus the validated, unchanged
 `AnalystOutput` objects assembled by the Analyst Team's Research Planner. Each
-finding contains a stable `evidence_id`, a claim, and compact supporting data.
-Source and time provenance remain resolvable through the job-local Evidence
-Store rather than being repeated in the analyst-generated JSON.
+finding contains a stable `evidence_id` and a claim. The input also contains the
+decision-relevant data for every referenced ID. Full runtime provenance remains
+in the Evidence Store and is resolved only when source quality or timing affects
+the Research Critic's review.
 
 ## Agents
 
@@ -23,17 +24,36 @@ Store rather than being repeated in the analyst-generated JSON.
 
 ## Flow
 
-```text
-Research question + analyst reports
-   ↓
-Candidate Thesis
-   ↓
-Candidate Strategies
-   ↓
-Critical Review
-   ↓
-Selected Hypotheses
+```mermaid
+sequenceDiagram
+    participant RP as Analyst Research Planner
+    participant TR as Thesis Researcher
+    participant SR as Strategy Researcher
+    participant RC as Research Critic
+    participant SS as Strategy Selector
+    participant ES as Evidence Store
+    participant HS as Hypothesis Store
+
+    RP->>TR: Question + validated analyst reports
+    ES-->>TR: Decision-relevant data for referenced evidence IDs
+    TR-->>SR: Candidate theses with evidence_id references
+    SR-->>RC: Candidate strategies with thesis and evidence references
+    RC->>ES: Resolve provenance when source quality or timing matters
+    ES-->>RC: Tool result and provenance
+    RC-->>SS: Critical reviews of candidate strategies
+    SS->>HS: Selected frozen hypotheses with supporting_evidence IDs
 ```
+
+There is no additional Research Team orchestrator in the minimal design. The
+workflow routes `ResearchTeamInput` to the Thesis Researcher and then passes the
+typed artifact from each stage to the next agent.
+
+| Stage | Primary input | Output |
+| --- | --- | --- |
+| Thesis Researcher | Full `ResearchTeamInput` | Candidate theses citing supporting and conflicting evidence IDs |
+| Strategy Researcher | Candidate theses and their referenced findings | Explicit candidate strategies |
+| Research Critic | Candidate strategies, cited findings, and resolvable provenance | Critical reviews and rejection reasons |
+| Strategy Selector | Candidate strategies and critical reviews | Selected frozen hypotheses for the Hypothesis Store |
 
 The Research Critic should reject strategies that are ambiguous, unsupported,
 not reproducible with available data, or vulnerable to obvious look-ahead and

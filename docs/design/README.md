@@ -62,8 +62,10 @@ flowchart TB
         NA[News Analyst]
         MCA[Macro Analyst]
         FA[Fundamental Analyst]
+        AO[AnalystOutput reports]
     end
 
+    RTI[ResearchTeamInput]
     ES[(Evidence Store)]
 
     subgraph RT[Research Team]
@@ -95,12 +97,15 @@ flowchart TB
     RP --> NA
     RP --> MCA
     RP --> FA
-    MA --> ES
-    SA --> ES
-    NA --> ES
-    MCA --> ES
-    FA --> ES
-    ES --> TR --> SR --> RC --> SS --> HS
+    MA --> AO
+    SA --> AO
+    NA --> AO
+    MCA --> AO
+    FA --> AO
+    AO -->|planner validates and bundles| RTI
+    AO -.->|runtime provenance| ES
+    RTI --> TR --> SR --> RC --> SS --> HS
+    ES -.->|resolve evidence IDs| TR
     HS --> VO --> EP --> BT --> ER
     ER --> PI
     ER --> RI
@@ -125,7 +130,12 @@ Within the Analyst Team, the Research Planner acts as a lightweight
 orchestrator. It selects relevant analysts, validates their minimal
 evidence-backed reports, retries a failed or malformed response once, and
 bundles the unchanged reports for the Research Team. It does not synthesize a
-thesis or strategy.
+thesis or strategy. Solid arrows in the diagram show agent artifacts; dotted
+arrows show runtime evidence registration and lookup. The top-level diagram
+collapses the individual return paths into one `AnalystOutput reports` node to
+keep the cross-team boundary readable; the Analyst Team sequence diagram shows
+the exact delegate-and-return behavior. Only analysts selected for the current
+question run even though the diagram shows every available role.
 
 The experiment tool produces one typed `ValidationEvidence` object with
 `performance`, `risk`, and `robustness` sections. Each investigator receives a
@@ -166,14 +176,15 @@ the [Validation Team implementation plan](validation-team-implementation-plan.md
 
 ## Shared Artifacts
 
-Two stores create explicit boundaries between stages:
+Two stores create explicit boundaries between stages, while
+`ResearchTeamInput` is the concrete cross-team message:
 
 ```text
-Analyst Team
-    ↓
-Evidence Store
-    ↓
-Research Team
+Analyst subagents
+    ↓ AnalystOutput reports
+Research Planner
+    ↓ validated ResearchTeamInput
+Research Team          ← Evidence Store (lookup by evidence_id)
     ↓
 Hypothesis Store
     ↓
@@ -185,13 +196,42 @@ Final Report
 The Evidence Store contains tool results and runtime-owned provenance keyed by
 stable `evidence_id` values rather than full agent conversations. Each analyst
 returns only its name, evidence-backed findings, and limitations; a finding
-contains an `evidence_id`, claim, and compact supporting data. The Research
-Planner validates and bundles those reports with the original question, and the
-Research Team cites their evidence IDs when forming theses and hypotheses.
-Source and time metadata remain available through the Evidence Store without
-being repeated in the analyst-generated JSON. The Hypothesis Store contains
-strategies precise enough to test without reinterpreting the original
-discussion.
+contains only an `evidence_id` and claim. The Research Planner validates and
+bundles those reports with the original question. The Thesis Researcher receives
+only the decision-relevant data for each referenced ID alongside that bundle.
+Full provenance, raw provider responses, and operational metadata remain in the
+Evidence Store and are resolved on demand rather than copied into the normal
+research prompt. The Research Team cites evidence IDs when forming theses and
+hypotheses. The Hypothesis Store contains strategies precise enough to test
+without reinterpreting the original discussion.
+
+The exact Analyst-to-Research payload is:
+
+```python
+ResearchTeamInput:
+    research_question
+    analyst_reports: list[AnalystOutput]
+    evidence: list[ResearchEvidence]
+
+AnalystOutput:
+    analyst
+    findings: list[EvidenceFinding]
+    limitations
+
+EvidenceFinding:
+    evidence_id
+    claim
+
+ResearchEvidence:
+    evidence_id
+    data
+```
+
+`ResearchEvidence.data` contains the values and measurement context needed to
+evaluate the finding, such as symbol, metric, period, and result. It excludes
+provider requests, retrieval timestamps, hashes, raw responses, and other
+provenance retained by the Evidence Store. No agent conversation or
+planner-written synthesis crosses this boundary.
 
 ## Architectural Principles
 
