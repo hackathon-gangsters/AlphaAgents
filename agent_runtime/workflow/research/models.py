@@ -2,8 +2,8 @@
 
 These models are deliberately independent of the old narrative Analyst
 workflow.  They let a caller submit a fully typed, auditable research input
-while subsequent implementation stages add agents, preflight, discovery, and
-campaign execution around the same artifacts.
+while subsequent implementation stages add discovery and campaign execution
+around the same artifacts.
 """
 
 from __future__ import annotations
@@ -431,6 +431,163 @@ class StrategyResearchResult(FrozenResearchModel):
         if len(thesis_ids) != len(set(thesis_ids)):
             raise ValueError("a strategy result must contain one family per thesis")
         return self
+
+
+class PreflightFamilyStatus(str, Enum):
+    """Terminal deterministic status for one proposed strategy family."""
+
+    ACCEPTED = "ACCEPTED"
+    REJECTED = "REJECTED"
+
+
+class PreflightOutcome(str, Enum):
+    """Campaign-relevant result of the bounded pre-discovery repair policy."""
+
+    COMPLETED = "COMPLETED"
+    REPAIR_REQUIRED = "REPAIR_REQUIRED"
+    INSUFFICIENT_RESEARCH_EVIDENCE = "INSUFFICIENT_RESEARCH_EVIDENCE"
+
+
+class PreflightConfigurationReport(FrozenResearchModel):
+    """Deterministic checks for one low, base, or high parameter bundle."""
+
+    parameter_set_id: Literal["low", "base", "high"]
+    errors: tuple[str, ...] = ()
+
+    @field_validator("errors")
+    @classmethod
+    def errors_must_be_unique_and_nonblank(
+        cls, values: tuple[str, ...]
+    ) -> tuple[str, ...]:
+        return _validate_unique_nonblank(values, field_name="preflight errors")
+
+
+class PreflightFamilyReport(FrozenResearchModel):
+    """The aggregated static and dry-run result for one strategy family.
+
+    ``frozen_family`` is populated only for accepted families.  That makes the
+    preflight boundary explicit: discovery can only receive a family whose
+    runtime-owned hash was calculated after every configuration passed.
+    """
+
+    family_id: str = Field(min_length=1)
+    status: PreflightFamilyStatus
+    family_errors: tuple[str, ...] = ()
+    configurations: tuple[PreflightConfigurationReport, ...] = Field(
+        min_length=3, max_length=3
+    )
+    frozen_family: StrategyFamilySpec | None = None
+
+    @field_validator("family_id")
+    @classmethod
+    def family_id_must_not_be_blank(cls, value: str) -> str:
+        return _validate_nonblank(value, field_name="family_id")
+
+    @field_validator("family_errors")
+    @classmethod
+    def family_errors_must_be_unique_and_nonblank(
+        cls, values: tuple[str, ...]
+    ) -> tuple[str, ...]:
+        return _validate_unique_nonblank(values, field_name="preflight errors")
+
+    @model_validator(mode="after")
+    def state_must_match_configuration_results(self) -> PreflightFamilyReport:
+        parameter_set_ids = tuple(
+            item.parameter_set_id for item in self.configurations
+        )
+        if parameter_set_ids != _PARAMETER_SET_IDS:
+            raise ValueError("preflight configurations must be ordered low, base, high")
+
+        has_errors = bool(self.family_errors) or any(
+            item.errors for item in self.configurations
+        )
+        if self.status is PreflightFamilyStatus.ACCEPTED:
+            if has_errors:
+                raise ValueError("accepted preflight families cannot contain errors")
+            if self.frozen_family is None:
+                raise ValueError("accepted preflight families require frozen_family")
+            if self.frozen_family.family_id != self.family_id:
+                raise ValueError("frozen_family must match the preflight family_id")
+            if self.frozen_family.family_hash is None:
+                raise ValueError("accepted preflight families require a family_hash")
+        elif self.frozen_family is not None:
+            raise ValueError("rejected preflight families cannot include frozen_family")
+        elif not has_errors:
+            raise ValueError("rejected preflight families require at least one error")
+        return self
+
+
+class StrategyPreflightReport(FrozenResearchModel):
+    """Complete deterministic preflight outcome before discovery may begin."""
+
+    families: tuple[PreflightFamilyReport, ...] = Field(min_length=1, max_length=2)
+    outcome: PreflightOutcome
+    repair_attempted: bool = False
+    initial_repair_errors: tuple[str, ...] = ()
+
+    @field_validator("initial_repair_errors")
+    @classmethod
+    def initial_repair_errors_must_be_unique_and_nonblank(
+        cls, values: tuple[str, ...]
+    ) -> tuple[str, ...]:
+        return _validate_unique_nonblank(values, field_name="initial repair errors")
+
+    @model_validator(mode="after")
+    def family_ids_must_be_unique_and_repair_state_consistent(
+        self,
+    ) -> StrategyPreflightReport:
+        family_ids = [family.family_id for family in self.families]
+        if len(family_ids) != len(set(family_ids)):
+            raise ValueError("preflight family IDs must be unique")
+        if self.repair_attempted != bool(self.initial_repair_errors):
+            raise ValueError(
+                "initial_repair_errors are required exactly when repair_attempted"
+            )
+        has_rejected_family = any(
+            family.status is PreflightFamilyStatus.REJECTED
+            for family in self.families
+        )
+        has_accepted_family = any(
+            family.status is PreflightFamilyStatus.ACCEPTED
+            for family in self.families
+        )
+        expected_outcome = (
+            PreflightOutcome.COMPLETED
+            if not has_rejected_family
+            else (
+                PreflightOutcome.COMPLETED
+                if self.repair_attempted and has_accepted_family
+                else (
+                    PreflightOutcome.INSUFFICIENT_RESEARCH_EVIDENCE
+                    if self.repair_attempted
+                    else PreflightOutcome.REPAIR_REQUIRED
+                )
+            )
+        )
+        if self.outcome is not expected_outcome:
+            raise ValueError(
+                "preflight outcome must match surviving families and repair state"
+            )
+        return self
+
+    @property
+    def accepted_families(self) -> tuple[StrategyFamilySpec, ...]:
+        """Return only immutable, hash-frozen families eligible for discovery."""
+        return tuple(
+            family.frozen_family
+            for family in self.families
+            if family.status is PreflightFamilyStatus.ACCEPTED
+            and family.frozen_family is not None
+        )
+
+    @property
+    def rejected_family_ids(self) -> tuple[str, ...]:
+        """Return stable identities for candidates that cannot progress."""
+        return tuple(
+            family.family_id
+            for family in self.families
+            if family.status is PreflightFamilyStatus.REJECTED
+        )
 
 
 class DiscoveryCandidateSpec(FrozenResearchModel):

@@ -1,14 +1,14 @@
-"""Typed contracts and deterministic policy for the Research workflow.
-
-The package deliberately contains no agent or backtest execution code yet.
-Those stages consume the immutable artifacts defined here in later phases.
-"""
+"""Typed contracts, direct agents, and deterministic policy for Research."""
 
 from agent_runtime.workflow.research.models import (
     AnalystOutput,
     CandidateThesis,
     CampaignOutcome,
     CampaignWindows,
+    PreflightConfigurationReport,
+    PreflightFamilyReport,
+    PreflightFamilyStatus,
+    PreflightOutcome,
     DiscoveryCandidateResult,
     DiscoveryCandidateSpec,
     DiscoveryExperimentSpec,
@@ -23,6 +23,7 @@ from agent_runtime.workflow.research.models import (
     SelectionDiagnostics,
     StrategyFamilySpec,
     StrategyParameterSet,
+    StrategyPreflightReport,
     StrategyResearchResult,
     StrategySelection,
     ThesisResearchResult,
@@ -34,12 +35,27 @@ from agent_runtime.workflow.research.specification import (
     freeze_strategy_family,
     validate_research_input,
 )
+from agent_runtime.workflow.research.preflight import (
+    extract_static_parameter_keys,
+    preflight_strategy_research,
+    preflight_strategy_result,
+    run_strategy_preflight,
+    synthetic_ohlcv_data,
+)
+from agent_runtime.workflow.research.team import (
+    run_strategy_researcher,
+    run_thesis_researcher,
+)
 
 __all__ = [
     "AnalystOutput",
     "CandidateThesis",
     "CampaignOutcome",
     "CampaignWindows",
+    "PreflightConfigurationReport",
+    "PreflightFamilyReport",
+    "PreflightFamilyStatus",
+    "PreflightOutcome",
     "DiscoveryCandidateResult",
     "DiscoveryCandidateSpec",
     "DiscoveryExperimentSpec",
@@ -54,6 +70,7 @@ __all__ = [
     "SelectionDiagnostics",
     "StrategyFamilySpec",
     "StrategyParameterSet",
+    "StrategyPreflightReport",
     "StrategyResearchResult",
     "StrategySelection",
     "ThesisResearchResult",
@@ -61,5 +78,12 @@ __all__ = [
     "build_campaign_windows",
     "build_discovery_subperiods",
     "freeze_strategy_family",
+    "extract_static_parameter_keys",
+    "preflight_strategy_research",
+    "preflight_strategy_result",
+    "run_strategy_researcher",
+    "run_strategy_preflight",
+    "run_thesis_researcher",
+    "synthetic_ohlcv_data",
     "validate_research_input",
 ]

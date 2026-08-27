@@ -90,8 +90,8 @@ def validate_research_input(
 def freeze_strategy_family(family: StrategyFamilySpec) -> StrategyFamilySpec:
     """Attach the deterministic family identity after successful preflight.
 
-    The preflight implementation in the next stage owns when this helper is
-    called.  Using a model copy preserves immutability and makes the before /
-    after boundary explicit in traces and persisted artifacts.
+    The deterministic preflight stage owns when this helper is called. Using a
+    model copy preserves immutability and makes the before/after boundary
+    explicit in traces and persisted artifacts.
     """
     return family.model_copy(update={"family_hash": family.canonical_hash()})

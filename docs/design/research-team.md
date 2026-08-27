@@ -1,14 +1,15 @@
 # Research Team Design
 
-**Status: partially implemented.** Stage 1 provides the immutable Research
-contracts and deterministic campaign-date policy in
-`agent_runtime/workflow/research/`. The typed agents, preflight, discovery,
-selection, validation campaign, runtime routing, and UI remain target work.
+**Status: partially implemented.** Stages 1–3 provide immutable Research
+contracts, deterministic campaign-date policy, direct typed Thesis and Strategy
+Researchers, and deterministic strategy preflight in
+`agent_runtime/workflow/research/`. Discovery, selection, validation campaign,
+runtime routing, and UI remain target work.
 
 The detailed implementation sequence, contracts, tests, and non-goals live in
 the [Research-to-Validation implementation plan](research-validation-implementation-plan.md).
 This page defines the intended team structure and behavioral boundaries. The
-implemented Stage 1 surface is described explicitly below; the remaining
+implemented Stage 1–3 surface is described explicitly below; the remaining
 sections describe the approved target workflow.
 
 The Research Team converts typed analyst evidence into two explicit investment
@@ -43,8 +44,14 @@ specification is frozen.
 Stage 1 also defines the immutable thesis, strategy-family, discovery,
 selection, validation-candidate, and campaign-result artifacts; it provides
 canonical family/specification hashes and four fixed two-year discovery
-subperiods. It deliberately does not expose a submit-able `research` runtime
-job yet.
+subperiods. Stage 2 adds direct, tool-free typed agents: the Thesis Researcher
+receives all validated research input, while the Strategy Researcher receives
+the completed theses and only their cited evidence. Their outputs have one
+typed repair budget and deterministic cross-boundary reference checks. Stage 3
+adds a data-free preflight boundary that validates static source and literal
+parameter use, dry-runs every configuration with sandbox limits and prefix
+invariance checks, and freezes passing family hashes. The package deliberately
+does not expose a submit-able `research` runtime job yet.
 
 ## Agents
 

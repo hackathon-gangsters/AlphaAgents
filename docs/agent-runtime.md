@@ -46,9 +46,9 @@ The returned `validation_run` envelope contains the complete experiment,
 canonical evidence, three investigator reports, verdict, and compiled report.
 See the [Validation Team code and design guide](design/validation-team.md) for
 contracts, invariants, source files, tests, and known integration gaps. The
-Research Team has an implemented contract/date-policy foundation under
-`agent_runtime/workflow/research/`, but no `research` workflow is routed yet,
-so it does not generate the frozen hypothesis upstream.
+Research Team has an implemented contract/date-policy and direct typed-agent
+foundation under `agent_runtime/workflow/research/`, but no `research` workflow
+is routed yet, so it does not generate the frozen hypothesis upstream.
 
 ## Execution Flow
 

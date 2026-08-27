@@ -35,8 +35,9 @@ state the implementation status of each team:
 - [Validation Team current implementation](design/validation-team.md)
 - [Research-to-Validation implementation plan](design/research-validation-implementation-plan.md)
 
-The Research Team currently has its Stage 1 typed contracts and deterministic
-date policy implemented; it is not yet a submit-able runtime workflow.
+The Research Team currently has its Stage 1–2 typed contracts, deterministic
+date policy, and direct typed Thesis and Strategy Researchers implemented; it
+is not yet a submit-able runtime workflow.
 
 ## Status Convention
 

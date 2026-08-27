@@ -1,6 +1,6 @@
 # Simplified Research-to-Validation Implementation Plan
 
-**Status: Step 1 is implemented; Steps 2–10 remain approved target work.** Code
+**Status: Steps 1–3 are implemented; Steps 4–10 remain approved target work.** Code
 and tests remain the source of truth for current behavior. This document is the
 implementation handoff for adding the runnable Research workflow and connecting
 its finalists to the existing Validation Team.
@@ -29,7 +29,7 @@ additional agents.
 ## Read First
 
 Read these sources in order before changing code. The Research Team page now
-documents its implemented Stage 1 foundation and the later target workflow; the
+documents its implemented Stage 1–3 foundation and the later target workflow; the
 Analyst Team page remains a target handoff design. The Validation Team page and
 runtime code describe implemented behavior.
 
@@ -384,7 +384,7 @@ dates, execution assumptions, and engine version in the relevant hash payloads.
 - immutable models and rejected unknown fields; and
 - canonical serialization and hashes.
 
-### Step 2 — Implement the two typed research agents
+### Step 2 — Implement the two typed research agents (Implemented)
 
 Create `research/prompts.py` and `research/team.py`. Use direct typed agents via
 `build_direct_agent_config()` and `run_agent_with_response_model()`; do not add
@@ -425,7 +425,15 @@ JSON repair, invalid thesis references, duplicate families, unavailable data
 requirements, incomplete parameter sets, insufficient evidence, and lifecycle
 traces.
 
-### Step 3 — Add deterministic strategy preflight
+Implemented in `agent_runtime/workflow/research/prompts.py` and `team.py`.
+Both roles are direct tool-free agents with one typed-response repair budget and
+lifecycle traces. The Thesis Researcher receives the complete validated input;
+the Strategy Researcher receives the completed theses and only their referenced
+evidence. Deterministic response validators reject external evidence IDs,
+unavailable strategy evidence, a family for an unknown or missing thesis,
+agent-supplied family hashes, and reused source code across the two families.
+
+### Step 3 — Add deterministic strategy preflight (Implemented)
 
 Create `research/preflight.py`.
 
@@ -454,6 +462,15 @@ Add `agent_runtime/tests/test_research_preflight.py` covering safe code,
 look-ahead rejection, parameter-key extraction, dry-run failure attribution,
 successful repair, exhausted repair, frozen hashes, and enforcement that no
 discovery runner starts early.
+
+Implemented in `agent_runtime/workflow/research/preflight.py`. Preflight uses
+the existing restricted signal sandbox against fixed synthetic per-symbol daily
+OHLCV data. It returns immutable family/configuration reports, accepts only
+literal parameter-map keys, verifies every low/base/high bundle, and freezes
+only families that pass. `run_strategy_preflight()` permits exactly one full
+Strategy Researcher repair before discovery; its repair prompt contains the
+previous candidate plus deterministic preflight errors, never market data or
+backtest results.
 
 ### Step 4 — Implement the bounded discovery runner
 
