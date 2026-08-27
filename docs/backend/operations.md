@@ -63,6 +63,8 @@ The runtime reads these principal settings from `.env` and Compose:
 | `WORKFLOW_NETWORK` | Network attached to sandbox containers | unset outside Compose |
 | `SANDBOX_TIMEOUT_SECONDS` | Per-job wall-clock limit | `600` |
 | `SANDBOX_CONCURRENCY` | Maximum concurrent workflow jobs | `3` |
+| `YFINANCE_TIMEOUT_SECONDS` | Timeout passed to each Yahoo Finance download | `20` |
+| `VALIDATION_ACQUISITION_MAX_ATTEMPTS` | Initial Yahoo request plus bounded retry budget | `3` |
 
 Production Inngest also requires matching `INNGEST_EVENT_KEY` and
 `INNGEST_SIGNING_KEY` values on the Inngest and runtime services.
@@ -89,10 +91,53 @@ store/pipeline/report behavior.
   request handler.
 - Generated strategy code is validated and executed through the backtest
   sandbox. See [Backtesting](backtesting.md).
-- The durable runtime is a separate API used by the frontend admin pages; the
-  main research workflow does not submit its work to that runtime today.
+- The durable runtime is a separate API used by the frontend admin pages. The
+  main `alpha_agents/` chat workspace does not submit jobs to it; typed Research
+  campaigns are submitted directly to the runtime `POST /jobs` endpoint.
 - Per-job Docker containers improve process isolation, but the runtime remains
   an experimental subsystem and should be reviewed before multi-tenant use.
+
+### Research and Validation workflow network and smoke checks
+
+The workflow sandbox joins only `k2-workflow-net`. That non-internal bridge
+permits outbound HTTPS for Yahoo Finance and access to `runtime-api` for
+best-effort trace delivery. Redis and Inngest are deliberately absent from that
+network, and the sandbox launcher does not inject `REDIS_URL` or Docker
+credentials into a job container. Both Research discovery and Validation use
+the same bounded Yahoo timeout and acquisition-attempt settings.
+
+`yfinance==1.1.0` is locked and checked during the workflow-image build. The
+Yahoo timeout and acquisition-attempt controls above are runtime settings, not
+planner inputs; `run_in_sandbox` forwards them into every child container.
+
+Use the normal test suite with mocked provider responses. To opt in to a live,
+explicitly dated Yahoo smoke request, run:
+
+```bash
+RUN_VALIDATION_NETWORK_SMOKE=1 uv run pytest agent_runtime/tests/test_validation_network_smoke.py -q
+```
+
+The smoke test does not require a model call. For a full real-sandbox job,
+start the runtime with `make runtime-up`, submit a validation `JobSpec` with a
+frozen hypothesis to `POST /jobs`, then poll `GET /jobs/{job_id}` and its trace
+stream. A successful result includes the frozen request, symbol coverage,
+`data_hash`, all validation evidence, and the compiled report.
+
+When the full stack is running, the direct Validation form is available at
+`http://localhost:3000/admin/validation`, but its current TypeScript contract
+omits the required strategy source, warmup, and position-limit fields. Use an
+API client that sends the complete Python `FrozenHypothesis` contract until the
+form is aligned. The admin job detail page renders Validation results and
+lifecycle traces.
+
+For a Research campaign, submit a `JobSpec` with
+`workflow_kind="research"` and a matching `research_request`. The request must
+contain dated evidence that does not exceed the runtime-derived discovery
+cutoff. A successful `research_campaign` result contains compact discovery
+artifacts and complete finalist Validation reports. There is currently no
+`/admin/research` form or campaign-result renderer; poll the shared job endpoint
+or consume the stored JSON directly. See the [Research Team guide](../design/research-team.md)
+for the contract and lifecycle.
 
 ## Production Deployment Status
 

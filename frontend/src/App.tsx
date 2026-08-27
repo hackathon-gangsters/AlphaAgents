@@ -4,6 +4,7 @@ import { AppShell } from '@/app/AppShell'
 import { AdminChat } from '@/pages/admin/AdminChat'
 import { AdminJobDetail } from '@/pages/admin/AdminJobDetail'
 import { AdminJobs } from '@/pages/admin/AdminJobs'
+import { ValidationSubmission } from '@/pages/admin/ValidationSubmission'
 
 function App() {
   return (
@@ -12,6 +13,7 @@ function App() {
         <Route path="/" element={<AppShell />} />
         <Route path="/admin" element={<AdminJobs />} />
         <Route path="/admin/chat" element={<AdminChat />} />
+        <Route path="/admin/validation" element={<ValidationSubmission />} />
         <Route path="/admin/:id" element={<AdminJobDetail />} />
       </Routes>
       <Link

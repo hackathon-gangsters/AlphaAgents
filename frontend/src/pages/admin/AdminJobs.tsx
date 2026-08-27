@@ -43,6 +43,12 @@ export function AdminJobs() {
           >
             ＋ New chat
           </Link>
+          <Link
+            to="/admin/validation"
+            className="rounded border border-indigo-500/70 px-3 py-1.5 text-sm font-medium text-indigo-200 hover:bg-indigo-500/10"
+          >
+            ＋ Validation run
+          </Link>
           <Link to="/" className="text-sm text-indigo-400 hover:underline">
             ← Back to app
           </Link>

@@ -11,6 +11,9 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 COPY pyproject.toml uv.lock ./
 RUN uv sync --no-install-project --frozen --no-dev
+# Keep the workflow image honest about the provider that validation jobs use.
+# The exact version is pinned in pyproject.toml and resolved by uv.lock.
+RUN /app/.venv/bin/python -c "import yfinance; assert yfinance.__version__ == '1.1.0'"
 
 # ---------- runtime stage ----------
 FROM python:3.12-slim

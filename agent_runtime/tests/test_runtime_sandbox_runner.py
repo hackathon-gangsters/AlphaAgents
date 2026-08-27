@@ -8,13 +8,27 @@ import pytest
 
 from agent_runtime import sandbox_runner
 from agent_runtime.config import WORKFLOW_IMAGE
-from agent_runtime.constants import ENV_JOB_INPUT, SANDBOX_RESULT_PREFIX
-from agent_runtime.models import JobSpec
+from agent_runtime.constants import (
+    ENV_JOB_INPUT,
+    ENV_REDIS_URL,
+    ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
+    ENV_YFINANCE_TIMEOUT,
+    SANDBOX_RESULT_PREFIX,
+)
+from agent_runtime.models import AnalystTextResult, JobResultEnvelope, JobSpec
+from agent_runtime.tests.fixtures.research import insufficient_campaign, research_request
+from agent_runtime.tests.test_validation_report import _review
+from agent_runtime.workflow.validation.report import compile_validation_report
+from agent_runtime.workflow.validation.results import ValidationRunResult
 
 
-def _result_stdout(answer: str) -> bytes:
-    enc = base64.b64encode(answer.encode())
+def _result_stdout(result: JobResultEnvelope) -> bytes:
+    enc = base64.b64encode(result.model_dump_json().encode())
     return (SANDBOX_RESULT_PREFIX + enc.decode()).encode()
+
+
+def _analyst_result(text: str = "# out") -> JobResultEnvelope:
+    return JobResultEnvelope(kind="analyst_text", payload=AnalystTextResult(text=text))
 
 
 class FakeContainer:
@@ -50,7 +64,7 @@ class FakeClient:
 
 
 def test_run_in_sandbox_success_and_run_args():
-    container = FakeContainer(0, stdout=_result_stdout("# out"))
+    container = FakeContainer(0, stdout=_result_stdout(_analyst_result()))
     client = FakeClient(container)
 
     res = sandbox_runner.run_in_sandbox(
@@ -62,13 +76,16 @@ def test_run_in_sandbox_success_and_run_args():
         client=client,
     )
 
-    assert isinstance(res, str)
-    assert res == "# out"
+    assert isinstance(res, JobResultEnvelope)
+    assert res == _analyst_result()
 
     kw = client.containers.run_kwargs
     assert kw["image"] == WORKFLOW_IMAGE
     assert kw["environment"]["K2_API_KEY"] == "secret"
     assert ENV_JOB_INPUT in kw["environment"]  # job passed in via env (option a)
+    assert float(kw["environment"][ENV_YFINANCE_TIMEOUT]) > 0
+    assert int(kw["environment"][ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS]) >= 1
+    assert ENV_REDIS_URL not in kw["environment"]
     assert kw["labels"] == {"k2.job_id": "job-1", "k2.run_id": "run-1"}
     assert kw["cap_drop"] == ["ALL"]
     assert kw["read_only"] is False  # relaxed for the Antigravity SDK
@@ -92,3 +109,64 @@ def test_run_in_sandbox_no_marker_raises():
         sandbox_runner.run_in_sandbox(
             JobSpec(session_id="s1", message="hi"), [], {}, "j", "r", client=client
         )
+
+
+def test_run_in_sandbox_rejects_invalid_result_envelope():
+    encoded = base64.b64encode(b'{"schema_version":"1","kind":"unknown"}')
+    container = FakeContainer(
+        0, stdout=(SANDBOX_RESULT_PREFIX + encoded.decode()).encode()
+    )
+    client = FakeClient(container)
+
+    with pytest.raises(RuntimeError, match="invalid result envelope"):
+        sandbox_runner.run_in_sandbox(
+            JobSpec(session_id="s1", message="hi"), [], {}, "j", "r", client=client
+        )
+
+
+def test_parse_result_roundtrips_full_validation_evidence():
+    review = _review()
+    result = JobResultEnvelope(
+        kind="validation_run",
+        payload=ValidationRunResult(
+            experiment=review.experiment,
+            investigator_reports=review.investigator_reports,
+            verdict=review.verdict,
+            report=compile_validation_report(review),
+        ),
+    )
+    stdout = _result_stdout(result).decode()
+
+    restored = sandbox_runner._parse_result(stdout)
+
+    assert restored == result
+    assert restored.payload.experiment.evidence is not None
+
+
+def test_parse_result_roundtrips_research_campaign():
+    result = JobResultEnvelope(
+        kind="research_campaign",
+        payload=insufficient_campaign(),
+    )
+
+    restored = sandbox_runner._parse_result(_result_stdout(result).decode())
+
+    assert restored == result
+    assert restored.payload == insufficient_campaign()
+
+
+def test_sandbox_encodes_the_typed_research_request():
+    container = FakeContainer(0, stdout=_result_stdout(_analyst_result()))
+    client = FakeClient(container)
+    spec = JobSpec(
+        session_id="research-sandbox",
+        message="research",
+        workflow_kind="research",
+        research_request=research_request(),
+    )
+
+    sandbox_runner.run_in_sandbox(spec, [], {}, "job", "run", client=client)
+
+    payload = client.containers.run_kwargs["environment"][ENV_JOB_INPUT]
+    assert '"workflow_kind": "research"' in payload
+    assert '"research_request"' in payload

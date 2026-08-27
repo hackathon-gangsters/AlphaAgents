@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from agent_runtime.api import deps
 from agent_runtime.api.app import app
+from agent_runtime.tests.fixtures.research import research_request
 
 client = TestClient(app)
 
@@ -70,6 +71,24 @@ def test_submit_job_with_history(_mock_send):
     )
     assert resp.status_code == 201
     assert resp.json()["spec"]["history"][0]["role"] == "user"
+
+
+def test_submit_typed_research_job(_mock_send):
+    request = research_request().model_dump(mode="json")
+    resp = client.post(
+        "/jobs",
+        json={
+            "session_id": "research-api",
+            "message": "typed research request",
+            "workflow_kind": "research",
+            "research_request": request,
+        },
+    )
+
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["spec"]["workflow_kind"] == "research"
+    assert body["spec"]["research_request"]["as_of_date"] == "2026-01-01"
 
 
 def test_get_unknown_job_404():

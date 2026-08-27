@@ -8,6 +8,7 @@ from agent_runtime.config import SKILLS_DIR
 from agent_runtime.models import Message
 from agent_runtime.workflow import agents, team
 from agent_runtime.workflow.prompts import FUNDAMENTAL_INSTRUCTIONS, NEWS_INSTRUCTIONS
+from agent_runtime.workflow.validation.team import ValidationTeamContext
 
 
 class _FakeResponse:
@@ -63,7 +64,9 @@ async def test_run_team_returns_answer(monkeypatch):
     }
     # Existing analysts retain their original instructions and web tools.
     assert subagents["news_sentiment_analyst"].system_instructions == NEWS_INSTRUCTIONS
-    assert subagents["fundamental_analyst"].system_instructions == FUNDAMENTAL_INSTRUCTIONS
+    assert (
+        subagents["fundamental_analyst"].system_instructions == FUNDAMENTAL_INSTRUCTIONS
+    )
     for name in ("news_sentiment_analyst", "fundamental_analyst"):
         sub = subagents[name]
         assert sub.capabilities.enabled_tools == [
@@ -95,11 +98,27 @@ def test_orchestrator_prompt_routes_to_relevant_analysts():
     assert "Wait for every selected analyst" in prompt
 
 
-def test_research_and_validation_team_skeletons_have_no_subagents():
+def test_research_team_remains_empty_and_validation_team_is_job_bound():
     research = team.build_research_team_config()
-    validation = team.build_validation_team_config()
+    validation = team.build_validation_team_config(ValidationTeamContext())
 
-    for config in (research, validation):
-        assert config.subagents == []
-        assert config.capabilities.enable_subagents is True
-        assert config.capabilities.allowed_subagents == []
+    assert research.subagents == []
+    assert research.capabilities.enable_subagents is True
+    assert research.capabilities.allowed_subagents == []
+
+    assert {subagent.name for subagent in validation.subagents} == {
+        "performance_investigator",
+        "risk_investigator",
+        "robustness_investigator",
+    }
+    assert validation.capabilities.enable_subagents is True
+    assert validation.capabilities.allowed_subagents == [
+        "performance_investigator",
+        "risk_investigator",
+        "robustness_investigator",
+    ]
+    assert all(
+        subagent.capabilities.enabled_tools == [] for subagent in validation.subagents
+    )
+    assert validation.capabilities.enabled_tools == [types.BuiltinTools.START_SUBAGENT]
+    assert validation.skills_paths == []
