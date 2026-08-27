@@ -33,6 +33,7 @@ state the implementation status of each team:
 - [Analyst Team](design/analyst-team.md)
 - [Research Team](design/research-team.md)
 - [Validation Team current implementation](design/validation-team.md)
+- [Research-to-Validation implementation plan](design/research-validation-implementation-plan.md)
 
 ## Status Convention
 

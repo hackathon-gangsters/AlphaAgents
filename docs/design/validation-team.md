@@ -9,6 +9,11 @@ competition experiment, asks three constrained investigators to interpret the
 completed evidence, produces an evidence-referenced verdict, and compiles a
 frontend-ready report without adding calculations during rendering.
 
+The approved [Research-to-Validation implementation plan](research-validation-implementation-plan.md)
+describes the future typed Research workflow, preregistered family variants,
+and two-finalist campaign that will extend this implementation. Those behaviors
+remain targets until the plan is implemented.
+
 ## Start Here
 
 Read these files in order when changing the workflow:

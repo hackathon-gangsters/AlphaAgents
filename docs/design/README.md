@@ -13,6 +13,12 @@ currently registers only its market, news/sentiment, and fundamental roles.
 See [Validation Team](validation-team.md) for the runtime flow, invariants,
 module map, tests, and extension points.
 
+The approved [Research-to-Validation implementation plan](research-validation-implementation-plan.md)
+defines the simplified target that will replace the older Research Team roster:
+one Thesis Researcher, one Strategy Researcher, deterministic discovery over six
+configurations, one Strategy Selector, and up to two validation finalists. The
+diagram below continues to show the older target until that plan is implemented.
+
 The current application already provides market-data exploration, strategy
 generation, deterministic backtesting, and post-backtest analysis. The durable
 runtime currently registers market, news/sentiment, and fundamental subagents. See the

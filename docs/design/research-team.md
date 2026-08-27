@@ -2,6 +2,14 @@
 
 **Status: target architecture.**
 
+> **Approved redesign:** The
+> [Research-to-Validation implementation plan](research-validation-implementation-plan.md)
+> supersedes this older target for future implementation. It removes the
+> Research Critic, uses one sequential Strategy Researcher, tests six frozen
+> configurations deterministically, and advances at most one finalist per
+> strategy. The rest of this page documents the previous target until the code
+> and maintained design guide are updated together.
+
 The Research Team converts collected evidence into explicit investment theses
 and testable strategy hypotheses. It operates before backtesting so observed
 results cannot influence the initial strategy definition.
