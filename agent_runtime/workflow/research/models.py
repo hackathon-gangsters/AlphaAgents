@@ -115,9 +115,7 @@ class AnalystOutput(FrozenResearchModel):
 
     @field_validator("limitations")
     @classmethod
-    def limitations_must_not_be_blank(
-        cls, values: tuple[str, ...]
-    ) -> tuple[str, ...]:
+    def limitations_must_not_be_blank(cls, values: tuple[str, ...]) -> tuple[str, ...]:
         return _validate_unique_nonblank(values, field_name="limitations")
 
 
@@ -334,9 +332,7 @@ class StrategyFamilySpec(FrozenResearchModel):
     strategy_code: str = Field(min_length=1)
     warmup_trading_days: int = Field(ge=0)
     max_positions: int = Field(gt=0)
-    parameter_sets: tuple[StrategyParameterSet, ...] = Field(
-        min_length=3, max_length=3
-    )
+    parameter_sets: tuple[StrategyParameterSet, ...] = Field(min_length=3, max_length=3)
     limitations: tuple[str, ...] = ()
     family_hash: str | None = Field(default=None, pattern=_HASH_PATTERN)
 
@@ -492,9 +488,7 @@ class PreflightFamilyReport(FrozenResearchModel):
 
     @model_validator(mode="after")
     def state_must_match_configuration_results(self) -> PreflightFamilyReport:
-        parameter_set_ids = tuple(
-            item.parameter_set_id for item in self.configurations
-        )
+        parameter_set_ids = tuple(item.parameter_set_id for item in self.configurations)
         if parameter_set_ids != _PARAMETER_SET_IDS:
             raise ValueError("preflight configurations must be ordered low, base, high")
 
@@ -544,12 +538,10 @@ class StrategyPreflightReport(FrozenResearchModel):
                 "initial_repair_errors are required exactly when repair_attempted"
             )
         has_rejected_family = any(
-            family.status is PreflightFamilyStatus.REJECTED
-            for family in self.families
+            family.status is PreflightFamilyStatus.REJECTED for family in self.families
         )
         has_accepted_family = any(
-            family.status is PreflightFamilyStatus.ACCEPTED
-            for family in self.families
+            family.status is PreflightFamilyStatus.ACCEPTED for family in self.families
         )
         expected_outcome = (
             PreflightOutcome.COMPLETED
@@ -680,9 +672,7 @@ class DiscoveryExperimentSpec(FrozenResearchModel):
             candidate.warmup_trading_days > self.market_data.warmup_trading_days
             for candidate in self.candidates
         ):
-            raise ValueError(
-                "market-data warmup must cover every discovery candidate"
-            )
+            raise ValueError("market-data warmup must cover every discovery candidate")
         if self.cost_stress.transaction_cost_bps <= self.portfolio.transaction_cost_bps:
             raise ValueError("cost stress must exceed the baseline transaction cost")
 
@@ -1064,9 +1054,7 @@ class ResearchCampaignResult(FrozenResearchModel):
     discovery: DiscoveryResult | None = None
     selection: StrategySelection | None = None
     finalists: tuple[ValidationCandidate, ...] = Field(max_length=2, default=())
-    validations: tuple[FinalistValidationResult, ...] = Field(
-        max_length=2, default=()
-    )
+    validations: tuple[FinalistValidationResult, ...] = Field(max_length=2, default=())
     selected_hypothesis_id: str | None = None
     limitations: tuple[str, ...] = ()
 
@@ -1077,9 +1065,7 @@ class ResearchCampaignResult(FrozenResearchModel):
 
     @field_validator("selected_hypothesis_id")
     @classmethod
-    def selected_hypothesis_id_must_not_be_blank(
-        cls, value: str | None
-    ) -> str | None:
+    def selected_hypothesis_id_must_not_be_blank(cls, value: str | None) -> str | None:
         if value is not None:
             return _validate_nonblank(value, field_name="selected_hypothesis_id")
         return value
@@ -1109,6 +1095,52 @@ class ResearchCampaignResult(FrozenResearchModel):
         if len(validation_ranks) != len(set(validation_ranks)):
             raise ValueError("validation discovery ranks must be unique")
 
+        finalists_by_id = {
+            finalist.hypothesis.hypothesis_id: finalist for finalist in self.finalists
+        }
+        validations_by_id = {
+            validation.hypothesis_id: validation for validation in self.validations
+        }
+        for hypothesis_id, validation in validations_by_id.items():
+            if validation.result.experiment.hypothesis_id != hypothesis_id:
+                raise ValueError(
+                    "validation result hypothesis_id must match its finalist"
+                )
+
+        if self.selection is None:
+            if self.finalists or self.validations:
+                raise ValueError(
+                    "finalists and validations require a strategy selection"
+                )
+        else:
+            selected_ids = tuple(
+                item.candidate_id for item in self.selection.selections
+            )
+            if tuple(finalist_ids) != selected_ids:
+                raise ValueError(
+                    "finalists must exactly match the ordered strategy selection"
+                )
+            if tuple(validation_ids) != selected_ids:
+                raise ValueError(
+                    "every ordered finalist requires one validation result"
+                )
+            expected_ranks = tuple(
+                item.discovery_rank for item in self.selection.selections
+            )
+            if tuple(validation_ranks) != expected_ranks:
+                raise ValueError(
+                    "validation ranks must preserve the strategy selection order"
+                )
+
+            for hypothesis_id, finalist in finalists_by_id.items():
+                if (
+                    finalist.discovery_lineage.selected_candidate_id != hypothesis_id
+                    or finalist.discovery_lineage.campaign_id != self.campaign_id
+                ):
+                    raise ValueError(
+                        "finalist lineage must match its campaign and baseline"
+                    )
+
         selected_outcomes = {
             CampaignOutcome.SUPPORTED,
             CampaignOutcome.MIXED_FALLBACK,
@@ -1120,8 +1152,50 @@ class ResearchCampaignResult(FrozenResearchModel):
                 )
             if self.selected_hypothesis_id not in finalist_ids:
                 raise ValueError("selected_hypothesis_id must identify a finalist")
+            selected_validation = validations_by_id.get(self.selected_hypothesis_id)
+            if selected_validation is None:
+                raise ValueError("selected hypothesis requires a validation result")
+            expected_verdict = (
+                "SUPPORTED" if self.outcome is CampaignOutcome.SUPPORTED else "MIXED"
+            )
+            if selected_validation.result.verdict.outcome != expected_verdict:
+                raise ValueError(
+                    "selected campaign outcome must match its validation verdict"
+                )
+            ordered_validations = tuple(
+                sorted(self.validations, key=lambda item: item.discovery_rank)
+            )
+            if self.outcome is CampaignOutcome.MIXED_FALLBACK and any(
+                item.result.verdict.outcome == "SUPPORTED"
+                for item in ordered_validations
+            ):
+                raise ValueError(
+                    "mixed fallback is invalid when a finalist is supported"
+                )
+            same_outcome = [
+                item
+                for item in ordered_validations
+                if item.result.verdict.outcome == expected_verdict
+            ]
+            if (
+                same_outcome
+                and self.selected_hypothesis_id != same_outcome[0].hypothesis_id
+            ):
+                raise ValueError(
+                    "selected hypothesis must be the highest discovery-ranked verdict"
+                )
         elif self.selected_hypothesis_id is not None:
             raise ValueError("no-result campaign outcomes cannot select a hypothesis")
+        elif self.outcome is CampaignOutcome.NO_VALIDATED_STRATEGY:
+            if not self.validations:
+                raise ValueError("no validated strategy requires finalist validations")
+            if any(
+                validation.result.verdict.outcome in {"SUPPORTED", "MIXED"}
+                for validation in self.validations
+            ):
+                raise ValueError(
+                    "no validated strategy is invalid when a finalist is supported or mixed"
+                )
         return self
 
 

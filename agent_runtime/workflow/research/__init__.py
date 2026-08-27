@@ -10,13 +10,9 @@ from agent_runtime.workflow.research.experiment import (
 )
 from agent_runtime.workflow.research.models import (
     AnalystOutput,
-    CandidateThesis,
     CampaignOutcome,
     CampaignWindows,
-    PreflightConfigurationReport,
-    PreflightFamilyReport,
-    PreflightFamilyStatus,
-    PreflightOutcome,
+    CandidateThesis,
     DiscoveryCandidateResult,
     DiscoveryCandidateSpec,
     DiscoveryExperimentSpec,
@@ -24,6 +20,10 @@ from agent_runtime.workflow.research.models import (
     DiscoveryRunSummary,
     EvidenceFinding,
     FinalistValidationResult,
+    PreflightConfigurationReport,
+    PreflightFamilyReport,
+    PreflightFamilyStatus,
+    PreflightOutcome,
     ResearchCampaignResult,
     ResearchEvidence,
     ResearchJobRequest,
@@ -39,12 +39,6 @@ from agent_runtime.workflow.research.models import (
     ThesisResearchResult,
     ValidationCandidate,
 )
-from agent_runtime.workflow.research.specification import (
-    build_campaign_windows,
-    build_discovery_subperiods,
-    freeze_strategy_family,
-    validate_research_input,
-)
 from agent_runtime.workflow.research.preflight import (
     extract_static_parameter_keys,
     preflight_strategy_research,
@@ -52,9 +46,9 @@ from agent_runtime.workflow.research.preflight import (
     run_strategy_preflight,
     synthetic_ohlcv_data,
 )
-from agent_runtime.workflow.research.team import (
-    run_strategy_researcher,
-    run_thesis_researcher,
+from agent_runtime.workflow.research.results import (
+    apply_campaign_gate,
+    run_validation_campaign,
 )
 from agent_runtime.workflow.research.selection import (
     add_selection_diagnostics,
@@ -62,6 +56,16 @@ from agent_runtime.workflow.research.selection import (
     build_validation_candidates,
     run_strategy_selector,
     validate_strategy_selection,
+)
+from agent_runtime.workflow.research.specification import (
+    build_campaign_windows,
+    build_discovery_subperiods,
+    freeze_strategy_family,
+    validate_research_input,
+)
+from agent_runtime.workflow.research.team import (
+    run_strategy_researcher,
+    run_thesis_researcher,
 )
 
 __all__ = [
@@ -116,4 +120,6 @@ __all__ = [
     "validate_research_input",
     "validate_discovery_experiment_spec",
     "validate_strategy_selection",
+    "apply_campaign_gate",
+    "run_validation_campaign",
 ]
