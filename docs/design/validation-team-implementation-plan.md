@@ -1,6 +1,6 @@
 # Validation Team Implementation Plan
 
-**Status: implementation handoff — Phases 0–5 complete (2026-08-27).**
+**Status: implementation handoff — Phases 0–6 complete (2026-08-27).**
 
 This document turns the target [Validation Team design](validation-team.md)
 into a file-by-file implementation plan for the current `agent_runtime`.
@@ -14,9 +14,9 @@ product behavior and this document owns the recommended implementation order.
 
 ## Implementation Status and Next Handoff
 
-Phases 0–5 are complete. The next agent should begin **Phase 6 — Deterministic
-report compiler**. It should consume the completed evidence-referenced verdict
-without adding any calculation or reasoning step.
+Phases 0–6 are complete. The next agent should begin **Phase 7 — Runtime
+routing and result serialization**. It should preserve the typed report payload
+while keeping current analyst jobs backward-compatible.
 
 Completed artifacts:
 
@@ -97,17 +97,21 @@ Completed artifacts:
   frozen contracts. Verdict synthesis receives investigator reports and allowed
   evidence paths only, and validates both conclusion IDs and evidence paths
   against the completed experiment.
+- `agent_runtime/workflow/validation/report.py` resolves only validated,
+  canonical evidence paths into frozen JSON-safe views using the fixed
+  evidence-to-view mapping. It renders each cited path once, retains the exact
+  citing conclusion IDs and experiment ID, and does not calculate or rewrite
+  evidence, conclusion text, or verdict text.
 
 Still deliberately absent:
 
-- deterministic report compilation; and
 - validation workflow routing and its transport result envelope.
 
-Verification completed after Phase 5:
+Verification completed after Phase 6:
 
-- `pytest -q agent_runtime/tests` — 104 passed (one pre-existing third-party
+- `pytest -q agent_runtime/tests` — 108 passed (one pre-existing third-party
   Pydantic deprecation warning);
-- `pre-commit run --files` over the Phase 5 Python files — passed.
+- `pre-commit run --files` over the Phase 6 Python files — passed.
 
 ## Outcome
 
@@ -965,6 +969,12 @@ Acceptance criteria:
 
 **Goal:** turn evidence-referenced conclusions into a renderable report without
 another reasoning step.
+
+**Status: complete (2026-08-27).** `report.py` validates the completed review,
+resolves only registered evidence references, and maps each one to a fixed
+metric-card, line-chart, bar-chart, area-chart, or table payload. It
+deduplicates references while preserving all citing conclusion IDs and handles
+structured insufficient-evidence reviews with no evidence views.
 
 Work:
 

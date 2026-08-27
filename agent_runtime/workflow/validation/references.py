@@ -280,7 +280,7 @@ def _performance_derived_paths(evidence: ValidationEvidence) -> frozenset[str]:
     return frozenset(
         [
             *(
-                f"performance.attribution.{analysis.dimension}"
+                f"performance.attribution.by_{analysis.dimension}"
                 for analysis in evidence.performance.attribution_analyses
             ),
             *(

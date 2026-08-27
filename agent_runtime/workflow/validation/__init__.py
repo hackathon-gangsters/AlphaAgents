@@ -24,6 +24,14 @@ from agent_runtime.workflow.validation.references import (
     validate_investigator_report,
     validate_validation_verdict,
 )
+from agent_runtime.workflow.validation.report import (
+    CompiledEvidenceView,
+    CompiledValidationReport,
+    ReportCompilationError,
+    compile_validation_report,
+    resolve_evidence_reference,
+    view_type_for_evidence_reference,
+)
 from agent_runtime.workflow.validation.team import (
     ValidationPlanningError,
     ValidationTeamContext,
@@ -41,6 +49,9 @@ __all__ = [
     "ExperimentSpec",
     "FrozenHypothesis",
     "InvestigatorReport",
+    "CompiledEvidenceView",
+    "CompiledValidationReport",
+    "ReportCompilationError",
     "ValidationExperimentResult",
     "ValidationExperimentRunner",
     "ValidationInvestigatorTools",
@@ -55,13 +66,16 @@ __all__ = [
     "build_risk_context",
     "build_robustness_context",
     "build_validation_subagents",
+    "compile_validation_report",
     "review_validation_experiment",
     "run_experiment_planner",
     "run_investigator_reviews",
     "run_validation_pipeline",
     "run_validation_experiment",
+    "resolve_evidence_reference",
     "synthesize_validation_verdict",
     "validate_experiment_spec",
     "validate_investigator_report",
     "validate_validation_verdict",
+    "view_type_for_evidence_reference",
 ]

@@ -4,7 +4,7 @@
 multi-agent research organization. They are a design direction, not a claim
 that every agent and data integration is implemented today.
 
-**Implementation progress (2026-08-27):** Validation Team Phases 0–5 are
+**Implementation progress (2026-08-27):** Validation Team Phases 0–6 are
 complete. `agent_runtime` now has frozen hypothesis and experiment-spec
 contracts, canonical specification hashing, an offline Antigravity custom-tool
 contract spike, typed investigator-response parsing with one repair attempt,
@@ -26,8 +26,11 @@ experiment-bound core and registered derived evidence paths. It now has a
 job-local Validation Team with a planner-only experiment tool, role-specific
 investigator tools, concurrent compact-context reviews, one repair per invalid
 investigator response, and a typed verdict constrained to investigator
-conclusions and valid evidence paths. Report compilation and runtime routing
-remain for later phases. The detailed status and handoff are in the
+conclusions and valid evidence paths. It also has a deterministic report
+compiler that resolves every cited canonical evidence reference into one fixed,
+traceable render view without adding calculations or changing investigator or
+verdict text. Runtime routing remains for a later phase. The detailed status
+and handoff are in the
 [Validation Team implementation plan](validation-team-implementation-plan.md).
 
 The current application already provides market-data exploration, strategy
