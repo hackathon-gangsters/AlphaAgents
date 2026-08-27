@@ -1,16 +1,15 @@
-# Research Team Design
+# Research Team
 
-**Status: partially implemented.** Stages 1–3 provide immutable Research
-contracts, deterministic campaign-date policy, direct typed Thesis and Strategy
-Researchers, and deterministic strategy preflight in
-`agent_runtime/workflow/research/`. Discovery, selection, validation campaign,
-runtime routing, and UI remain target work.
+**Status: current runtime implementation.** The typed Research campaign is
+implemented under `agent_runtime/workflow/research/` and routed by
+`agent_runtime.workflow.base.run_workflow()`. It covers typed input validation,
+Thesis and Strategy Researchers, strategy preflight, discovery, diagnostics,
+finalist selection, sequential Validation Team runs, the final campaign gate,
+runtime transport, persistence, and lifecycle traces.
 
-The detailed implementation sequence, contracts, tests, and non-goals live in
-the [Research-to-Validation implementation plan](research-validation-implementation-plan.md).
-This page defines the intended team structure and behavioral boundaries. The
-implemented Stage 1–3 surface is described explicitly below; the remaining
-sections describe the approved target workflow.
+This page is the maintained implementation and design guide. The browser does
+not yet provide Research campaign submission or result rendering, and the
+narrative Analyst workflow does not yet produce the typed input automatically.
 
 The Research Team converts typed analyst evidence into two explicit investment
 theses, two executable strategy families, and up to two frozen validation
@@ -41,17 +40,40 @@ The discovery and validation windows never overlap. The Strategy Researcher
 cannot see discovery results, and no strategy may change after the discovery
 specification is frozen.
 
-Stage 1 also defines the immutable thesis, strategy-family, discovery,
+The implementation defines immutable thesis, strategy-family, discovery,
 selection, validation-candidate, and campaign-result artifacts; it provides
 canonical family/specification hashes and four fixed two-year discovery
-subperiods. Stage 2 adds direct, tool-free typed agents: the Thesis Researcher
-receives all validated research input, while the Strategy Researcher receives
+subperiods. The direct, tool-free Thesis Researcher receives all validated
+research input, while the Strategy Researcher receives
 the completed theses and only their cited evidence. Their outputs have one
-typed repair budget and deterministic cross-boundary reference checks. Stage 3
-adds a data-free preflight boundary that validates static source and literal
+typed repair budget and deterministic cross-boundary reference checks. A
+data-free preflight boundary validates static source and literal
 parameter use, dry-runs every configuration with sandbox limits and prefix
-invariance checks, and freezes passing family hashes. The package deliberately
-does not expose a submit-able `research` runtime job yet.
+invariance checks, and freezes passing family hashes. The runtime exposes this
+as `workflow_kind="research"` with a required `research_request` and returns a
+`research_campaign` result envelope.
+
+## Runtime Contract
+
+`POST /jobs` accepts a `JobSpec` whose `workflow_kind` is `research` and whose
+only typed request is:
+
+```python
+ResearchJobRequest:
+    research_input: ResearchTeamInput
+    as_of_date: date
+```
+
+`ResearchTeamInput` contains `research_question`, `analyst_reports`, and
+`evidence`. Every analyst finding names one evidence ID; each supplied evidence
+record must be referenced, unique, JSON-safe, and observed no later than the
+derived research cutoff. `message`, `history`, and selected skills do not define
+the campaign.
+
+The job result is schema version `1` with kind `research_campaign` and an
+immutable `ResearchCampaignResult` payload. Sandbox encoding, Inngest
+execution, Redis or in-memory persistence, API retrieval, and legacy Analyst
+compatibility use the same `JobResultEnvelope` as the other workflows.
 
 ## Agents
 
@@ -80,18 +102,16 @@ agents and owns every retry, validation, date, calculation, and state transition
 
 ```mermaid
 sequenceDiagram
-    participant RP as Analyst Research Planner
-    participant ES as Evidence Store
+    participant C as Typed API caller
     participant TR as Thesis Researcher
     participant SR as Strategy Researcher
     participant PF as Deterministic Preflight
     participant DR as Discovery Runner
     participant SS as Strategy Selector
-    participant HS as Hypothesis Store
+    participant VC as Frozen ValidationCandidates
     participant VT as Validation Campaign
 
-    RP->>TR: Typed ResearchTeamInput at research cutoff
-    ES-->>TR: Decision-relevant data for referenced evidence IDs
+    C->>TR: Typed ResearchTeamInput at research cutoff
     TR-->>SR: Two theses with evidence and falsification criteria
     SR-->>PF: Two strategy families x low/base/high settings
     alt Deterministic preflight errors
@@ -101,8 +121,8 @@ sequenceDiagram
     PF->>DR: Frozen discovery specification (up to six candidates)
     DR->>DR: Backtest older window, costs, delay, and four subperiods
     DR-->>SS: Eligible candidates + compact diagnostics + evidence paths
-    SS->>HS: Up to two ordered ValidationCandidates
-    HS->>VT: Frozen baselines + preregistered family variants
+    SS->>VC: Up to two ordered ValidationCandidates
+    VC->>VT: Frozen baselines + preregistered family variants
 ```
 
 | Stage | Primary input | Output |
@@ -176,7 +196,7 @@ identity resolves through the frozen discovery specification.
 
 ## Validation Handoff
 
-The Hypothesis Store receives up to two ordered `ValidationCandidate` records:
+The campaign constructs up to two ordered `ValidationCandidate` records:
 
 ```python
 ValidationCandidate:
@@ -216,13 +236,48 @@ selection statuses.
 - If every validation verdict is vetoed, the campaign sets outcome
   `NO_VALIDATED_STRATEGY` rather than selecting a loser.
 
-## Implementation Boundary
+## Terminal Outcomes
 
-The typed contracts and date policy are implemented. The remaining workflow
-boundaries are:
+`ResearchCampaignResult.outcome` is the campaign's only terminal status:
 
-- the durable runtime has no `research` workflow or `research_campaign` result;
-- the Analyst workflow does not emit typed `ResearchTeamInput`;
-- validation accepts `FrozenHypothesis` directly;
-- the standard validation builder creates no parameter variants; and
-- the admin UI has no Research campaign submission or result view.
+| Outcome | Meaning |
+| --- | --- |
+| `SUPPORTED` | A supported finalist was selected in discovery-rank order |
+| `MIXED_FALLBACK` | No finalist was supported; the highest-ranked mixed finalist was selected explicitly as a fallback |
+| `INSUFFICIENT_RESEARCH_EVIDENCE` | Thesis research or deterministic strategy preflight could not produce a usable family |
+| `DISCOVERY_INSUFFICIENT_EVIDENCE` | The shared discovery snapshot or campaign-level execution could not complete |
+| `NO_ELIGIBLE_FINALISTS` | No family met the fixed discovery eligibility rules |
+| `NO_VALIDATED_STRATEGY` | Every finalist was not supported or had insufficient validation evidence |
+
+Candidate execution failures remain attached to their own trials. Invalid or
+exhausted model responses fail the runtime job; expected evidence boundaries
+return one of the typed outcomes above.
+
+## Code and Test Map
+
+| Area | Implementation | Primary tests |
+| --- | --- | --- |
+| Contracts, dates, hashes | `research/models.py`, `research/specification.py` | `test_research_models.py` |
+| Thesis and Strategy agents | `research/team.py`, `research/prompts.py` | `test_research_team.py` |
+| Strategy safety and repair | `research/preflight.py` | `test_research_preflight.py` |
+| One-snapshot discovery | `research/experiment.py` | `test_research_experiment.py` |
+| Diagnostics, selection, handoff | `research/selection.py` | `test_research_selection.py` |
+| Validation campaign and final gate | `research/results.py`, `research/workflow.py` | `test_research_campaign.py` |
+| Routing and transport | `agent_runtime/models.py`, `workflow/base.py`, sandbox and workflow runners | `test_runtime_research_routing.py` plus runtime API, store, sandbox, and runner tests |
+
+Run the offline runtime suite with:
+
+```bash
+uv run pytest -q agent_runtime/tests
+```
+
+## Current Integration Boundaries
+
+- The narrative Analyst workflow returns `analyst_text`; callers must currently
+  construct `ResearchTeamInput` themselves.
+- Direct Validation jobs continue to accept `FrozenHypothesis` without going
+  through a Research campaign and retain empty parameter variants by default.
+- The frontend has no `/admin/research` submission page, Research TypeScript
+  contract, or campaign-result renderer. Research jobs are an API surface.
+- Discovery and Validation persist normalized snapshot metadata and data hashes,
+  not raw Yahoo bars for exact later replay.

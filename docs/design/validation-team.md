@@ -9,13 +9,11 @@ competition experiment, asks three constrained investigators to interpret the
 completed evidence, produces an evidence-referenced verdict, and compiles a
 frontend-ready report without adding calculations during rendering.
 
-The approved [Research-to-Validation implementation plan](research-validation-implementation-plan.md)
-describes the future typed Research workflow, preregistered family variants,
-and two-finalist campaign that will extend this implementation. The campaign
-will keep full validation reports, but only compact discovery run summaries;
-each validation result will be keyed to its finalist and the campaign will emit
-one terminal outcome. Those behaviors remain targets until the plan is
-implemented.
+The implemented [Research Team](research-team.md) can call this pipeline for up
+to two discovery-selected finalists. It freezes the selected configuration as
+the baseline, supplies other successfully executed family configurations as
+preregistered parameter variants, preserves each complete validation report,
+and applies a separate deterministic campaign gate after all finalist runs.
 
 ## Start Here
 
@@ -101,11 +99,10 @@ variants, calculate metrics, or choose chart types.
 
 ## Input Contract
 
-`FrozenHypothesis` is the complete temporary handoff while there is no routed
-Research workflow. Research Stages 1–2 now provide typed contracts, date
-policy, and direct thesis/strategy agents, but they do not yet generate or
-submit a frozen hypothesis; direct Validation jobs therefore continue to
-require `FrozenHypothesis`. It requires:
+`FrozenHypothesis` is the immutable input to every Validation run. Direct
+Validation jobs submit it in `ValidationJobRequest`; Research campaigns build
+it deterministically from the selected discovery candidate, its original
+thesis, and its frozen family. It requires:
 
 - identity and narrative: `hypothesis_id`, `hypothesis_version`, `thesis`, and
   `rationale`;
@@ -151,12 +148,13 @@ into one `ExperimentSpec` before any data is fetched.
 | Delay stress | One additional trading day |
 | Benchmark | The frozen hypothesis benchmark, run as buy-and-hold |
 | Data semantics | Daily, adjusted Yahoo Finance bars, explicit inclusive dates |
-| Parameter variants | None in the standard builder |
+| Parameter variants | Empty for direct Validation jobs; preregistered completed sibling configurations for Research finalists |
 
-The contracts and runner support preregistered parameter variants, but the
-standard policy deliberately creates none. Adding variants that can affect a
-verdict belongs in `specification.py`; investigators must never create a new
-variant after seeing results.
+The standard builder defaults parameter variants to an empty tuple so direct
+Validation jobs and their hashes remain backward compatible. Research callers
+may pass variants that were frozen before validation data acquisition. Adding
+any other verdict-affecting variant belongs at the specification boundary;
+investigators must never create one after seeing results.
 
 ## Data and Backtest Boundary
 
@@ -219,9 +217,9 @@ in the workflow result for calculations and report compilation.
 | Risk | Drawdown episodes, tail metrics at 90/95/99%, worst 5/21/63-day periods |
 | Robustness | Compare the frozen subperiods and execution assumptions |
 
-The tool implementation also supports comparison of preregistered parameter
-variants, but that method is not exposed to the current Robustness Investigator
-because the standard specification does not create parameter variants.
+When preregistered parameter variants exist, the Robustness Investigator also
+receives a constrained parameter-comparison tool. Direct Validation jobs with
+no variants retain the smaller tool surface.
 
 Built-in agent tools are disabled. A tool accepts only `experiment_id` and a
 small constrained parameter set; it cannot accept raw arrays or source code,
@@ -297,13 +295,14 @@ evidence. Investigators are skipped, the verdict is
 
 ## Runtime, Persistence, and Isolation
 
-`JobSpec.workflow_kind` selects `analyst` or `validation`; `analyst` remains the
-backward-compatible default. `run_workflow()` returns schema version `1` of a
-discriminated `JobResultEnvelope`:
+`JobSpec.workflow_kind` selects `analyst`, `research`, or `validation`;
+`analyst` remains the backward-compatible default. `run_workflow()` returns
+schema version `1` of a discriminated `JobResultEnvelope`:
 
 ```text
 analyst_text   -> AnalystTextResult
 validation_run -> ValidationRunResult
+research_campaign -> ResearchCampaignResult
 ```
 
 `ValidationRunResult` is self-contained: it carries the frozen experiment and
@@ -403,14 +402,15 @@ runtime stack/network, valid model credentials, and available model quota.
 
 ## Known Integration Gaps and Non-goals
 
-- The Research Team's Stage 1 contracts/date policy and Stage 2 direct typed
-  agents are implemented, but its Hypothesis Store, campaign, and runtime
-  routing are not.
-  Validation jobs continue to accept `FrozenHypothesis` directly.
+- The narrative Analyst workflow does not yet construct `ResearchTeamInput`;
+  typed Research campaigns are submitted directly through the runtime API.
+- Direct Validation jobs continue to accept `FrozenHypothesis` and use no
+  parameter variants unless a caller explicitly preregisters them.
 - `frontend/src/pages/admin/ValidationSubmission.tsx` currently omits required
   `FrozenHypothesis` fields `strategy_code`, `warmup_trading_days`, and
   `max_positions`; until those contracts are aligned, submit validation jobs
   through a client that sends the complete Python schema.
+- The frontend has no Research campaign submission or result view.
 - Raw normalized bars are job-local and are not persisted for exact historical
   replay.
 - There is no generic evidence database or artifact registry; canonical

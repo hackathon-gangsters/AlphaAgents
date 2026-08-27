@@ -26,10 +26,12 @@ portfolio simulation runs against that data.
 
 The repository also contains an experimental durable agent runtime. It runs
 Google Antigravity agents as Inngest jobs in per-job Docker containers, stores
-job state in Redis, and streams execution traces to the admin UI. Its current
-analyst team contains news/sentiment and fundamental subagents. The broader
-five-analyst research organization is documented separately as the target
-architecture.
+job state in Redis, and streams execution traces to the admin UI. It supports
+three workflows: narrative Analyst jobs, direct Validation jobs, and a typed
+Research campaign that turns evidence into theses and strategy families, runs
+bounded discovery, selects finalists, and validates them on an untouched
+period. The broader five-analyst evidence-gathering organization remains a
+target architecture.
 
 ## Current Architecture
 
@@ -61,7 +63,9 @@ flowchart LR
 
 The application backend and durable agent runtime are currently separate
 execution paths. The main research UI calls `alpha_agents/`; the `/admin` pages
-call `agent_runtime/`.
+call `agent_runtime/`. Research campaigns are submit-able through the runtime
+`POST /jobs` API; the frontend does not yet provide a Research campaign form or
+campaign-result view.
 
 ## Quick Start
 
@@ -108,6 +112,11 @@ Open:
 | `http://localhost:8000/api/health` | Main backend health check |
 | `http://localhost:8100/health` | Agent-runtime health check |
 | `http://localhost:8288` | Inngest dashboard |
+
+The browser currently exposes Analyst chat, job inspection, and a direct
+Validation form. That form does not yet supply every required backend field;
+use the runtime API for complete Validation requests and typed Research
+campaigns, then inspect job status and traces through the shared endpoints.
 
 Useful commands:
 
@@ -200,7 +209,7 @@ data/           Raw and normalized historical market data
 metadata/       Symbol, sector, and industry metadata
 scripts/        Data ingestion, cleaning, querying, and validation utilities
 skills/         Skills mounted into agent-runtime jobs
-docs/           Product, implementation, and target-architecture documentation
+docs/           Product, runtime, implementation, and architecture documentation
 ```
 
 ## Data Pipeline
@@ -257,5 +266,7 @@ Start with the [documentation index](docs/README.md):
 
 - [Product guide](docs/product-guide.md) — current user workflows and boundaries.
 - [Current backend architecture](docs/backend/architecture.md) — implemented request, data, backtest, and analysis flows.
-- [Agent runtime](docs/agent-runtime.md) — durable job execution and the currently implemented analyst team.
-- [Research organization architecture](docs/design/README.md) — current and target analyst, research, and validation teams.
+- [Agent runtime](docs/agent-runtime.md) — durable Analyst, Research, and Validation job execution.
+- [Research Team](docs/design/research-team.md) — implemented typed research, discovery, selection, and validation campaign.
+- [Validation Team](docs/design/validation-team.md) — implemented deterministic experiment and evidence-review pipeline.
+- [Research organization architecture](docs/design/README.md) — implemented Research and Validation teams and the target typed Analyst handoff.

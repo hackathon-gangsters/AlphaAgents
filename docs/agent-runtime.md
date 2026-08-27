@@ -8,8 +8,10 @@ chat, strategy, and backtest path in `alpha_agents/`.
 
 ## Available Workflows
 
-The runtime routes typed jobs to either the Analyst Team or Validation Team.
-`analyst` remains the default for existing clients.
+The runtime routes jobs to the Analyst, Research, or Validation workflow.
+`analyst` remains the default for existing clients. Research and Validation
+require the matching typed request; conversation text cannot become executable
+strategy input by accident.
 
 ### Analyst workflow
 
@@ -45,10 +47,38 @@ code resolves cited evidence paths into report views.
 The returned `validation_run` envelope contains the complete experiment,
 canonical evidence, three investigator reports, verdict, and compiled report.
 See the [Validation Team code and design guide](design/validation-team.md) for
-contracts, invariants, source files, tests, and known integration gaps. The
-Research Team has an implemented contract/date-policy and direct typed-agent
-foundation under `agent_runtime/workflow/research/`, but no `research` workflow
-is routed yet, so it does not generate the frozen hypothesis upstream.
+contracts, invariants, source files, and tests.
+
+### Research workflow
+
+Research jobs supply a typed `ResearchJobRequest` containing an `as_of_date`
+and a self-contained `ResearchTeamInput`: a question, unchanged analyst
+reports, and dated data for every cited evidence ID. The runtime then:
+
+1. derives an eight-year discovery window followed by an untouched four-year
+   validation window and rejects evidence beyond the discovery cutoff;
+2. asks tool-free typed Thesis and Strategy Researchers for two theses and one
+   low/base/high strategy family per thesis;
+3. statically validates and dry-runs every strategy configuration, with one
+   bounded pre-discovery repair;
+4. runs up to six candidates from one discovery snapshot with fixed baseline,
+   cost, delay, benchmark, and subperiod experiments;
+5. computes deterministic eligibility and diagnostics, then lets a tool-free
+   Strategy Selector choose at most one eligible configuration per family;
+6. validates the one or two frozen finalists sequentially, including completed
+   sibling configurations as preregistered sensitivity variants; and
+7. applies a deterministic final gate using validation verdict labels and the
+   original discovery order, never validation-period metric ranking.
+
+The returned `research_campaign` envelope preserves the windows, theses,
+families and hashes, compact discovery results, evidence-cited selection,
+finalist lineage and variants, complete per-finalist Validation results, the
+selected hypothesis, and one terminal campaign outcome. Evidence insufficiency
+is represented as a successful typed campaign result; an exhausted agent
+response repair fails the runtime job.
+
+See the [Research Team implementation guide](design/research-team.md) for the
+full lifecycle, invariants, outcomes, code map, and tests.
 
 ## Execution Flow
 
@@ -66,7 +96,7 @@ sequenceDiagram
     API->>I: agent/job.submitted
     API-->>UI: job_id
     I->>D: start per-job container
-    D->>W: run analyst or validation workflow
+    D->>W: run analyst, research, or validation workflow
     W-->>API: stream trace events
     D-->>I: encoded result
     I->>Store: save succeeded or failed result
@@ -96,11 +126,17 @@ not receive direct Redis access.
   and trace system of record.
 - Each workflow runs in a fresh Docker container with a timeout and concurrency
   limit.
-- Validation sandboxes receive the configured workflow network and bounded
-  Yahoo timeout/retry controls, but no Redis or Docker credentials.
+- Research and Validation sandboxes receive the configured workflow network and
+  bounded Yahoo timeout/retry controls, but no Redis or Docker credentials.
 - Skills under `skills/` are mounted read-only into the runtime service.
 - The runtime is experimental and is not yet the execution engine behind the
   main research workspace.
 
 Run it with `make runtime-up`, then open `http://localhost:5173/admin` during
 Vite development or `http://localhost:3000/admin` in the full Docker stack.
+The frontend exposes Analyst jobs, a direct Validation form, Validation result
+views, and shared traces. The Validation form currently omits required strategy
+source, warmup, and position-limit fields, so complete requests must use the
+API. The frontend also does not expose a Research campaign form or render
+`research_campaign` payloads; submit and consume those through the shared job
+and trace endpoints directly.
