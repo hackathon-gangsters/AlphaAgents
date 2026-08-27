@@ -39,3 +39,34 @@ def test_run_workflow_routes_validation_request_and_preserves_report(monkeypatch
     assert result.payload.experiment == review.experiment
     assert result.payload.report.experiment_id == review.experiment.experiment_id
     assert result.payload.experiment.evidence is not None
+
+
+def test_validation_workflow_traces_report_completion(monkeypatch):
+    review = _review()
+    emitted = []
+
+    async def fake_pipeline(hypothesis):
+        assert hypothesis == FROZEN_HYPOTHESIS
+        return review
+
+    async def fake_emit(event):
+        emitted.append(event)
+
+    monkeypatch.setattr(base, "run_validation_pipeline", fake_pipeline)
+    monkeypatch.setattr(base.trace_client, "emit", fake_emit)
+
+    result = base.run_workflow(
+        JobSpec(
+            session_id="validation-report-trace",
+            message="irrelevant",
+            workflow_kind="validation",
+            validation_request={"hypothesis": FROZEN_HYPOTHESIS},
+        ),
+        skills=[],
+        secrets={},
+    )
+
+    assert isinstance(result.payload, ValidationRunResult)
+    assert [(event.kind, event.name, event.text) for event in emitted] == [
+        ("workflow_stage", "report", "completed")
+    ]

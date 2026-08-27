@@ -10,7 +10,9 @@ from agent_runtime.backtest.data import (
     HistoricalDataProvider,
     InMemoryHistoricalDataProvider,
     MarketBar,
+    MarketDataAcquisitionError,
     MarketDataSnapshot,
+    TransientMarketDataAcquisitionError,
     YFinanceDataProvider,
 )
 from agent_runtime.backtest.engine import BacktestEngine
@@ -38,11 +40,13 @@ __all__ = [
     "HistoricalDataProvider",
     "InMemoryHistoricalDataProvider",
     "MarketBar",
+    "MarketDataAcquisitionError",
     "MarketDataSnapshot",
     "MarketDataRequest",
     "PositionSizing",
     "RunKind",
     "Side",
     "Signal",
+    "TransientMarketDataAcquisitionError",
     "YFinanceDataProvider",
 ]

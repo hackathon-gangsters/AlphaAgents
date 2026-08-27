@@ -12,13 +12,17 @@ import docker
 from agent_runtime.config import (
     SANDBOX_TIMEOUT_SECONDS,
     TRACE_COLLECTOR_URL,
+    VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     WORKFLOW_IMAGE,
     WORKFLOW_NETWORK,
+    YFINANCE_TIMEOUT_SECONDS,
 )
 from agent_runtime.constants import (
     ENV_JOB_ID,
     ENV_JOB_INPUT,
     ENV_TRACE_COLLECTOR_URL,
+    ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
+    ENV_YFINANCE_TIMEOUT,
     SANDBOX_RESULT_PREFIX,
 )
 from agent_runtime.models import JobResultEnvelope, JobSpec
@@ -47,6 +51,12 @@ def run_in_sandbox(
             # Let the child stream agent/subagent activity back to the collector.
             ENV_JOB_ID: job_id,
             ENV_TRACE_COLLECTOR_URL: TRACE_COLLECTOR_URL,
+            # The workflow process must receive external-provider controls; it
+            # deliberately receives neither REDIS_URL nor Docker credentials.
+            ENV_YFINANCE_TIMEOUT: str(YFINANCE_TIMEOUT_SECONDS),
+            ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS: str(
+                VALIDATION_ACQUISITION_MAX_ATTEMPTS
+            ),
         },
         "labels": {"k2.job_id": job_id, "k2.run_id": run_id},
         "mem_limit": "1g",

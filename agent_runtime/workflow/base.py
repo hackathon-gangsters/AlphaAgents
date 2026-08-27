@@ -15,8 +15,10 @@ from agent_runtime.models import (
     AnalystTextResult,
     JobResultEnvelope,
     JobSpec,
+    TraceEvent,
     WorkflowKind,
 )
+from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.team import run_team
 from agent_runtime.workflow.validation.report import compile_validation_report
 from agent_runtime.workflow.validation.results import ValidationRunResult
@@ -49,14 +51,28 @@ def run_workflow(
     request = spec.validation_request
     if request is None:  # Defensive guard for callers that bypass Pydantic.
         raise ValueError("validation jobs require validation_request")
-    review = asyncio.run(run_validation_pipeline(request.hypothesis))
-    report = compile_validation_report(review)
+    validation_result = asyncio.run(_run_validation_workflow(request.hypothesis))
     return JobResultEnvelope(
         kind="validation_run",
-        payload=ValidationRunResult(
-            experiment=review.experiment,
-            investigator_reports=review.investigator_reports,
-            verdict=review.verdict,
-            report=report,
-        ),
+        payload=validation_result,
+    )
+
+
+async def _run_validation_workflow(hypothesis) -> ValidationRunResult:
+    """Run and trace the final deterministic report-compilation boundary."""
+    review = await run_validation_pipeline(hypothesis)
+    report = compile_validation_report(review)
+    await trace_client.emit(
+        TraceEvent(
+            kind="workflow_stage",
+            actor="validation_orchestrator",
+            name="report",
+            text="completed",
+        )
+    )
+    return ValidationRunResult(
+        experiment=review.experiment,
+        investigator_reports=review.investigator_reports,
+        verdict=review.verdict,
+        report=report,
     )

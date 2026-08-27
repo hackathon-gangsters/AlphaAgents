@@ -5,8 +5,9 @@ multi-agent research organization. They are a design direction, not a claim
 that every agent and data integration is implemented today.
 
 **Implementation progress (2026-08-27):** Validation Team Phases 0–7 are
-complete. `agent_runtime` now has frozen hypothesis and experiment-spec
-contracts, canonical specification hashing, an offline Antigravity custom-tool
+complete, and Phase 8's code and offline verification are in place pending a
+live workflow-image smoke run. `agent_runtime` now has frozen hypothesis and
+experiment-spec contracts, canonical specification hashing, an offline Antigravity custom-tool
 contract spike, typed investigator-response parsing with one repair attempt,
 and an `analyst`/`validation` workflow selector that defaults to `analyst`.
 It also has a runtime-owned deterministic backtest package with immutable
@@ -31,8 +32,11 @@ compiler that resolves every cited canonical evidence reference into one fixed,
 traceable render view without adding calculations or changing investigator or
 verdict text. Validation jobs now accept typed frozen hypotheses, return a
 versioned result envelope containing the complete compiled report and canonical
-evidence, and retain existing analyst text jobs. The detailed status and handoff
-are in the
+evidence, and retain existing analyst text jobs. The workflow-image build pins
+and verifies `yfinance`; the isolated sandbox network permits Yahoo HTTPS but
+not Redis access, and validation traces include planning, acquisition, execution,
+each investigator, verdict, and report completion. The detailed status and
+handoff are in the
 [Validation Team implementation plan](validation-team-implementation-plan.md).
 
 The current application already provides market-data exploration, strategy

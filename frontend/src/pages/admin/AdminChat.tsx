@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import { getJob, streamJobTrace, submitJob } from '@/api/runtimeClient'
-import type { Message, TraceEvent } from '@/api/runtimeTypes'
+import type { JobResultEnvelope, Message, TraceEvent } from '@/api/runtimeTypes'
 
 interface ChatTurn {
   id: string
@@ -21,8 +21,15 @@ function liveLabel(event: TraceEvent): string {
   if (event.kind === 'subagent_end') return `✓ subagent`
   if (event.kind === 'tool_call') return `→ ${event.name ?? 'tool'}`
   if (event.kind === 'tool_result') return `✓ ${event.name ?? 'tool'}`
+  if (event.kind === 'workflow_stage') return `● ${event.name ?? 'workflow stage'}`
   if (event.kind === 'thought') return 'thinking…'
   return 'answering…'
+}
+
+function resultText(result: JobResultEnvelope | null): string {
+  if (result === null) return '(no answer produced)'
+  if (result.kind === 'analyst_text') return result.payload.text
+  return `Validation run completed: ${result.payload.verdict.outcome}. Open the full trace and report.`
 }
 
 export function AdminChat() {
@@ -72,7 +79,7 @@ export function AdminChat() {
           done = true
           const content =
             latest.status === 'succeeded'
-              ? (latest.result ?? '(no answer produced)')
+              ? resultText(latest.result)
               : `⚠️ ${latest.error ?? 'run failed'}`
           setTurns((prev) => [
             ...prev,

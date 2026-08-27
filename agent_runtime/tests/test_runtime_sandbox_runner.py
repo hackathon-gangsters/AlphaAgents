@@ -8,7 +8,13 @@ import pytest
 
 from agent_runtime import sandbox_runner
 from agent_runtime.config import WORKFLOW_IMAGE
-from agent_runtime.constants import ENV_JOB_INPUT, SANDBOX_RESULT_PREFIX
+from agent_runtime.constants import (
+    ENV_JOB_INPUT,
+    ENV_REDIS_URL,
+    ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
+    ENV_YFINANCE_TIMEOUT,
+    SANDBOX_RESULT_PREFIX,
+)
 from agent_runtime.models import AnalystTextResult, JobResultEnvelope, JobSpec
 from agent_runtime.tests.test_validation_report import _review
 from agent_runtime.workflow.validation.report import compile_validation_report
@@ -76,6 +82,9 @@ def test_run_in_sandbox_success_and_run_args():
     assert kw["image"] == WORKFLOW_IMAGE
     assert kw["environment"]["K2_API_KEY"] == "secret"
     assert ENV_JOB_INPUT in kw["environment"]  # job passed in via env (option a)
+    assert float(kw["environment"][ENV_YFINANCE_TIMEOUT]) > 0
+    assert int(kw["environment"][ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS]) >= 1
+    assert ENV_REDIS_URL not in kw["environment"]
     assert kw["labels"] == {"k2.job_id": "job-1", "k2.run_id": "run-1"}
     assert kw["cap_drop"] == ["ALL"]
     assert kw["read_only"] is False  # relaxed for the Antigravity SDK

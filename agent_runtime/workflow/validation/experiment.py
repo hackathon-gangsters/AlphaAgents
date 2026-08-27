@@ -21,8 +21,12 @@ from agent_runtime.backtest import (
     RunKind,
     YFinanceDataProvider,
 )
-from agent_runtime.backtest.data import MarketDataAcquisitionError
+from agent_runtime.backtest.data import (
+    MarketDataAcquisitionError,
+    TransientMarketDataAcquisitionError,
+)
 from agent_runtime.backtest.sandbox import StrategyExecutionError
+from agent_runtime.config import VALIDATION_ACQUISITION_MAX_ATTEMPTS
 from agent_runtime.workflow.validation.models import (
     CompletedRuns,
     CompletedVariantRun,
@@ -116,12 +120,16 @@ class ValidationExperimentRunner:
         *,
         engine_factory: Callable[[], BacktestEngine] = BacktestEngine,
         max_attempts: int = MAX_EXECUTION_ATTEMPTS,
+        max_acquisition_attempts: int = VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     ) -> None:
         if max_attempts < 1:
             raise ValueError("max_attempts must be at least one")
+        if max_acquisition_attempts < 1:
+            raise ValueError("max_acquisition_attempts must be at least one")
         self._provider = provider or YFinanceDataProvider()
         self._engine_factory = engine_factory
         self._max_attempts = max_attempts
+        self._max_acquisition_attempts = max_acquisition_attempts
         self._results: dict[str, ValidationExperimentResult] = {}
         self._lock = RLock()
 
@@ -205,7 +213,7 @@ class ValidationExperimentRunner:
         self, spec: ExperimentSpec, attempts: list[ExperimentAttempt]
     ) -> MarketDataSnapshot | None:
         symbols = _requested_symbols(spec)
-        for attempt_number in range(1, self._max_attempts + 1):
+        for attempt_number in range(1, self._max_acquisition_attempts + 1):
             try:
                 snapshot = self._provider.fetch(spec.market_data, symbols)
                 _validate_snapshot(spec, snapshot)
@@ -593,8 +601,14 @@ def _is_transient_execution_error(error: Exception) -> bool:
 
 
 def _is_transient_acquisition_error(error: Exception) -> bool:
-    """Avoid retrying a proven coverage mismatch while retrying provider failures."""
-    return not isinstance(error, MarketDataCoverageError)
+    """Retry only provider-transport failures; data defects are deterministic."""
+    return isinstance(
+        error,
+        ConnectionError
+        | OSError
+        | TimeoutError
+        | TransientMarketDataAcquisitionError,
+    ) and not isinstance(error, MarketDataCoverageError)
 
 
 def _failure_from_attempts(

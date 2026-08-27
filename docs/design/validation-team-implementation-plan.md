@@ -1,6 +1,7 @@
 # Validation Team Implementation Plan
 
-**Status: implementation handoff — Phases 0–7 complete (2026-08-27).**
+**Status: implementation handoff — Phases 0–7 complete; Phase 8 is ready for
+live workflow-image verification (2026-08-27).**
 
 This document turns the target [Validation Team design](validation-team.md)
 into a file-by-file implementation plan for the current `agent_runtime`.
@@ -14,9 +15,12 @@ product behavior and this document owns the recommended implementation order.
 
 ## Implementation Status and Next Handoff
 
-Phases 0–7 are complete. The next agent should begin **Phase 8 — Workflow
-networking and end-to-end validation**. The typed report payload now survives
-the job boundary while current analyst submissions remain compatible.
+Phases 0–7 are complete. Phase 8's code and offline tests pin and verify the
+workflow image's Yahoo dependency, forward bounded Yahoo timeout/retry
+configuration into each sandbox, keep Redis off the sandbox network, emit
+validation lifecycle traces, and provide an opt-in explicitly dated Yahoo
+smoke test. The remaining handoff is one live run through an available Docker
+daemon and configured runtime stack.
 
 Completed artifacts:
 
@@ -1050,6 +1054,16 @@ Acceptance criteria:
 
 **Goal:** prove that the feature works in the environment that actually runs
 jobs.
+
+**Status: implementation complete; live environment verification pending
+(2026-08-27).** `Dockerfile.workflow` is configured to build from the frozen
+lockfile and verify the pinned `yfinance` import. The dedicated workflow bridge
+network remains outbound-capable for Yahoo HTTPS while Redis and Inngest are not
+attached; the sandbox forwards only the trace collector and explicit Yahoo
+timeout/acquisition-attempt controls. Workflow-stage traces cover planning,
+acquisition (including its `data_hash`), execution, all three investigators,
+verdict synthesis, and report completion. Normal tests mock the provider, while
+`RUN_VALIDATION_NETWORK_SMOKE=1` enables the fixed-date live Yahoo smoke test.
 
 Work:
 

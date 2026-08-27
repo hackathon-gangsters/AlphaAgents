@@ -63,6 +63,8 @@ The runtime reads these principal settings from `.env` and Compose:
 | `WORKFLOW_NETWORK` | Network attached to sandbox containers | unset outside Compose |
 | `SANDBOX_TIMEOUT_SECONDS` | Per-job wall-clock limit | `600` |
 | `SANDBOX_CONCURRENCY` | Maximum concurrent workflow jobs | `3` |
+| `YFINANCE_TIMEOUT_SECONDS` | Timeout passed to each Yahoo Finance download | `20` |
+| `VALIDATION_ACQUISITION_MAX_ATTEMPTS` | Initial Yahoo request plus bounded retry budget | `3` |
 
 Production Inngest also requires matching `INNGEST_EVENT_KEY` and
 `INNGEST_SIGNING_KEY` values on the Inngest and runtime services.
@@ -93,6 +95,36 @@ store/pipeline/report behavior.
   main research workflow does not submit its work to that runtime today.
 - Per-job Docker containers improve process isolation, but the runtime remains
   an experimental subsystem and should be reviewed before multi-tenant use.
+
+### Validation workflow network and smoke checks
+
+The workflow sandbox joins only `k2-workflow-net`. That non-internal bridge
+permits outbound HTTPS for Yahoo Finance and access to `runtime-api` for
+best-effort trace delivery. Redis and Inngest are deliberately absent from that
+network, and the sandbox launcher does not inject `REDIS_URL` or Docker
+credentials into a job container.
+
+`yfinance==1.1.0` is locked and checked during the workflow-image build. The
+Yahoo timeout and acquisition-attempt controls above are runtime settings, not
+planner inputs; `run_in_sandbox` forwards them into every child container.
+
+Use the normal test suite with mocked provider responses. To opt in to a live,
+explicitly dated Yahoo smoke request, run:
+
+```bash
+RUN_VALIDATION_NETWORK_SMOKE=1 uv run pytest agent_runtime/tests/test_validation_network_smoke.py -q
+```
+
+The smoke test does not require a model call. For a full real-sandbox job,
+start the runtime with `make runtime-up`, submit a validation `JobSpec` with a
+frozen hypothesis to `POST /jobs`, then poll `GET /jobs/{job_id}` and its trace
+stream. A successful result includes the frozen request, symbol coverage,
+`data_hash`, all validation evidence, and the compiled report.
+
+When the full stack is running, the same workflow is available in the browser
+at `http://localhost:3000/admin/validation`. The admin job detail page renders
+the validation verdict, provenance, investigator conclusions, compiled evidence
+views, and lifecycle trace.
 
 ## Production Deployment Status
 

@@ -13,8 +13,11 @@ from agent_runtime.tests.test_validation_experiment import _bars, _spec
 from agent_runtime.workflow import agents
 from agent_runtime.workflow.validation.experiment import ValidationExperimentRunner
 from agent_runtime.workflow.validation.models import (
+    FrozenHypothesis,
+    ScalarParameter,
     ValidationVerdict,
 )
+from agent_runtime.workflow.validation import team as validation_team
 from agent_runtime.workflow.validation.team import (
     ValidationTeamContext,
     ValidationTeamStateError,
@@ -193,3 +196,92 @@ async def test_incomplete_experiment_skips_all_investigators(monkeypatch):
         reasoning="The experiment did not produce complete validation evidence.",
         limitations=(review.experiment.failure.message,),
     )
+
+
+async def test_validation_pipeline_emits_all_required_workflow_stages(monkeypatch):
+    hypothesis = FrozenHypothesis(
+        hypothesis_id="synthetic-hypothesis",
+        hypothesis_version=1,
+        thesis="Synthetic hypothesis for trace coverage.",
+        rationale="Exercises deterministic workflow stages.",
+        universe=("AAA", "BBB"),
+        signal_description="Synthetic buy-and-hold signal.",
+        entry_rule="Enter on the first completed signal.",
+        exit_rule="Exit at the end of the window.",
+        parameters={
+            "lookback": ScalarParameter(
+                value=2,
+                description="Synthetic parameter used by a variant.",
+            )
+        },
+        benchmark="SPY",
+        supporting_evidence=("synthetic.trace.fixture",),
+    )
+    emitted = []
+
+    async def fake_emit(event):
+        emitted.append(event)
+
+    async def fake_planner(context, received_hypothesis):
+        assert received_hypothesis == hypothesis
+        context.run_validation_experiment(_spec(experiment_id="phase-8-trace"))
+        return context.experiment
+
+    async def fake_run_agent(config, prompt):
+        del prompt
+        tool_names = {tool.__name__ for tool in config.tools}
+        if not tool_names:
+            return json.dumps(
+                {
+                    "outcome": "MIXED",
+                    "reasoning": "The three evidence domains are mixed.",
+                    "conclusion_refs": [
+                        "performance_01",
+                        "risk_01",
+                        "robustness_01",
+                    ],
+                    "evidence_refs": [
+                        "performance.metrics.excess_return_pct",
+                        "risk.metrics.max_drawdown_pct",
+                        "robustness.variants",
+                    ],
+                }
+            )
+        domain = (
+            "performance"
+            if "calculate_attribution" in tool_names
+            else "risk"
+            if "calculate_tail_metrics" in tool_names
+            else "robustness"
+        )
+        return json.dumps(_report(domain))
+
+    monkeypatch.setattr(validation_team.trace_client, "emit", fake_emit)
+    monkeypatch.setattr(validation_team, "run_experiment_planner", fake_planner)
+    monkeypatch.setattr(agents, "run_agent", fake_run_agent)
+
+    review = await validation_team.run_validation_pipeline(
+        hypothesis,
+        experiment_runner=ValidationExperimentRunner(
+            provider=InMemoryHistoricalDataProvider(_bars())
+        ),
+    )
+
+    assert review.experiment.status == "completed"
+    stages = {(event.actor, event.name, event.text.split(";", 1)[0]) for event in emitted}
+    assert {
+        ("validation_orchestrator", "planning", "started"),
+        ("validation_orchestrator", "planning", "completed"),
+        ("validation_orchestrator", "acquisition", "completed"),
+        ("validation_orchestrator", "execution", "completed"),
+        ("performance_investigator", "performance_investigator", "started"),
+        ("performance_investigator", "performance_investigator", "completed"),
+        ("risk_investigator", "risk_investigator", "started"),
+        ("risk_investigator", "risk_investigator", "completed"),
+        ("robustness_investigator", "robustness_investigator", "started"),
+        ("robustness_investigator", "robustness_investigator", "completed"),
+        ("validation_orchestrator", "verdict", "started"),
+        ("validation_orchestrator", "verdict", "completed"),
+    }.issubset(stages)
+    acquisition_event = next(event for event in emitted if event.name == "acquisition")
+    assert review.experiment.data_snapshot.data_hash in acquisition_event.text

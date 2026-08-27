@@ -87,7 +87,8 @@ class TraceEvent(BaseModel):
     """One unit of agent/subagent activity streamed to the admin panel.
 
     ``kind`` is one of: subagent_start, subagent_end, tool_call, tool_result,
-    thought, text, done.  ``actor`` is "orchestrator" or a subagent name.
+    thought, text, workflow_stage, done.  ``actor`` is "orchestrator" or a
+    subagent/workflow role name.
     """
 
     kind: str

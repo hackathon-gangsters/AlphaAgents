@@ -12,6 +12,8 @@ import asyncio
 import json
 from typing import Literal
 
+from agent_runtime.models import TraceEvent
+from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.agents import (
     SubagentSpec,
     build_direct_agent_config,
@@ -406,12 +408,15 @@ async def synthesize_validation_verdict(
             experiment_id=experiment.experiment_id,
         )
 
-    return await run_agent_with_response_model(
+    await _emit_validation_stage("verdict", status="started")
+    verdict = await run_agent_with_response_model(
         config,
         prompt,
         ValidationVerdict,
         response_validator=validate_response,
     )
+    await _emit_validation_stage("verdict", status="completed")
+    return verdict
 
 
 async def review_validation_experiment(
@@ -452,7 +457,12 @@ async def run_validation_pipeline(
         hypothesis=hypothesis,
         experiment_runner=experiment_runner,
     )
+    await _emit_validation_stage("planning", status="started")
     await run_experiment_planner(context, hypothesis)
+    await _emit_validation_stage(
+        "planning", status="completed", text=context.experiment.experiment_id
+    )
+    await _emit_experiment_stages(context.experiment)
     return await review_validation_experiment(context)
 
 
@@ -489,12 +499,24 @@ async def _run_investigator_review(
             experiment_id=experiment.experiment_id,
         )
 
-    return await run_agent_with_response_model(
+    investigator_name = f"{domain}_investigator"
+    await _emit_validation_stage(
+        investigator_name,
+        status="started",
+        actor=investigator_name,
+    )
+    report = await run_agent_with_response_model(
         config,
         prompt,
         InvestigatorReport,
         response_validator=validate_response,
     )
+    await _emit_validation_stage(
+        investigator_name,
+        status="completed",
+        actor=investigator_name,
+    )
+    return report
 
 
 def _investigator_inputs(
@@ -549,4 +571,52 @@ def _report_evidence_references(reports: tuple[InvestigatorReport, ...]) -> list
             for conclusion in report.conclusions
             for reference in conclusion.evidence_refs
         }
+    )
+
+
+async def _emit_experiment_stages(experiment: ValidationExperimentResult) -> None:
+    """Emit provenance-bearing stages after the planner-owned tool returns.
+
+    The custom tool is synchronous at the Antigravity boundary, so it cannot
+    directly await the trace collector.  Its immutable result carries the
+    completed attempt history; emitting immediately afterwards preserves every
+    stage without giving the child workflow Redis access.
+    """
+    data_hash = (
+        experiment.data_snapshot.data_hash
+        if experiment.data_snapshot is not None
+        else "unavailable"
+    )
+    for phase in ("acquisition", "execution"):
+        attempts = [
+            item for item in experiment.attempt_history if item.phase == phase
+        ]
+        status = (
+            "completed"
+            if any(item.status == "succeeded" for item in attempts)
+            else "failed"
+        )
+        await _emit_validation_stage(
+            phase,
+            status=status,
+            text=f"attempts={len(attempts)}; data_hash={data_hash}",
+        )
+
+
+async def _emit_validation_stage(
+    stage: str,
+    *,
+    status: Literal["started", "completed", "failed"],
+    actor: str = "validation_orchestrator",
+    text: str | None = None,
+) -> None:
+    """Best-effort lifecycle event for deterministic workflow observability."""
+    detail = status if text is None else f"{status}; {text}"
+    await trace_client.emit(
+        TraceEvent(
+            kind="workflow_stage",
+            actor=actor,
+            name=stage,
+            text=detail,
+        )
     )

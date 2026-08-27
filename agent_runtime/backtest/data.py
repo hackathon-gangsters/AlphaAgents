@@ -16,12 +16,17 @@ from pydantic import Field, field_validator, model_validator
 
 from agent_runtime.backtest.contracts import MarketDataRequest
 from agent_runtime.backtest.models import FrozenBacktestModel
+from agent_runtime.config import YFINANCE_TIMEOUT_SECONDS
 
 _PRICE_FIELDS = {"Open", "High", "Low", "Close", "Adj Close", "Volume"}
 
 
 class MarketDataAcquisitionError(RuntimeError):
     """A structured boundary exception for unavailable or malformed bars."""
+
+
+class TransientMarketDataAcquisitionError(MarketDataAcquisitionError):
+    """A provider-transport failure that the experiment runner may retry."""
 
 
 class MarketBar(FrozenBacktestModel):
@@ -179,6 +184,11 @@ class YFinanceDataProvider:
     ``threads`` and ``progress`` are adapter operations, not research knobs.
     """
 
+    def __init__(self, *, timeout_seconds: float = YFINANCE_TIMEOUT_SECONDS) -> None:
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be greater than zero")
+        self._timeout_seconds = timeout_seconds
+
     def fetch(
         self, request: MarketDataRequest, symbols: Sequence[str]
     ) -> MarketDataSnapshot:
@@ -201,9 +211,10 @@ class YFinanceDataProvider:
                 threads=False,
                 progress=False,
                 group_by="column",
+                timeout=self._timeout_seconds,
             )
         except Exception as exc:  # noqa: BLE001 - this is an external boundary.
-            raise MarketDataAcquisitionError(
+            raise TransientMarketDataAcquisitionError(
                 f"Yahoo Finance acquisition failed: {exc}"
             ) from exc
 

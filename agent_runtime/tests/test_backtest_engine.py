@@ -246,7 +246,9 @@ class TestYahooNormalization:
             return response
 
         monkeypatch.setattr("agent_runtime.backtest.data.yf.download", fake_download)
-        snapshot = YFinanceDataProvider().fetch(_request(), ["AAA", "SPY"])
+        snapshot = YFinanceDataProvider(timeout_seconds=7.5).fetch(
+            _request(), ["AAA", "SPY"]
+        )
 
         assert len(calls) == 1
         assert calls[0]["tickers"] == ["AAA", "SPY"]
@@ -257,4 +259,5 @@ class TestYahooNormalization:
         assert calls[0]["prepost"] is False
         assert calls[0]["threads"] is False
         assert calls[0]["progress"] is False
+        assert calls[0]["timeout"] == 7.5
         assert {bar.symbol for bar in snapshot.bars} == {"AAA", "SPY"}

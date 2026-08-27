@@ -14,6 +14,10 @@ from agent_runtime.models import (
     JobSpec,
     JobStatus,
 )
+from agent_runtime.tests.fixtures.validation import FROZEN_HYPOTHESIS
+from agent_runtime.tests.test_validation_report import _review
+from agent_runtime.workflow.validation.report import compile_validation_report
+from agent_runtime.workflow.validation.results import ValidationRunResult
 
 
 async def _new_job(**spec_kwargs) -> JobRecord:
@@ -66,3 +70,35 @@ async def test_execute_job_sandbox_error(monkeypatch):
     saved = await fx.store.get(rec.job_id)
     assert saved.status is JobStatus.FAILED
     assert "kaboom" in saved.error
+
+
+async def test_execute_validation_job_persists_complete_api_payload(monkeypatch):
+    review = _review()
+    expected = JobResultEnvelope(
+        kind="validation_run",
+        payload=ValidationRunResult(
+            experiment=review.experiment,
+            investigator_reports=review.investigator_reports,
+            verdict=review.verdict,
+            report=compile_validation_report(review),
+        ),
+    )
+
+    def fake_sandbox(*args, **kwargs):
+        del args, kwargs
+        return expected
+
+    monkeypatch.setattr(fx, "run_in_sandbox", fake_sandbox)
+    rec = await _new_job(
+        workflow_kind="validation",
+        validation_request={"hypothesis": FROZEN_HYPOTHESIS},
+    )
+
+    out = await fx.execute_job(rec.job_id, "validation-run")
+
+    saved = await fx.store.get(rec.job_id)
+    assert out == {"job_id": rec.job_id, "status": "succeeded"}
+    assert saved.status is JobStatus.SUCCEEDED
+    assert saved.result == expected
+    assert saved.result.payload.experiment.data_snapshot is not None
+    assert saved.result.payload.experiment.evidence is not None

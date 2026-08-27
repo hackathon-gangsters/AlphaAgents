@@ -10,6 +10,7 @@ from agent_runtime.backtest import (
     BacktestEngine,
     InMemoryHistoricalDataProvider,
     MarketBar,
+    TransientMarketDataAcquisitionError,
 )
 from agent_runtime.tests.fixtures.validation import MOMENTUM_STRATEGY_CODE
 from agent_runtime.workflow.validation.experiment import (
@@ -271,3 +272,43 @@ def test_missing_required_coverage_returns_structured_insufficient_evidence():
     assert result.failure.stage == "acquisition"
     assert result.failure.error_type == "MarketDataCoverageError"
     assert provider.fetch_count == 1
+
+
+def test_transient_acquisition_retry_uses_the_configured_separate_budget():
+    base_provider = InMemoryHistoricalDataProvider(_bars())
+    snapshot = base_provider.fetch(
+        _spec().market_data,
+        ("AAA", "BBB", "SPY"),
+    )
+
+    class FlakyProvider:
+        def __init__(self) -> None:
+            self.fetch_count = 0
+
+        def fetch(self, request, symbols):
+            del request, symbols
+            self.fetch_count += 1
+            if self.fetch_count == 1:
+                raise TransientMarketDataAcquisitionError("temporary Yahoo timeout")
+            return snapshot
+
+    provider = FlakyProvider()
+    runner = ValidationExperimentRunner(
+        provider,
+        max_attempts=1,
+        max_acquisition_attempts=2,
+    )
+
+    result = runner.run(_spec(experiment_id="phase-8-acquisition-retry"))
+
+    assert result.status == "completed"
+    assert provider.fetch_count == 2
+    assert [attempt.status for attempt in result.attempt_history] == [
+        "failed",
+        "succeeded",
+        "succeeded",
+    ]
+    assert result.attempt_history[-1].phase == "execution"
+    assert result.data_snapshot is not None
+    assert result.evidence is not None
+    assert result.evidence.experiment.data_hash == result.data_snapshot.data_hash
