@@ -1,9 +1,9 @@
 # Simplified Research-to-Validation Implementation Plan
 
-**Status: approved target implementation plan; not yet implemented.** Code and
-tests remain the source of truth for current behavior. This document is the
-implementation handoff for adding the Research workflow and connecting its
-finalists to the existing Validation Team.
+**Status: Step 1 is implemented; Steps 2–10 remain approved target work.** Code
+and tests remain the source of truth for current behavior. This document is the
+implementation handoff for adding the runnable Research workflow and connecting
+its finalists to the existing Validation Team.
 
 The target workflow is deliberately bounded:
 
@@ -28,9 +28,10 @@ additional agents.
 
 ## Read First
 
-Read these sources in order before changing code. The Research and Analyst Team
-pages are target designs; the Validation Team page and runtime code describe
-implemented behavior.
+Read these sources in order before changing code. The Research Team page now
+documents its implemented Stage 1 foundation and the later target workflow; the
+Analyst Team page remains a target handoff design. The Validation Team page and
+runtime code describe implemented behavior.
 
 ### Architecture and status
 
@@ -340,17 +341,20 @@ The implementation must preserve all of these boundaries:
 
 ## Implementation Steps
 
-### Step 1 — Add research contracts and date policy
+### Step 1 — Add research contracts and date policy (Implemented)
 
-Create `agent_runtime/workflow/research/` with `__init__.py`, `models.py`, and
-`specification.py`.
+Implemented in `agent_runtime/workflow/research/__init__.py`, `models.py`, and
+`specification.py`, with offline coverage in
+`agent_runtime/tests/test_research_models.py`.
 
-Implement all input and artifact contracts above. Reuse established validation
-contracts such as `ScalarParameter`, `FrozenHypothesis`, `ParameterVariantSpec`,
-`MarketDataRequest`, and `SubperiodSpec` rather than defining incompatible
-copies.
+The package defines strict immutable direct-input and future workflow artifacts,
+reusing established validation contracts such as `ScalarParameter`,
+`FrozenHypothesis`, `ParameterVariantSpec`, `MarketDataRequest`, and
+`SubperiodSpec`. It validates evidence-ID resolution and JSON-safe evidence,
+enforces the research cutoff before agent invocation, fixes thesis/family/
+parameter-set cardinalities, and canonicalizes family and discovery-spec hashes.
 
-Add a deterministic date builder that returns one `CampaignWindows` value:
+The deterministic date builder returns one `CampaignWindows` value:
 
 - validation is the four complete calendar years before `as_of_date`;
 - discovery is the eight complete calendar years immediately before
@@ -366,14 +370,12 @@ research cutoff 2021-12-31
 validation      2022-01-01 through 2025-12-31
 ```
 
-Validate evidence dates before invoking an agent. The builder derives, rather
-than accepts, `research_cutoff_date` from the discovery end date. Canonically
-hash each preflight-approved family and the discovery specification in code;
-agents and API callers never provide hashes. Hash payloads include source code,
-parameter sets, universe, benchmark, dates, execution assumptions, and engine
-version.
+The builder derives `research_cutoff_date` from the discovery end date.
+Deterministic helpers canonicalize each preflight-approved family and discovery
+specification, including source code, parameter sets, universe, benchmark,
+dates, execution assumptions, and engine version in the relevant hash payloads.
 
-Add `agent_runtime/tests/test_research_models.py` covering:
+`agent_runtime/tests/test_research_models.py` covers:
 
 - date derivation and leap-year boundaries;
 - evidence-ID resolution and cutoff enforcement;

@@ -1,10 +1,15 @@
 # Research Team Design
 
-**Status: approved target architecture; not yet implemented.**
+**Status: partially implemented.** Stage 1 provides the immutable Research
+contracts and deterministic campaign-date policy in
+`agent_runtime/workflow/research/`. The typed agents, preflight, discovery,
+selection, validation campaign, runtime routing, and UI remain target work.
 
 The detailed implementation sequence, contracts, tests, and non-goals live in
 the [Research-to-Validation implementation plan](research-validation-implementation-plan.md).
-This page defines the intended team structure and behavioral boundaries.
+This page defines the intended team structure and behavioral boundaries. The
+implemented Stage 1 surface is described explicitly below; the remaining
+sections describe the approved target workflow.
 
 The Research Team converts typed analyst evidence into two explicit investment
 theses, two executable strategy families, and up to two frozen validation
@@ -14,14 +19,17 @@ validation evidence.
 
 ## Input and Time Boundary
 
-The first implementation accepts a typed `ResearchJobRequest` directly because
-the durable Analyst workflow still returns narrative `analyst_text`. Its
-`ResearchTeamInput` contains the research question, unchanged analyst reports,
-and the decision-relevant data for every cited evidence ID.
+The implemented `ResearchJobRequest` contract accepts a typed
+`ResearchTeamInput` directly because the durable Analyst workflow still returns
+narrative `analyst_text`. Its `ResearchTeamInput` contains the research
+question, unchanged analyst reports, and the decision-relevant data for every
+cited evidence ID. It resolves every finding to exactly one evidence record and
+rejects blank, duplicate, missing, and unreferenced IDs before later workflow
+stages can invoke an agent.
 
-Every evidence record declares `observation_end_date`. Ordinary code derives a
-research cutoff before invoking an agent and rejects evidence observed after
-that cutoff. With an `as_of_date` in 2026, the standard policy is:
+Every evidence record declares `observation_end_date`. Implemented ordinary
+code derives the research cutoff from `as_of_date` and rejects evidence observed
+after that cutoff. With an `as_of_date` in 2026, the standard policy is:
 
 ```text
 Discovery and research evidence: 2014-01-01 through 2021-12-31
@@ -31,6 +39,12 @@ Untouched validation:            2022-01-01 through 2025-12-31
 The discovery and validation windows never overlap. The Strategy Researcher
 cannot see discovery results, and no strategy may change after the discovery
 specification is frozen.
+
+Stage 1 also defines the immutable thesis, strategy-family, discovery,
+selection, validation-candidate, and campaign-result artifacts; it provides
+canonical family/specification hashes and four fixed two-year discovery
+subperiods. It deliberately does not expose a submit-able `research` runtime
+job yet.
 
 ## Agents
 
@@ -197,7 +211,8 @@ selection statuses.
 
 ## Implementation Boundary
 
-This page is a target architecture. Until the implementation plan lands:
+The typed contracts and date policy are implemented. The remaining workflow
+boundaries are:
 
 - the durable runtime has no `research` workflow or `research_campaign` result;
 - the Analyst workflow does not emit typed `ResearchTeamInput`;

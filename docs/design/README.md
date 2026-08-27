@@ -6,18 +6,20 @@ whether its behavior is implemented or still a design target; do not infer
 implementation status from the top-level organization diagram alone.
 
 The Validation Team is implemented under `agent_runtime/` and its page is the
-maintained code and design guide. The Research Team is still a target, so
-validation jobs currently receive a typed executable hypothesis directly. The
-Analyst Team page describes the larger target roster; the durable runtime
-currently registers only its market, news/sentiment, and fundamental roles.
-See [Validation Team](validation-team.md) for the runtime flow, invariants,
-module map, tests, and extension points.
+maintained code and design guide. The Research Team has its Stage 1 foundation:
+immutable typed contracts and deterministic research/discovery date policy in
+`agent_runtime/workflow/research/`. It has no registered runtime workflow or
+agents yet, so validation jobs still receive a typed executable hypothesis
+directly. The Analyst Team page describes the larger target roster; the durable
+runtime currently registers only its market, news/sentiment, and fundamental
+roles. See [Validation Team](validation-team.md) for the runtime flow,
+invariants, module map, tests, and extension points.
 
 The approved [Research-to-Validation implementation plan](research-validation-implementation-plan.md)
 defines the simplified target shown below: one Thesis Researcher, one Strategy
 Researcher, deterministic discovery over six configurations, one Strategy
-Selector, and up to two validation finalists. This target does not imply that
-the Research workflow is implemented.
+Selector, and up to two validation finalists. Stages after the contract/date
+foundation remain target work; the Research workflow is not yet runnable.
 
 The current application already provides market-data exploration, strategy
 generation, deterministic backtesting, and post-backtest analysis. The durable
@@ -174,7 +176,7 @@ with incomplete results.
 | Team | Status | Responsibility | Documentation |
 | --- | --- | --- | --- |
 | Analyst Team | Partially implemented | Retrieve, calculate, and structure source evidence | [Analyst Team](analyst-team.md) |
-| Research Team | Approved target | Form two theses, test six frozen discovery configurations, and select up to two validation finalists | [Research Team](research-team.md) |
+| Research Team | Partially implemented — Stage 1 contracts and date policy | Define typed inputs/artifacts and fixed campaign windows; later stages form theses, test six frozen discovery configurations, and select up to two validation finalists | [Research Team](research-team.md) |
 | Validation Team | Implemented in `agent_runtime` | Execute experiments and evaluate performance, risk, and robustness | [Validation Team](validation-team.md) |
 
 ## Shared Artifacts

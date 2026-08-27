@@ -101,8 +101,10 @@ variants, calculate metrics, or choose chart types.
 
 ## Input Contract
 
-`FrozenHypothesis` is the complete temporary handoff while the Research Team is
-not implemented. It requires:
+`FrozenHypothesis` is the complete temporary handoff while there is no routed
+Research workflow. Research Stage 1 now provides typed contracts and a date
+policy, but it does not yet generate or submit a hypothesis; direct Validation
+jobs therefore continue to require `FrozenHypothesis`. It requires:
 
 - identity and narrative: `hypothesis_id`, `hypothesis_version`, `thesis`, and
   `rationale`;
@@ -400,8 +402,9 @@ runtime stack/network, valid model credentials, and available model quota.
 
 ## Known Integration Gaps and Non-goals
 
-- The Research Team and Hypothesis Store are not implemented. Validation jobs
-  accept `FrozenHypothesis` directly.
+- The Research Team's Stage 1 contracts and date policy are implemented, but
+  its agents, Hypothesis Store, campaign, and runtime routing are not.
+  Validation jobs continue to accept `FrozenHypothesis` directly.
 - `frontend/src/pages/admin/ValidationSubmission.tsx` currently omits required
   `FrozenHypothesis` fields `strategy_code`, `warmup_trading_days`, and
   `max_positions`; until those contracts are aligned, submit validation jobs
