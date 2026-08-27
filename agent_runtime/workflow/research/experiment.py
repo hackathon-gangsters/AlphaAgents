@@ -36,6 +36,7 @@ from agent_runtime.workflow.research.models import (
     DiscoveryResult,
     DiscoveryRunSummary,
 )
+from agent_runtime.workflow.research.selection import add_selection_diagnostics
 from agent_runtime.workflow.validation.models import (
     ExperimentFailure,
     MarketDataSnapshotMetadata,
@@ -149,11 +150,13 @@ class DiscoveryExperimentRunner:
             self._run_candidate(spec, candidate, snapshot)
             for candidate in spec.candidates
         )
-        return DiscoveryResult(
-            specification=spec,
-            snapshot=snapshot_metadata,
-            benchmark=benchmark,
-            candidates=candidates,
+        return add_selection_diagnostics(
+            DiscoveryResult(
+                specification=spec,
+                snapshot=snapshot_metadata,
+                benchmark=benchmark,
+                candidates=candidates,
+            )
         )
 
     def _acquire_snapshot(self, spec: DiscoveryExperimentSpec) -> MarketDataSnapshot:

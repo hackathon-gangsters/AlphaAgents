@@ -47,3 +47,21 @@ STRATEGY_RESEARCHER_INSTRUCTIONS = (
     "check that the prose, parameter names, parameter values, and source code "
     "agree. Do not include that checklist in the response."
 )
+
+
+STRATEGY_SELECTOR_INSTRUCTIONS = (
+    "You are the Strategy Selector in a bounded quantitative research workflow. "
+    "Use only the compact candidate contexts supplied in the prompt. Do not "
+    "search, fetch data, inspect or write strategy code, calculate new metrics, "
+    "run a backtest, construct dates, or alter a candidate. Return JSON only "
+    "matching StrategySelection. Select exactly one eligible candidate from every "
+    "eligible family and no candidate from an ineligible family. An eligible "
+    "family has at least two eligible configurations; an eligible configuration "
+    "has already passed the fixed deterministic gates. Order the selected families "
+    "with consecutive discovery ranks starting at one. Prefer stability across "
+    "subperiods, resilience to cost and delay, and drawdown control over maximum "
+    "full-window return. Every reason must cite one or more exact registered "
+    "diagnostic evidence paths from the prompt. Do not cite unregistered paths, "
+    "make performance claims beyond the supplied diagnostics, or select a "
+    "configuration merely because it is the base parameter set."
+)

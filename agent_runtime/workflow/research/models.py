@@ -920,8 +920,71 @@ class StrategySelection(FrozenResearchModel):
             raise ValueError("selected candidate IDs must be unique")
         if len(family_ids) != len(set(family_ids)):
             raise ValueError("a selector may choose at most one candidate per family")
-        if tuple(sorted(ranks)) != tuple(range(1, len(ranks) + 1)):
+        if tuple(ranks) != tuple(range(1, len(ranks) + 1)):
             raise ValueError("discovery ranks must be consecutive starting at one")
+        return self
+
+
+class StrategySelectorCandidateContext(FrozenResearchModel):
+    """The compact, non-executable view of one discovery candidate.
+
+    This is the complete per-candidate surface supplied to the Strategy
+    Selector. It intentionally excludes strategy source, parameters, market
+    bars, equity curves, positions, and trades. The selector can therefore
+    interpret deterministic diagnostics, but cannot alter or rerun a trial.
+    """
+
+    candidate_id: str = Field(min_length=1)
+    family_id: str = Field(min_length=1)
+    thesis_id: str = Field(min_length=1)
+    parameter_set_id: Literal["low", "base", "high"]
+    eligible: bool
+    warnings: tuple[str, ...] = ()
+    eligibility_failures: tuple[str, ...] = ()
+    diagnostics: SelectionDiagnostics
+
+    @field_validator("candidate_id", "family_id", "thesis_id")
+    @classmethod
+    def identifiers_must_not_be_blank(cls, value: str, info) -> str:
+        return _validate_nonblank(value, field_name=info.field_name)
+
+    @field_validator("warnings", "eligibility_failures")
+    @classmethod
+    def messages_must_be_unique_and_nonblank(
+        cls, values: tuple[str, ...], info
+    ) -> tuple[str, ...]:
+        return _validate_unique_nonblank(values, field_name=info.field_name)
+
+    @model_validator(mode="after")
+    def diagnostic_identity_and_eligibility_must_match(
+        self,
+    ) -> StrategySelectorCandidateContext:
+        if self.diagnostics.candidate_id != self.candidate_id:
+            raise ValueError("selector diagnostics must match candidate_id")
+        if self.diagnostics.eligible != self.eligible:
+            raise ValueError("selector eligibility must match diagnostics")
+        return self
+
+
+class StrategySelectorContext(FrozenResearchModel):
+    """All compact, citable discovery facts supplied to the Selector."""
+
+    campaign_id: str = Field(min_length=1)
+    discovery_spec_hash: str = Field(pattern=_HASH_PATTERN)
+    candidates: tuple[StrategySelectorCandidateContext, ...] = Field(
+        min_length=1, max_length=6
+    )
+
+    @field_validator("campaign_id")
+    @classmethod
+    def campaign_id_must_not_be_blank(cls, value: str) -> str:
+        return _validate_nonblank(value, field_name="campaign_id")
+
+    @model_validator(mode="after")
+    def candidates_must_be_unique(self) -> StrategySelectorContext:
+        candidate_ids = [candidate.candidate_id for candidate in self.candidates]
+        if len(candidate_ids) != len(set(candidate_ids)):
+            raise ValueError("selector context candidate IDs must be unique")
         return self
 
 

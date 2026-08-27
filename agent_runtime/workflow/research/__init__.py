@@ -34,6 +34,8 @@ from agent_runtime.workflow.research.models import (
     StrategyPreflightReport,
     StrategyResearchResult,
     StrategySelection,
+    StrategySelectorCandidateContext,
+    StrategySelectorContext,
     ThesisResearchResult,
     ValidationCandidate,
 )
@@ -53,6 +55,13 @@ from agent_runtime.workflow.research.preflight import (
 from agent_runtime.workflow.research.team import (
     run_strategy_researcher,
     run_thesis_researcher,
+)
+from agent_runtime.workflow.research.selection import (
+    add_selection_diagnostics,
+    build_strategy_selector_context,
+    build_validation_candidates,
+    run_strategy_selector,
+    validate_strategy_selection,
 )
 
 __all__ = [
@@ -85,6 +94,8 @@ __all__ = [
     "StrategyPreflightReport",
     "StrategyResearchResult",
     "StrategySelection",
+    "StrategySelectorCandidateContext",
+    "StrategySelectorContext",
     "ThesisResearchResult",
     "ValidationCandidate",
     "build_campaign_windows",
@@ -96,8 +107,13 @@ __all__ = [
     "run_strategy_researcher",
     "run_strategy_preflight",
     "run_thesis_researcher",
+    "add_selection_diagnostics",
+    "build_strategy_selector_context",
+    "build_validation_candidates",
+    "run_strategy_selector",
     "run_discovery_experiment",
     "synthetic_ohlcv_data",
     "validate_research_input",
     "validate_discovery_experiment_spec",
+    "validate_strategy_selection",
 ]
