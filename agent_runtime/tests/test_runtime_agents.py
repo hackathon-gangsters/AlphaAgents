@@ -2,7 +2,17 @@
 
 from __future__ import annotations
 
+import json
+from copy import deepcopy
+from inspect import signature
+from threading import RLock
+from typing import get_type_hints
+
 import pytest
+from google.antigravity import Agent
+from google.antigravity.connections.local.local_connection import callable_to_tool_proto
+from google.antigravity.tools.tool_runner import ToolRunner
+from pydantic import BaseModel
 
 from agent_runtime.config import SKILLS_DIR
 from agent_runtime.workflow import agents
@@ -11,10 +21,15 @@ from agent_runtime.workflow.agents import (
     AgentResponseValidationError,
     SubagentSpec,
     build_team_config,
+    copy_safe_custom_tool,
     run_agent,
     run_agent_with_response_model,
 )
 from agent_runtime.workflow.validation.models import InvestigatorReport
+
+
+class _IncrementRequest(BaseModel):
+    amount: int
 
 
 def test_subagent_spec_to_config_defaults_web_tools():
@@ -54,6 +69,41 @@ def test_build_team_config_derives_allowed_subagents():
 def test_build_team_config_custom_skills_paths():
     cfg = build_team_config("o", [SubagentSpec("a", "d", "i")], skills_paths=["/x"])
     assert cfg.skills_paths == ["/x"]
+
+
+async def test_copy_safe_custom_tool_preserves_a_stateful_owner_across_deepcopy():
+    class ToolOwner:
+        def __init__(self) -> None:
+            self.lock = RLock()
+            self.value = 0
+
+        def increment(self, request: _IncrementRequest) -> dict[str, int]:
+            with self.lock:
+                self.value += request.amount
+                return {"value": self.value}
+
+    owner = ToolOwner()
+    tool = copy_safe_custom_tool(owner.increment)
+    config = agents.build_direct_agent_config("tool test", custom_tools=(tool,))
+
+    copied = deepcopy(config)
+    Agent(config)
+
+    assert copied.tools[0].fn is tool.fn
+    assert tool.__name__ == "increment"
+    assert list(signature(tool).parameters) == list(
+        signature(owner.increment).parameters
+    )
+    assert get_type_hints(tool) == get_type_hints(owner.increment)
+
+    tool_schema = json.loads(callable_to_tool_proto(tool).parameters_json_schema)
+    assert tool_schema["properties"]["request"]["type"] == "object"
+    assert tool_schema["required"] == ["request"]
+
+    result = await ToolRunner(copied.tools).execute("increment", request={"amount": 3})
+
+    assert result == {"value": 3}
+    assert owner.value == 3
 
 
 async def test_run_agent_streams_and_returns_text(monkeypatch):

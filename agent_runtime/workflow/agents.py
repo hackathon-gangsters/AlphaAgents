@@ -12,10 +12,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Any, TypeVar
+from functools import wraps
+from inspect import iscoroutinefunction, signature
+from typing import Any, TypeVar, get_type_hints
 
 from google.antigravity import Agent, LocalAgentConfig, types
-from pydantic import BaseModel, ValidationError
+from google.antigravity.tools.tool_runner import ToolWithSchema
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from agent_runtime.config import SKILLS_DIR
 from agent_runtime.models import TraceEvent
@@ -39,6 +42,86 @@ class AgentResponseValidationError(ValueError):
         )
         self.attempts = attempts
         self.errors = errors
+
+
+def copy_safe_custom_tool(tool: Callable[..., Any]) -> Callable[..., Any]:
+    """Wrap a stateful tool so agent-config deep copies retain its owner.
+
+    The Antigravity ``Agent`` deep-copies its configuration.  A bound method
+    would deep-copy its owner, which fails for owners containing synchronization
+    primitives and would detach job-local state even if copying succeeded.
+    Functions are atomic under ``copy.deepcopy``; this closure therefore keeps
+    the original callable and its owner shared with the orchestrator.
+    """
+    if iscoroutinefunction(tool):
+
+        @wraps(tool)
+        async def async_tool(*args: Any, **kwargs: Any) -> Any:
+            return await tool(*args, **kwargs)
+
+        _resolve_tool_annotations(async_tool, tool)
+        return _tool_with_schema(async_tool)
+
+    @wraps(tool)
+    def sync_tool(*args: Any, **kwargs: Any) -> Any:
+        return tool(*args, **kwargs)
+
+    _resolve_tool_annotations(sync_tool, tool)
+    return _tool_with_schema(sync_tool)
+
+
+def _resolve_tool_annotations(
+    wrapper: Callable[..., Any], tool: Callable[..., Any]
+) -> None:
+    """Attach source-module annotations for SDK function-schema generation."""
+    try:
+        resolved_hints = get_type_hints(tool)
+    except (NameError, TypeError):
+        return
+
+    original_signature = signature(tool)
+    wrapper.__annotations__ = resolved_hints
+    wrapper.__signature__ = original_signature.replace(
+        parameters=[
+            parameter.replace(annotation=resolved_hints.get(name, parameter.annotation))
+            for name, parameter in original_signature.parameters.items()
+        ],
+        return_annotation=resolved_hints.get(
+            "return", original_signature.return_annotation
+        ),
+    )
+
+
+def _tool_with_schema(tool: Callable[..., Any]) -> ToolWithSchema:
+    """Attach an explicit JSON Schema instead of SDK callable inference."""
+    tool_signature = signature(tool)
+    hints = get_type_hints(tool)
+    properties: dict[str, object] = {}
+    required: list[str] = []
+    definitions: dict[str, object] = {}
+    for name, parameter in tool_signature.parameters.items():
+        if parameter.kind.name in {"VAR_POSITIONAL", "VAR_KEYWORD"}:
+            continue
+        annotation = hints.get(name, parameter.annotation)
+        parameter_schema = TypeAdapter(annotation).json_schema()
+        definitions.update(parameter_schema.pop("$defs", {}))
+        properties[name] = parameter_schema
+        if parameter.default is parameter.empty:
+            required.append(name)
+
+    schema: dict[str, object] = {
+        "type": "object",
+        "properties": properties,
+        "additionalProperties": False,
+    }
+    if required:
+        schema["required"] = required
+    if definitions:
+        schema["$defs"] = definitions
+    tool_with_schema = ToolWithSchema(tool, schema)
+    tool_with_schema.__signature__ = tool_signature
+    tool_with_schema.__annotations__ = tool.__annotations__
+    return tool_with_schema
 
 
 @dataclass(frozen=True)

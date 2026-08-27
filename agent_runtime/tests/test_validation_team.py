@@ -5,19 +5,24 @@ from __future__ import annotations
 import asyncio
 import json
 from collections import Counter
+from copy import deepcopy
 
 import pytest
+from google.antigravity import Agent
+from google.antigravity.connections.local.local_connection import callable_to_tool_proto
+from google.antigravity.tools.tool_runner import ToolRunner
 
 from agent_runtime.backtest import InMemoryHistoricalDataProvider
 from agent_runtime.tests.test_validation_experiment import _bars, _spec
 from agent_runtime.workflow import agents
+from agent_runtime.workflow.agents import build_direct_agent_config
+from agent_runtime.workflow.validation import team as validation_team
 from agent_runtime.workflow.validation.experiment import ValidationExperimentRunner
 from agent_runtime.workflow.validation.models import (
     FrozenHypothesis,
     ScalarParameter,
     ValidationVerdict,
 )
-from agent_runtime.workflow.validation import team as validation_team
 from agent_runtime.workflow.validation.team import (
     ValidationTeamContext,
     ValidationTeamStateError,
@@ -109,6 +114,53 @@ def test_investigator_tools_are_rejected_before_planner_completion():
 
     with pytest.raises(ValidationTeamStateError, match="completed validation"):
         context.calculate_rolling_performance("no-experiment")
+
+
+async def test_validation_tools_survive_agent_config_deepcopy_and_share_context():
+    context = ValidationTeamContext(
+        experiment_runner=ValidationExperimentRunner(
+            provider=InMemoryHistoricalDataProvider(_bars())
+        )
+    )
+    planner = build_validation_subagents(context)[0]
+    planner_config = build_direct_agent_config(
+        planner.instructions,
+        custom_tools=planner.custom_tools,
+    )
+
+    copied_planner_config = deepcopy(planner_config)
+    Agent(planner_config)
+    planner_schema = json.loads(
+        callable_to_tool_proto(planner.custom_tools[0]).parameters_json_schema
+    )
+    assert planner_schema["properties"]["spec"]["type"] == "object"
+    assert "ParameterVariantSpec" in planner_schema["$defs"]
+    assert "$defs" not in planner_schema["properties"]["spec"]
+    planner_result = await ToolRunner(copied_planner_config.tools).execute(
+        "run_validation_experiment",
+        spec=_spec(experiment_id="copy-safe-planner").model_dump(mode="json"),
+    )
+
+    assert planner_result["status"] == "completed"
+    assert context.has_experiment
+    assert context.experiment.experiment_id == "copy-safe-planner"
+
+    for domain in ("performance", "risk", "robustness"):
+        _, instructions, custom_tools = validation_team._investigator_inputs(
+            context, domain
+        )
+        Agent(build_direct_agent_config(instructions, custom_tools=custom_tools))
+
+    _, _, performance_tools = validation_team._investigator_inputs(
+        context, "performance"
+    )
+    attribution = await ToolRunner(list(performance_tools)).execute(
+        "calculate_attribution",
+        experiment_id=context.experiment.experiment_id,
+    )
+
+    assert attribution.analysis_id
+    assert context.experiment.evidence.performance.attribution_analyses
 
 
 async def test_investigator_reports_run_concurrently_and_retry_only_invalid_role(
@@ -268,7 +320,9 @@ async def test_validation_pipeline_emits_all_required_workflow_stages(monkeypatc
     )
 
     assert review.experiment.status == "completed"
-    stages = {(event.actor, event.name, event.text.split(";", 1)[0]) for event in emitted}
+    stages = {
+        (event.actor, event.name, event.text.split(";", 1)[0]) for event in emitted
+    }
     assert {
         ("validation_orchestrator", "planning", "started"),
         ("validation_orchestrator", "planning", "completed"),

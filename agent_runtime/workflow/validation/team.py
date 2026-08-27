@@ -17,6 +17,7 @@ from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.agents import (
     SubagentSpec,
     build_direct_agent_config,
+    copy_safe_custom_tool,
     run_agent,
     run_agent_with_response_model,
 )
@@ -274,14 +275,14 @@ def build_validation_subagents(context: ValidationTeamContext) -> list[SubagentS
             description="Plans and executes a frozen validation experiment.",
             instructions=EXPERIMENT_PLANNER_INSTRUCTIONS,
             tools=(),
-            custom_tools=(context.run_validation_experiment,),
+            custom_tools=_copy_safe_tools(context.run_validation_experiment),
         ),
         SubagentSpec(
             name="performance_investigator",
             description="Interprets performance and attribution results.",
             instructions=PERFORMANCE_INVESTIGATOR_INSTRUCTIONS,
             tools=(),
-            custom_tools=(
+            custom_tools=_copy_safe_tools(
                 context.calculate_attribution,
                 context.calculate_rolling_performance,
                 context.calculate_concentration,
@@ -292,7 +293,7 @@ def build_validation_subagents(context: ValidationTeamContext) -> list[SubagentS
             description="Interprets risk and drawdown results.",
             instructions=RISK_INVESTIGATOR_INSTRUCTIONS,
             tools=(),
-            custom_tools=(
+            custom_tools=_copy_safe_tools(
                 context.calculate_drawdown_episodes,
                 context.calculate_tail_metrics,
                 context.calculate_worst_periods,
@@ -303,7 +304,7 @@ def build_validation_subagents(context: ValidationTeamContext) -> list[SubagentS
             description="Interprets preregistered robustness results.",
             instructions=ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS,
             tools=(),
-            custom_tools=(
+            custom_tools=_copy_safe_tools(
                 context.compare_parameter_variants,
                 context.compare_subperiods,
                 context.compare_execution_assumptions,
@@ -333,7 +334,7 @@ async def run_experiment_planner(
         )
     config = build_direct_agent_config(
         EXPERIMENT_PLANNER_INSTRUCTIONS,
-        custom_tools=(context.run_validation_experiment,),
+        custom_tools=_copy_safe_tools(context.run_validation_experiment),
         hooks=TRACE_HOOKS,
     )
     base_prompt = (
@@ -530,7 +531,7 @@ def _investigator_inputs(
                 experiment, experiment_id=experiment.experiment_id
             ),
             PERFORMANCE_INVESTIGATOR_INSTRUCTIONS,
-            (
+            _copy_safe_tools(
                 context.calculate_attribution,
                 context.calculate_rolling_performance,
                 context.calculate_concentration,
@@ -540,7 +541,7 @@ def _investigator_inputs(
         return (
             build_risk_context(experiment, experiment_id=experiment.experiment_id),
             RISK_INVESTIGATOR_INSTRUCTIONS,
-            (
+            _copy_safe_tools(
                 context.calculate_drawdown_episodes,
                 context.calculate_tail_metrics,
                 context.calculate_worst_periods,
@@ -549,12 +550,17 @@ def _investigator_inputs(
     return (
         build_robustness_context(experiment, experiment_id=experiment.experiment_id),
         ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS,
-        (
+        _copy_safe_tools(
             context.compare_parameter_variants,
             context.compare_subperiods,
             context.compare_execution_assumptions,
         ),
     )
+
+
+def _copy_safe_tools(*tools):
+    """Keep job-local tool owners shared across Antigravity config copies."""
+    return tuple(copy_safe_custom_tool(tool) for tool in tools)
 
 
 def _json_payload(value: object) -> str:
@@ -588,9 +594,7 @@ async def _emit_experiment_stages(experiment: ValidationExperimentResult) -> Non
         else "unavailable"
     )
     for phase in ("acquisition", "execution"):
-        attempts = [
-            item for item in experiment.attempt_history if item.phase == phase
-        ]
+        attempts = [item for item in experiment.attempt_history if item.phase == phase]
         status = (
             "completed"
             if any(item.status == "succeeded" for item in attempts)

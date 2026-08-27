@@ -117,6 +117,14 @@ Still deliberately absent:
 
 - workflow-image networking and end-to-end Yahoo Finance verification.
 
+**Latest live verification attempt (2026-08-27):** the stateful custom-tool
+boundary now survives Antigravity configuration copying and emits the planner's
+explicit JSON Schema. A real sandbox job reached the Experiment Planner and
+began constructing its frozen specification, but Gemini returned HTTP 429 for
+the configured free-tier request quota before the planner could call the tool.
+Live workflow verification therefore remains pending available model quota; the
+remaining failure is external to the workflow image and validation contracts.
+
 Verification completed after Phase 7:
 
 - `pytest -q agent_runtime/tests` — 117 passed (one pre-existing third-party
