@@ -1,630 +1,409 @@
-# Validation Team Design
+# Validation Team
 
-**Status: target architecture.**
+**Status: current implementation.** The Validation Team is implemented under
+`agent_runtime/`. This page documents the behavior and boundaries that the code
+currently enforces, plus the files and tests to change when extending it.
 
-The Validation Team determines whether a selected hypothesis is supported by
-empirical evidence. Experiment execution is deterministic; investigator agents
-interpret the results from complementary perspectives.
+The team accepts an executable frozen hypothesis, runs one deterministic
+competition experiment, asks three constrained investigators to interpret the
+completed evidence, produces an evidence-referenced verdict, and compiles a
+frontend-ready report without adding calculations during rendering.
 
-One Validation Orchestrator owns the three validation investigators. It first
-uses deterministic code to build and execute the standard experiment, then acts
-as the Research Judge after the investigators return.
+## Start Here
 
-## Team Flow
+Read these files in order when changing the workflow:
+
+1. `agent_runtime/workflow/validation/models.py` — frozen input, specification,
+   evidence, investigator, and verdict contracts.
+2. `agent_runtime/workflow/validation/specification.py` — the standard
+   competition policy.
+3. `agent_runtime/workflow/validation/experiment.py` — snapshot acquisition,
+   backtest execution, retries, and core-evidence construction.
+4. `agent_runtime/workflow/validation/team.py` — job-local state, investigator
+   capabilities, concurrent reviews, verdict synthesis, and lifecycle traces.
+5. `agent_runtime/workflow/validation/references.py` and `report.py` — the
+   reportable evidence surface and deterministic evidence-to-view mapping.
+6. `agent_runtime/workflow/base.py` and `agent_runtime/models.py` — workflow
+   routing and the persisted result envelope.
+
+The narrowest useful regression tests are listed in [Test Map](#test-map).
+
+## Implemented Flow
 
 ```mermaid
-sequenceDiagram
-    participant H as Hypothesis Store
-    participant VO as Validation Orchestrator
-    participant SB as build_standard_experiment_spec
-    participant BT as run_validation_experiment
-    participant PI as Performance Investigator
-    participant RI as Risk Investigator
-    participant RBI as Robustness Investigator
-    participant DT as Deterministic Calculation Tools
-    participant V as Validation Verdict
-    participant RC as Report Compiler
-    participant FR as Final Report
+flowchart TB
+    J[ValidationJobRequest<br/>FrozenHypothesis + as_of_date]
 
-    H->>VO: Executable frozen hypothesis + as_of_date
-    VO->>SB: Deterministically build ExperimentSpec
-    SB->>BT: Frozen ExperimentSpec
-    BT-->>VO: Complete ValidationExperimentResult
+    subgraph VT[Validation Team]
+        S[[build_standard_experiment_spec]]
+        E[[run_validation_experiment]]
+        VE[(Frozen Spec + ValidationEvidence)]
 
-    Note over PI,RBI: Domain-specific views of frozen core evidence
-    par Performance review
-        VO->>PI: Completed result
-        PI->>DT: Optional performance calculation
-        DT-->>PI: Derived evidence ref + preview
-        PI-->>VO: Conclusions + evidence refs
-    and Risk review
-        VO->>RI: Completed result
-        RI->>DT: Optional risk calculation
-        DT-->>RI: Derived evidence ref + preview
-        RI-->>VO: Conclusions + evidence refs
-    and Robustness review
-        VO->>RBI: Completed result
-        RBI->>DT: Optional comparison calculation
-        DT-->>RBI: Derived evidence ref + preview
-        RBI-->>VO: Conclusions + evidence refs
+        P[Performance Investigator]
+        R[Risk Investigator]
+        B[Robustness Investigator]
+        IR[Validated Investigator Reports]
+        V[Validation Verdict]
+        RC[[compile_validation_report]]
+
+        S --> E --> VE
+        VE --> P
+        VE --> R
+        VE --> B
+        P --> IR
+        R --> IR
+        B --> IR
+        IR --> V
+        VE --> RC
+        IR --> RC
+        V --> RC
     end
 
-    VO->>VO: Synthesize evidence
-    VO-->>V: Final verdict
-    VO->>RC: Verdict + investigator reports
-    RC->>RC: Validate refs and select views
-    RC-->>FR: Conclusions + charts/cards/tables
+    O[JobResultEnvelope: validation_run]
+
+    J --> S
+    RC --> O
 ```
 
-The flow is intentionally simple:
+The diagram shows the main artifact flow. Inside any investigator, optional
+derived analysis follows a smaller local loop:
 
-1. The Validation Orchestrator passes the executable frozen hypothesis and
-   persisted `as_of_date` to deterministic specification construction.
-2. The standard builder freezes the test window and competition policy, then
-   `run_validation_experiment` executes the baseline, benchmark, cost stress,
-   delay stress, subperiods, and deterministic diagnostics.
-3. The orchestrator delegates the completed result to the performance, risk,
-   and robustness investigators in parallel.
-4. An investigator may call its narrow deterministic tools to create append-only
-   derived evidence over the completed result.
-5. All three investigator reports return evidence-referenced conclusions to the
-   orchestrator.
-6. The orchestrator acts as the Research Judge and produces the verdict.
-7. Deterministic report-compilation code validates the conclusion references
-   and applies fixed chart, metric-card, or table mappings.
-
-## Orchestrator and Subagents
-
-| Component | Responsibility |
-| --- | --- |
-| Validation Orchestrator | Builds and executes the standard specification, runs the three investigators, and produces the final verdict |
-| Performance Investigator | Determines where returns came from and whether they were consistent |
-| Risk Investigator | Examines losses, drawdowns, and downside behavior |
-| Robustness Investigator | Determines whether results survive reasonable changes in assumptions |
-
-The intended registry makes the tool boundary explicit:
-
-```python
-VALIDATION_SUBAGENTS = [
-    SubagentSpec(
-        name="performance_investigator",
-        description="Interprets performance and attribution results.",
-        instructions=PERFORMANCE_INVESTIGATOR_INSTRUCTIONS,
-        tools=(),
-        custom_tools=(
-            calculate_attribution,
-            calculate_rolling_performance,
-            calculate_concentration,
-        ),
-    ),
-    SubagentSpec(
-        name="risk_investigator",
-        description="Interprets risk and drawdown results.",
-        instructions=RISK_INVESTIGATOR_INSTRUCTIONS,
-        tools=(),
-        custom_tools=(
-            calculate_drawdown_episodes,
-            calculate_tail_metrics,
-            calculate_worst_periods,
-        ),
-    ),
-    SubagentSpec(
-        name="robustness_investigator",
-        description="Interprets robustness experiment results.",
-        instructions=ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS,
-        tools=(),
-        custom_tools=(
-            compare_subperiods,
-            compare_execution_assumptions,
-        ),
-    ),
-]
+```text
+ValidationEvidence
+    -> constrained deterministic calculation
+    -> append derived result to ValidationEvidence
+    -> return evidence reference + preview to the requesting investigator
+    -> cite that reference in the investigator report
 ```
 
-## Deterministic Experiment Construction
+An exhausted acquisition or execution produces structured insufficient
+evidence, skips all three investigators, and continues directly to report
+compilation with an `INSUFFICIENT_EVIDENCE` verdict. That failure branch is
+described in detail below rather than added to the overview diagram.
 
-`build_standard_experiment_spec` is ordinary Python code, not an agent or a
-tool. It accepts the executable frozen hypothesis and persisted `as_of_date`,
-then freezes one experiment before data acquisition. The compact competition
-policy uses the four complete prior calendar years, a baseline and benchmark,
-20 bps cost stress, one-day execution-delay stress, and two equal subperiods.
-It uses `$100,000`, equal weighting, next-day-open long-only fills, and 10 bps
-baseline round-trip costs. Parameter variants are intentionally absent.
+`agent_runtime.workflow.base.run_workflow()` is the in-container entrypoint. It
+keeps `analyst` as the default workflow kind and routes validation only when a
+typed `validation_request` is present. For validation jobs, conversational
+`message`, `history`, and selected skills do not define the experiment; the
+input is `ValidationJobRequest.hypothesis` plus its persisted `as_of_date`.
 
-`run_validation_experiment` executes that frozen specification and returns the
-complete result; it does not decide whether the hypothesis is supported.
+The specification builder and experiment runner are ordinary Python. Agents do
+not select dates, alter a frozen strategy, acquire data, run backtests, create
+variants, calculate metrics, or choose chart types.
 
-## Market Data and Test Window
+## Input Contract
 
-The standard builder specifies the explicit test start date, test end date, and
-date-selection rationale in every `ExperimentSpec`, together with the universe,
-benchmark, daily interval, warmup requirement, and Yahoo Finance options. It
-derives the dates as the four complete calendar years before `as_of_date`; the
-choice is frozen before data acquisition and never uses an open-ended period.
+`FrozenHypothesis` is the complete temporary handoff while the Research Team is
+not implemented. It requires:
 
-`run_validation_experiment` fetches the union of the strategy universe and
-benchmark through `yfinance` once. It normalizes and validates the response,
-records provider provenance and per-symbol coverage, calculates a deterministic
-hash of the normalized bars, and freezes the result as one job-local market-data
-snapshot. The baseline, benchmark, all preregistered variants, subperiods, and
-execution retries reuse that same snapshot. Investigators cannot fetch data.
+- identity and narrative: `hypothesis_id`, `hypothesis_version`, `thesis`, and
+  `rationale`;
+- executable strategy definition: `strategy_code`, `parameters`,
+  `signal_description`, `entry_rule`, `exit_rule`, and optional
+  `holding_period`;
+- execution constraints: `universe`, `benchmark`, `warmup_trading_days`, and
+  `max_positions`; and
+- at least one `supporting_evidence` reference.
 
-The application contract treats the test start and end dates as inclusive. The
-data adapter is responsible for converting the inclusive end date to
-`yfinance`'s exclusive `end` argument and for fetching any declared warmup
-history. Warmup observations may calculate signals but cannot create trades or
-reported returns before the test start date.
-
-Because Yahoo Finance can revise historical data, the snapshot metadata must
-include the exact request, retrieval time, installed `yfinance` version,
-coverage, warnings, and normalized-data hash. This guarantees consistent data
-across one experiment and detects later revisions; exact replay after the job
-has ended would require a separately persisted raw-data snapshot and is outside
-the first implementation.
-
-## Investigator Responsibilities, Context, and Tools
-
-| Investigator | Core context received | Follow-up tools |
-| --- | --- | --- |
-| Performance | Experiment summary, performance metrics, and compact return-series summaries | Attribution, rolling performance, and concentration |
-| Risk | Experiment summary, risk metrics, and compact drawdown summaries | Drawdown episodes, tail metrics, and worst periods |
-| Robustness | Experiment summary plus preregistered variant and subperiod results | Subperiod and execution-assumption comparisons |
-
-The experiment always provides enough core evidence for a basic report. Tools
-exist for targeted follow-up questions; an investigator does not need to call
-every tool on every run. Built-in tools remain disabled with `tools=()`, so the
-investigators cannot fetch new evidence or execute arbitrary code.
-
-Every custom tool operates only on the frozen result for one `experiment_id`.
-It may append a typed derived analysis to the investigator's evidence section,
-but it cannot modify core evidence, create strategy variants, rerun a backtest,
-or create a plot. Robustness tools compare only the variants already executed
-by `run_validation_experiment`.
-
-The current backend already implements parts of this design, including a
-deterministic backtest engine and post-backtest attribution, drawdown, cost, and
-time-stability diagnostics. See the [current backtesting](../backend/backtesting.md)
-and [analysis](../backend/analysis.md) references for exact behavior and limits.
-
-## Calculation and Tool Boundary
-
-The financial mathematics belongs to ordinary deterministic post-backtest
-functions, not directly to the agent-tool wrappers:
+Strategy source must define this parameterized entrypoint:
 
 ```python
-# calculations.py
-def compute_rolling_performance(
-    returns: Series,
-    window_days: int,
-) -> RollingPerformanceAnalysis:
+def generate_signals(data, parameters):
     ...
 ```
 
-These functions accept typed data and return typed results. They do not know
-about agents, prompts, evidence paths, or storage, and they can be unit tested
-without an LLM.
+The Pydantic model is frozen and rejects unknown fields. It validates symbols,
+finite scalar parameters, position limits, and the strategy source before a job
+can execute. `ExperimentSpec` also stores the strategy-source SHA-256 digest and
+derives `spec_hash` from canonical JSON. Contract or serialization changes can
+therefore change golden hashes and must be intentional.
 
-The investigator-facing wrapper resolves the experiment, validates constrained
-parameters, calls the calculation, appends the typed result, and returns a
-compact reference:
+`ValidationJobRequest.as_of_date` defaults to the submission date and cannot be
+in the future. Persist it with the job: it is an experiment input, not a value
+that should be recomputed during a retry.
 
-```python
-# tools.py, bound to one ValidationRunContext
-def calculate_rolling_performance(
-    experiment_id: str,
-    window_days: Literal[21, 63, 126] = 63,
-) -> ToolEvidenceResult:
-    result = context.get_completed_experiment(experiment_id)
-    analysis = compute_rolling_performance(
-        result.baseline_returns,
-        window_days,
-    )
-    evidence_ref = context.append_rolling_analysis(analysis)
-    return ToolEvidenceResult(
-        evidence_ref=evidence_ref,
-        parameters={"window_days": window_days},
-        summary=analysis.summary,
-        preview=analysis.points[:5],
-    )
-```
+## Standard Competition Policy
 
-The model never supplies raw return arrays or calculation code. Each tool:
+`build_standard_experiment_spec()` turns the frozen hypothesis and `as_of_date`
+into one `ExperimentSpec` before any data is fetched.
 
-- accepts `experiment_id` plus a small set of constrained parameters;
-- reads only a completed frozen experiment;
-- calls a shared pure calculation function;
-- records the parameters used;
-- appends rather than replaces derived evidence;
-- returns an exact evidence reference plus a compact summary and preview;
-- reuses the same deterministic result when called again with identical
-  parameters; and
-- never fetches data, runs a new backtest, writes narrative, or chooses a chart.
-
-Recommended initial signatures are:
-
-```python
-# Performance
-calculate_attribution(experiment_id, dimension="symbol")
-calculate_rolling_performance(experiment_id, window_days=63)
-calculate_concentration(experiment_id, top_n=5)
-
-# Risk
-calculate_drawdown_episodes(experiment_id, top_n=5)
-calculate_tail_metrics(experiment_id, confidence=0.95)
-calculate_worst_periods(experiment_id, window_days=21, top_n=5)
-
-# Robustness: comparisons only, never new variants
-compare_subperiods(experiment_id, metric="sharpe_ratio")
-compare_execution_assumptions(experiment_id, metric="total_return_pct")
-```
-
-Allowed dimensions, windows, confidence levels, metrics, and `top_n` ranges
-must be validated by the wrappers. Keep these tools local to the Validation
-Team rather than adding them to a global conversational tool registry.
-
-## Validation Experiment Result
-
-The experiment tool returns frozen run metadata, completed raw results for
-deterministic follow-up calculations, and one canonical `ValidationEvidence`
-object, but not a conclusion:
-
-```python
-ValidationExperimentResult:
-    experiment_id
-    hypothesis_id
-    frozen_spec
-    spec_hash
-    data_snapshot  # request/provenance/coverage/hash; bars remain job-local
-    completed_runs  # baseline, benchmark, and preregistered variants
-    evidence
-    warnings
-    attempt_history
-```
-
-Core evidence fields are frozen after experiment execution. Investigator tools
-may only append typed entries to the derived-analysis collections. Evidence is
-divided by responsibility rather than placed in one unstructured metrics
-dictionary:
-
-```python
-ValidationEvidence:
-    experiment: ExperimentSummary
-    performance: PerformanceEvidence
-    risk: RiskEvidence
-    robustness: RobustnessEvidence
-
-PerformanceEvidence:
-    metrics: PerformanceMetrics
-    cumulative_returns: list[ReturnComparisonPoint]
-    attribution_analyses: list[AttributionAnalysis]
-    rolling_analyses: list[RollingPerformanceAnalysis]
-    concentration_analyses: list[ConcentrationAnalysis]
-
-PerformanceMetrics:
-    total_return_pct
-    benchmark_return_pct
-    excess_return_pct
-    cagr_pct
-    sharpe_ratio
-    win_rate_pct
-    profit_factor
-    number_of_trades
-
-RiskEvidence:
-    metrics: RiskMetrics
-    drawdown_series: list[DrawdownPoint]
-    drawdown_analyses: list[DrawdownEpisodeAnalysis]
-    tail_analyses: list[TailAnalysis]
-    worst_period_analyses: list[WorstPeriodAnalysis]
-
-RiskMetrics:
-    annualized_volatility_pct
-    max_drawdown_pct
-    sortino_ratio
-    downside_deviation_pct
-    worst_day_pct
-
-RobustnessEvidence:
-    variants: list[VariantResult]
-    subperiods: list[SubperiodResult]
-    execution_assumptions: list[ExecutionAssumptionResult]
-    parameter_comparisons: list[VariantComparison]
-    subperiod_comparisons: list[SubperiodComparison]
-    execution_comparisons: list[ExecutionComparison]
-```
-
-The derived-analysis lists start empty. Each entry carries a deterministic
-`analysis_id`, its parameters, and its source evidence paths. The exact fields
-may grow as the deterministic experiment gains capabilities, but they should
-remain explicit Pydantic models. Typed fields are preferred over a generic
-dictionary because they validate required evidence, document units, and make
-reference paths predictable.
-
-```text
-run_validation_experiment       Investigators
-"What happened?"      →       "Why did it happen?"
-                                "What could go wrong?"
-                                "Does it survive other tests?"
-```
-
-## Context Separation
-
-The workflow stores one complete `ValidationEvidence` object. Context separation
-happens when the orchestrator constructs each investigator prompt; it does not
-require separate stores:
-
-```python
-performance_context = {
-    "experiment": evidence.experiment,
-    "performance": compact(evidence.performance),
-}
-
-risk_context = {
-    "experiment": evidence.experiment,
-    "risk": compact(evidence.risk),
-}
-
-robustness_context = {
-    "experiment": evidence.experiment,
-    "robustness": compact(evidence.robustness),
-}
-```
-
-`compact(...)` includes all relevant scalar metrics but summarizes long series
-with their reference path, row count, period, key values, and a small preview.
-The full series remains in `ValidationEvidence` for deterministic report
-rendering. Investigators should not receive hundreds of daily observations when
-a summary and representative points are sufficient.
-
-When an investigator calls a tool, the wrapper returns the new derived evidence
-reference, summary, and preview directly to that investigator. The complete
-typed analysis is appended to `ValidationEvidence` for later reference
-validation and rendering; it does not need to be copied into another
-investigator's context.
-
-Some overlap is acceptable. A deterministically calculated scalar may appear in
-more than one compact context when two investigators need it. Context boundaries
-keep responsibilities and prompt size clear; they do not require exclusive
-ownership of every number.
-
-For the first implementation, the frozen core and append-only derived evidence
-live in memory for one workflow job and are serialized inside the final
-`ValidationRunResult`. No evidence database, generic artifact registry, or
-separate persistence service is required.
-
-## Investigator Conclusions
-
-Each investigator returns a concise report containing several conclusions. A
-material conclusion must reference at least one exact field path in the
-canonical evidence object:
-
-```python
-InvestigatorReport:
-    investigator
-    conclusions
-    limitations
-
-InvestigatorConclusion:
-    conclusion_id
-    text
-    evidence_refs
-```
-
-Example:
-
-```json
-{
-  "conclusion_id": "performance_01",
-  "text": "The strategy outperformed the benchmark over the test period.",
-  "evidence_refs": [
-    "performance.metrics.total_return_pct",
-    "performance.metrics.benchmark_return_pct",
-    "performance.metrics.excess_return_pct",
-    "performance.cumulative_returns"
-  ]
-}
-```
-
-The initial implementation should validate references against an allowlist of
-known `ValidationEvidence` paths. Investigators should normally state the
-interpretation without copying exact values into prose; the report renderer
-resolves and displays the authoritative values beside the conclusion. A missing
-or unknown path makes the report invalid and uses the investigator-report retry
-policy.
-
-Tool-produced references include their constrained parameters so repeated calls
-remain deterministic and distinguishable:
-
-```text
-performance.attribution.by_symbol
-performance.rolling.window_63
-performance.concentration.top_5
-risk.drawdown_episodes.top_5
-risk.tail.confidence_95
-risk.worst_periods.window_21.top_5
-robustness.parameter_comparison.total_return_pct
-robustness.subperiod_comparison.sharpe_ratio
-robustness.execution_comparison.total_return_pct
-```
-
-Each investigator should normally return two to four conclusions. This provides
-enough detail for the verdict while limiting the evidence surface presented in
-the report.
-
-## Automatic Evidence Visualization
-
-`compile_validation_report` is deterministic code, not a subagent. It receives
-the verdict, investigator reports, and full `ValidationEvidence` after
-validation is complete. It resolves referenced paths through a fixed mapping:
-
-| Evidence path | Presentation |
+| Setting | Current policy |
 | --- | --- |
-| `performance.metrics.*` | Metric card |
-| `performance.cumulative_returns` | Strategy-versus-benchmark line chart |
-| `performance.attribution.*` | Attribution bar chart or table |
-| `performance.rolling.*` | Rolling-performance line chart |
-| `performance.concentration.*` | Ranked concentration bars |
-| `risk.metrics.*` | Metric card |
-| `risk.drawdown_series` | Underwater area chart |
-| `risk.drawdown_episodes.*` | Episode table |
-| `risk.tail.*` | Tail-risk metric cards |
-| `risk.worst_periods.*` | Ranked bars or compact table |
-| `robustness.variants` | Variant-comparison bar chart |
-| `robustness.subperiods` | Subperiod comparison table or bars |
-| `robustness.parameter_comparison.*` | Comparison bars or heatmap |
-| `robustness.subperiod_comparison.*` | Comparison bars or table |
-| `robustness.execution_comparison.*` | Comparison bars |
+| Test window | Four complete calendar years preceding `as_of_date` |
+| Subperiods | First and second two-year halves of that window |
+| Initial capital | `$100,000` |
+| Position sizing | Equal weight, limited by hypothesis `max_positions` |
+| Fill timing | Next trading day open |
+| Direction | Long only |
+| Baseline round-trip cost | 10 bps, split between entry and exit |
+| Cost stress | 20 bps round trip |
+| Delay stress | One additional trading day |
+| Benchmark | The frozen hypothesis benchmark, run as buy-and-hold |
+| Data semantics | Daily, adjusted Yahoo Finance bars, explicit inclusive dates |
+| Parameter variants | None in the standard builder |
 
-The compiler resolves every unique evidence reference cited by an investigator
-conclusion and renders it with this mapping. Repeated references are rendered
-once and retain all citing `conclusion_id` values, together with the
-`evidence_ref` and `experiment_id`, so the user can trace each view back to the
-validated run. The compiler does not rank conclusions or select a standard
-visual for an investigator.
+The contracts and runner support preregistered parameter variants, but the
+standard policy deliberately creates none. Adding variants that can affect a
+verdict belongs in `specification.py`; investigators must never create a new
+variant after seeing results.
 
-The compiler only presents existing evidence. It cannot calculate new metrics,
-alter evidence data, reinterpret the strategy, or influence the validation
-verdict.
+## Data and Backtest Boundary
 
-## MVP Implementation Order
+`ValidationExperimentRunner` requests the union of the strategy universe and
+benchmark once through `HistoricalDataProvider`. Production uses
+`YFinanceDataProvider`; tests use `InMemoryHistoricalDataProvider`.
 
-For the repository-specific migration sequence, source-code reading order, and
-acceptance criteria, see the
-[Validation Team implementation plan](validation-team-implementation-plan.md).
+The adapter:
 
-Keep the existing backtest engine focused on calculation. It should continue to
-return its typed result without knowing about investigator contexts, evidence
-references, or report views. Build the first validation slice in this order:
+- converts the contract's inclusive end date to Yahoo Finance's exclusive end
+  argument;
+- includes declared warmup history for signal calculation;
+- normalizes symbols, dates, OHLC, adjusted close, and volume into immutable
+  `MarketBar` rows;
+- records the exact request, retrieval time, installed provider version,
+  per-symbol coverage, warnings, and a canonical data hash; and
+- rejects a snapshot that does not cover every strategy and benchmark symbol
+  in the test window.
 
-1. Add the `ValidationEvidence` and investigator-report models.
-2. Extract or reuse pure post-backtest calculations in `calculations.py` and
-   cover them with deterministic unit tests.
-3. Implement `run_validation_experiment` as an adapter that runs the existing
-   backtest, benchmark, and preregistered variants, then fills the three evidence
-   sections with mandatory core evidence.
-4. Add a job-local `ValidationRunContext` and the constrained wrappers in
-   `tools.py`; verify that identical calls reuse the same derived analysis.
-5. Add the three `compact(...)` context builders and test that they omit full
-   daily series while retaining exact reference paths.
-6. Run the investigators and validate their conclusion references against the
-   path allowlist.
-7. Implement the fixed evidence-to-view mapping and render the compiled report.
-8. Serialize the complete `ValidationRunResult` through the existing job result
-   boundary.
+Every baseline, benchmark, cost stress, delay stress, subperiod, parameter
+variant, and execution retry uses that same in-memory snapshot. The persisted
+result contains snapshot metadata and the data hash, not the raw bars. It can
+therefore detect provider revisions but cannot replay a completed job exactly
+after Yahoo changes its history.
 
-A minimal module layout is sufficient:
+The runtime-owned engine lives in `agent_runtime/backtest/` and imports nothing
+from `alpha_agents`. The strategy sandbox applies static look-ahead checks,
+executes `generate_signals(data, parameters)` under time and process-memory
+limits, and checks prefix invariance. The engine simulates orders on each
+symbol's own next trading date, includes terminal liquidation fees, and returns
+explicit equity, return, drawdown, portfolio-value, trade, warning, and metric
+contracts.
+
+## Evidence and Investigator Boundaries
+
+Completed execution creates one frozen `ValidationEvidence` object:
 
 ```text
-agent_runtime/workflow/validation/
-    models.py
-    experiment.py
-    calculations.py
-    tools.py
-    contexts.py
-    report.py
+ValidationEvidence
+├── experiment   identity, dates, hashes, warnings, and limitations
+├── performance  metrics, cumulative returns, and derived analyses
+├── risk         metrics, drawdown series, and derived analyses
+└── robustness   variants, subperiods, execution assumptions, and comparisons
 ```
 
-Do not add an evidence database, generic artifact registry, arbitrary Python
-execution, or investigator-owned charting. Implement and test one narrow
-calculation wrapper at a time.
+`ValidationRunContext` copies the completed result into job-local state, keeps
+core evidence immutable, and allows only typed derived analyses to be appended.
+An `analysis_id` hashes the calculation name, experiment ID, specification
+hash, constrained parameters, and source evidence paths. Repeating an identical
+calculation reuses the existing analysis.
 
-## Confirmatory and Exploratory Boundaries
+The investigators run concurrently and receive compact, domain-specific prompt
+contexts. Scalar metrics remain intact; long series are represented by their
+canonical path, period, row count, extrema, and bounded preview. Full data stays
+in the workflow result for calculations and report compilation.
 
-All strategy variants that can affect the validation verdict must be declared
-in the frozen `ExperimentSpec` and executed by `run_validation_experiment`. The
-Robustness Investigator may compare those completed variants in different ways,
-but it cannot generate a new variant after seeing the results.
+| Investigator | Available job-bound tools |
+| --- | --- |
+| Performance | Attribution by symbol, rolling performance for 21/63/126 days, concentration by `top_n` |
+| Risk | Drawdown episodes, tail metrics at 90/95/99%, worst 5/21/63-day periods |
+| Robustness | Compare the frozen subperiods and execution assumptions |
 
-If an unplanned test materially constrains an investigator's interpretation,
-the investigator records that gap as a limitation. Running any new test creates
-a new experiment ID and is labelled exploratory; it cannot upgrade the verdict
-of the original confirmatory experiment.
+The tool implementation also supports comparison of preregistered parameter
+variants, but that method is not exposed to the current Robustness Investigator
+because the standard specification does not create parameter variants.
 
-## Failure and Retry Policy
+Built-in agent tools are disabled. A tool accepts only `experiment_id` and a
+small constrained parameter set; it cannot accept raw arrays or source code,
+fetch data, invoke the engine, mutate core evidence, write narrative, or create
+a plot.
 
-Retries are bounded so transient failures do not make the workflow brittle and
-repeated attempts cannot silently tune the strategy to observed results.
+Each investigator returns exactly two to four typed conclusions with canonical
+evidence paths. `references.py` permits shared experiment metadata plus only the
+investigator's domain paths and derived paths actually registered in the
+current experiment. Unknown, cross-domain, and cross-experiment references are
+rejected.
 
-| Stage | Retry behavior | Constraint |
-| --- | --- | --- |
-| Experiment execution | Allow the initial attempt plus two retries for transient infrastructure, data-access, or timeout failures | Every retry uses the same experiment ID and `spec_hash`; the frozen specification cannot change |
-| Investigator calculation | Return a structured error for invalid parameters; retry a transient calculation failure once | The core result is unchanged; the investigator may continue with core evidence and record the missing analysis as a limitation |
-| Investigator report | Retry an individual investigator once if it fails or returns an invalid report | Conclusions must reference allowed paths in the completed `ValidationEvidence`; the experiment is not rerun |
+Derived evidence does not feed the verdict as a separate opinion or fourth
+input. A calculation returns its path and compact preview to the investigator
+that requested it. That investigator interprets it and may cite the path in a
+conclusion. Verdict synthesis receives the three validated reports and the path
+names cited by those reports; the report compiler later resolves those paths
+against core and derived evidence to build the displayed views.
 
-`run_validation_experiment` must be idempotent for an experiment ID and
-`spec_hash`, and every attempt must be recorded in `attempt_history`. Invalid
-executable hypotheses are rejected at the input boundary; the standard builder
-does not guess or repair missing strategy details.
+## Verdict and Report Compilation
 
-The test window is a deterministic experiment setting rather than a hypothesis
-detail. It is selected from the persisted `as_of_date` before market data or
-backtest results are observed and its rationale is preserved in the frozen
-specification.
-
-The orchestrator starts the investigators only after it receives a valid,
-complete `ValidationExperimentResult`. If execution fails after the retry
-budget is exhausted, it skips the investigators and returns
-`INSUFFICIENT EVIDENCE` with the failure reason and attempt history.
-
-## Validation Verdict
-
-The Validation Orchestrator acts as the Research Judge after the deterministic
-experiment and all three investigators have returned successfully. It does not
-search for new evidence or modify the strategy. It evaluates the completed
-experiment and returns one of four outcomes:
+The verdict agent sees the three validated investigator reports and their cited
+paths, not the raw daily series. It returns one of:
 
 ```text
 SUPPORTED
 MIXED
-NOT SUPPORTED
-INSUFFICIENT EVIDENCE
+NOT_SUPPORTED
+INSUFFICIENT_EVIDENCE
 ```
 
-The verdict includes its reasoning, important limitations, and references to
-the investigator conclusions and evidence it used. The verdict cannot cite an
-unreferenced narrative claim.
+A completed verdict must cite returned conclusion IDs and evidence already
+cited by those conclusions. It cannot introduce an unsupported claim or a path
+from another experiment.
 
-## Final Report
+`compile_validation_report()` is deterministic lookup and presentation code.
+It preserves investigator and verdict text, resolves each unique cited path
+once, links the resulting view to every citing conclusion, and uses a fixed
+renderer mapping:
 
-The final report should present the complete research chain:
+| Evidence | View |
+| --- | --- |
+| Scalar experiment, performance, and risk fields | Metric card |
+| Cumulative or rolling returns | Line chart |
+| Drawdown series | Area chart |
+| Attribution, concentration, worst periods, and robustness comparisons | Bar chart |
+| Drawdown episodes, subperiod data, warnings, and limitations | Table |
+| Tail analysis | Metric card |
 
-1. Research question
-2. Executive summary
-3. Key analyst findings
-4. Investment thesis
-5. Strategy tested
-6. Backtest results
-7. Performance analysis
-8. Risk analysis
-9. Robustness analysis
-10. Research verdict
-11. Limitations
+The compiler never calculates a missing value, rewrites conclusions, ranks
+claims, or lets an agent supply a chart specification. Its output is a frozen
+`CompiledValidationReport` whose views exactly cover the evidence references in
+the investigator conclusions.
 
-Performance, risk, and robustness sections combine the investigators'
-conclusions with automatically selected charts, metric cards, or tables for
-their cited evidence. Repeated evidence paths are rendered once with links to
-every conclusion that cited them.
+## Failure, Retry, and Idempotency Rules
 
-The complete workflow result is intentionally self-contained:
+| Boundary | Current behavior |
+| --- | --- |
+| Market-data acquisition | Up to `VALIDATION_ACQUISITION_MAX_ATTEMPTS` attempts; default 3; retries only transient provider errors |
+| Experiment execution | Up to 3 attempts; retries only transient execution errors and reuses the same frozen snapshot |
+| Investigator response | One repair after an invocation, JSON-schema, role, or evidence-reference failure; only that investigator reruns |
+| Verdict response | One repair after an invocation, schema, conclusion-reference, or evidence-reference failure |
 
-```python
-ValidationRunResult:
-    experiment: ValidationExperimentResult
-    investigator_reports: list[InvestigatorReport]
-    verdict: ValidationVerdict
-    report: CompiledValidationReport
-```
+The runner caches by `experiment_id` inside one job-local runner. Repeating the
+same ID and `spec_hash` returns the cached result; reusing the ID with a
+different hash raises `ExperimentIdentityError`.
 
-Because `ValidationExperimentResult` already contains the canonical evidence,
-the first implementation serializes this object with the job result instead of
-building a separate evidence persistence layer.
+If acquisition or execution cannot complete, the result is
+`insufficient_evidence`. It contains the frozen specification, structured
+failure, warnings, and attempt history, but no partial completed runs or core
+evidence. Investigators are skipped, the verdict is
+`INSUFFICIENT_EVIDENCE`, and the compiled report has no evidence views.
 
-Every conclusion should be traceable through:
+## Runtime, Persistence, and Isolation
+
+`JobSpec.workflow_kind` selects `analyst` or `validation`; `analyst` remains the
+backward-compatible default. `run_workflow()` returns schema version `1` of a
+discriminated `JobResultEnvelope`:
 
 ```text
-Source Data → Evidence → Thesis → Strategy → Experiment
-            → Backtest Result → Core ValidationEvidence
-            → Optional Deterministic Calculation → Derived Evidence Ref
-            → Investigator Conclusion → Validation Verdict
-            → Automatically Selected View → Final Report
+analyst_text   -> AnalystTextResult
+validation_run -> ValidationRunResult
 ```
+
+`ValidationRunResult` is self-contained: it carries the frozen experiment and
+canonical evidence, all investigator reports, the verdict, and the compiled
+report. The worker serializes the envelope as JSON, base64-encodes it across the
+sandbox stdout boundary, validates it on decode, and stores the typed result in
+`JobRecord`. Old persisted analyst strings are upgraded to an analyst envelope
+when read.
+
+Each job runs in a fresh workflow container. The sandbox receives bounded Yahoo
+timeout/retry settings and the configured workflow network, but not Redis or
+Docker credentials. Validation lifecycle traces cover specification,
+acquisition, execution, each investigator, verdict, and report completion.
+
+## Code Map
+
+| File or package | Owns | Change it when |
+| --- | --- | --- |
+| `agent_runtime/workflow/validation/models.py` | Frozen validation contracts and cross-field invariants | Adding or changing any hypothesis, spec, evidence, report, or verdict field |
+| `agent_runtime/workflow/validation/specification.py` | Standard dated competition policy | Changing default windows, costs, delays, portfolio rules, or preregistered variants |
+| `agent_runtime/backtest/contracts.py` | Provider-independent market-data request | Changing market-data semantics |
+| `agent_runtime/backtest/data.py` | Yahoo/in-memory providers, normalization, coverage, and data hashing | Changing acquisition or snapshot provenance |
+| `agent_runtime/backtest/sandbox.py` | Strategy validation and isolated signal execution | Changing the executable strategy contract or safety checks |
+| `agent_runtime/backtest/engine.py` and `metrics.py` | Deterministic simulation and numerical results | Changing fills, accounting, or core backtest mathematics |
+| `agent_runtime/workflow/validation/experiment.py` | Spec validation, one-snapshot runs, retries, idempotency, and core evidence | Adding a run kind or mapping engine output into evidence |
+| `agent_runtime/workflow/validation/calculations.py` | Pure derived calculations | Adding financial analysis with no agent or storage concerns |
+| `agent_runtime/workflow/validation/context.py` and `tools.py` | Append-only job state and constrained wrappers | Registering a new derived analysis or agent tool |
+| `agent_runtime/workflow/validation/contexts.py` | Compact investigator payloads | Changing what an investigator sees |
+| `agent_runtime/workflow/validation/references.py` | Public reportable paths and domain authorization | Making new evidence citable |
+| `agent_runtime/workflow/validation/prompts.py` and `team.py` | Agent instructions, capabilities, sequencing, repairs, and traces | Changing investigator or verdict behavior |
+| `agent_runtime/workflow/validation/report.py` | Fixed path resolution and view selection | Making citable evidence renderable |
+| `agent_runtime/workflow/validation/results.py` | Self-contained final validation result | Changing final artifact composition |
+| `agent_runtime/models.py` and `workflow/base.py` | API/job input, routing, and result envelope | Changing the external workflow contract |
+| `agent_runtime/sandbox_runner.py` and `workflow_runner.py` | Container isolation and result transport | Changing runtime controls or the process boundary |
+
+## Safe Extension Sequences
+
+When adding a new deterministic investigator analysis:
+
+1. Add explicit frozen result models in `models.py`.
+2. Implement and unit-test the pure mathematics in `calculations.py`.
+3. Add append/reuse support in `context.py`.
+4. Add a constrained wrapper in `tools.py` and expose it only to its owning
+   investigator in `team.py`.
+5. Compact it for prompts in `contexts.py`.
+6. Register its canonical evidence path in `references.py`.
+7. Add lookup and a fixed view type in `report.py`.
+8. Test calculation, reuse identity, role isolation, reference validation, and
+   deterministic compilation.
+
+When adding a verdict-affecting experiment variant:
+
+1. Add or reuse a frozen variant contract in `models.py`.
+2. Preregister it in `specification.py`; do not let an investigator create it.
+3. Execute it from the existing snapshot in `experiment.py`.
+4. Map it into core robustness evidence.
+5. Add a pure comparison and constrained tool only if investigators need a
+   derived comparison.
+6. Update reference registration, rendering, fixtures, golden hashes, and
+   experiment tests together.
+
+When changing a serialized contract, update the Python Pydantic models, runtime
+transport tests, frontend TypeScript types, fixtures, and any canonical hash
+expectations in the same change.
+
+## Test Map
+
+| Concern | Primary tests |
+| --- | --- |
+| Frozen models, canonical hashes, standard spec, and Antigravity tool schema | `agent_runtime/tests/test_validation_models.py` |
+| Market normalization, strategy safety, fills, accounting, and metrics | `agent_runtime/tests/test_backtest_engine.py` |
+| One-snapshot experiment execution, variants, retries, and idempotency | `agent_runtime/tests/test_validation_experiment.py` |
+| Derived calculations, append-only state, and deterministic reuse IDs | `agent_runtime/tests/test_validation_context.py` |
+| Compact prompts and role-specific evidence paths | `agent_runtime/tests/test_validation_contexts.py` |
+| Concurrent investigators, tool isolation, repairs, verdicts, and traces | `agent_runtime/tests/test_validation_team.py` |
+| Evidence resolution and deterministic report views | `agent_runtime/tests/test_validation_report.py` |
+| Job routing and complete result preservation | `agent_runtime/tests/test_runtime_validation_routing.py` |
+| Sandbox envelope transport | `agent_runtime/tests/test_runtime_sandbox_runner.py` and `test_runtime_workflow_runner.py` |
+| Opt-in real Yahoo boundary | `agent_runtime/tests/test_validation_network_smoke.py` |
+
+Run the offline runtime suite with:
+
+```bash
+uv run pytest -q agent_runtime/tests
+```
+
+The live Yahoo test is intentionally opt-in because provider availability and
+history are external state:
+
+```bash
+RUN_VALIDATION_NETWORK_SMOKE=1 uv run pytest -q \
+  agent_runtime/tests/test_validation_network_smoke.py
+```
+
+An end-to-end workflow-image run additionally needs Docker, the configured
+runtime stack/network, valid model credentials, and available model quota.
+
+## Known Integration Gaps and Non-goals
+
+- The Research Team and Hypothesis Store are not implemented. Validation jobs
+  accept `FrozenHypothesis` directly.
+- `frontend/src/pages/admin/ValidationSubmission.tsx` currently omits required
+  `FrozenHypothesis` fields `strategy_code`, `warmup_trading_days`, and
+  `max_positions`; until those contracts are aligned, submit validation jobs
+  through a client that sends the complete Python schema.
+- Raw normalized bars are job-local and are not persisted for exact historical
+  replay.
+- There is no generic evidence database or artifact registry; canonical
+  evidence is stored inside `ValidationRunResult`.
+- Investigators cannot run exploratory variants, arbitrary Python, external
+  data tools, or model-authored chart specifications.
+- Yahoo availability and model quota remain operational dependencies for a
+  live end-to-end job; the ordinary test suite uses deterministic in-memory
+  data and mocked agent responses.

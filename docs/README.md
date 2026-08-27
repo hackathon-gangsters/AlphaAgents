@@ -10,7 +10,7 @@ multi-agent design. Code and tests are the source of truth for current behavior.
 | What is Alpha Agents and what can I do with it now? | [Product guide](product-guide.md) |
 | How does the current backend work? | [Backend architecture](backend/architecture.md) |
 | How are durable Antigravity jobs executed? | [Agent runtime](agent-runtime.md) |
-| What is the intended full multi-agent research system? | [Target research architecture](design/README.md) |
+| How do the current and target research teams fit together? | [Research organization architecture](design/README.md) |
 | How do I run and test the project? | [Operations](backend/operations.md) |
 
 ## Current Implementation Reference
@@ -25,14 +25,14 @@ The [`backend/`](backend/README.md) pages describe behavior implemented under
 - [Post-backtest analysis](backend/analysis.md)
 - [Tool contracts](backend/tools.md)
 
-## Target Design
+## Team Design and Implementation Guides
 
-The [`design/`](design/README.md) pages describe the intended research
-organization:
+The [`design/`](design/README.md) pages describe the research organization and
+state the implementation status of each team:
 
 - [Analyst Team](design/analyst-team.md)
 - [Research Team](design/research-team.md)
-- [Validation Team](design/validation-team.md)
+- [Validation Team current implementation](design/validation-team.md)
 
 ## Status Convention
 

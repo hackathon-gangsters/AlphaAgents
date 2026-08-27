@@ -258,4 +258,4 @@ Start with the [documentation index](docs/README.md):
 - [Product guide](docs/product-guide.md) — current user workflows and boundaries.
 - [Current backend architecture](docs/backend/architecture.md) — implemented request, data, backtest, and analysis flows.
 - [Agent runtime](docs/agent-runtime.md) — durable job execution and the currently implemented analyst team.
-- [Target research architecture](docs/design/README.md) — planned five-analyst, research, and validation teams.
+- [Research organization architecture](docs/design/README.md) — current and target analyst, research, and validation teams.

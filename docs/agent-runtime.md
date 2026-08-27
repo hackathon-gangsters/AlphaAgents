@@ -6,10 +6,15 @@
 jobs. It powers the frontend's `/admin` pages and is separate from the main
 chat, strategy, and backtest path in `alpha_agents/`.
 
-## Team Skeleton
+## Available Workflows
 
-The runtime currently configures one lead trading-analyst Research Planner and
-three subagents:
+The runtime routes typed jobs to either the Analyst Team or Validation Team.
+`analyst` remains the default for existing clients.
+
+### Analyst workflow
+
+The Analyst Team configures one lead trading-analyst Research Planner and three
+subagents:
 
 | Agent | Current responsibility |
 | --- | --- |
@@ -21,13 +26,28 @@ The Research Planner delegates only to analysts relevant to the request and
 synthesizes their findings. Market-only requests receive a market-regime report;
 broad requests can combine all three analysts. Standalone sentiment, macro, and
 the remaining target-team capabilities are part of the
-[target research architecture](design/README.md), but are not all registered in
-the runtime today.
+[research organization architecture](design/README.md), but are not all
+registered in the runtime today.
 
-The workflow module also has empty Research Team and Validation Team registries
-ready for their future subagents. They are not yet connected to the live job
-path: `run_team()` continues to run only the Analyst Team and return its plain
-text response.
+`run_team()` returns this workflow's narrative response in an `analyst_text`
+result envelope.
+
+### Validation workflow
+
+Validation jobs supply a typed executable frozen hypothesis and persisted
+`as_of_date`. Deterministic code builds a standard four-year experiment,
+downloads and freezes one Yahoo Finance snapshot, and runs the baseline,
+benchmark, cost stress, delay stress, and two subperiods. Performance, risk,
+and robustness investigators then review compact domain-specific evidence in
+parallel. A verdict agent produces a constrained judgment and deterministic
+code resolves cited evidence paths into report views.
+
+The returned `validation_run` envelope contains the complete experiment,
+canonical evidence, three investigator reports, verdict, and compiled report.
+See the [Validation Team code and design guide](design/validation-team.md) for
+contracts, invariants, source files, tests, and known integration gaps. The
+Research Team remains unimplemented, so it does not yet generate the frozen
+hypothesis upstream.
 
 ## Execution Flow
 
@@ -38,15 +58,15 @@ sequenceDiagram
     participant Store as Redis job store
     participant I as Inngest
     participant D as Docker sandbox
-    participant A as Antigravity team
+    participant W as Selected workflow
 
     UI->>API: POST /jobs
     API->>Store: save queued job
     API->>I: agent/job.submitted
     API-->>UI: job_id
     I->>D: start per-job container
-    D->>A: run analyst workflow
-    A-->>API: stream trace events
+    D->>W: run analyst or validation workflow
+    W-->>API: stream trace events
     D-->>I: encoded result
     I->>Store: save succeeded or failed result
     UI->>API: GET /jobs/{id} or trace stream
@@ -75,6 +95,8 @@ not receive direct Redis access.
   and trace system of record.
 - Each workflow runs in a fresh Docker container with a timeout and concurrency
   limit.
+- Validation sandboxes receive the configured workflow network and bounded
+  Yahoo timeout/retry controls, but no Redis or Docker credentials.
 - Skills under `skills/` are mounted read-only into the runtime service.
 - The runtime is experimental and is not yet the execution engine behind the
   main research workspace.

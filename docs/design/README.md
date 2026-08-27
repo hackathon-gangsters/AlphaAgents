@@ -1,45 +1,17 @@
-# Target Research Architecture
+# Research Organization Architecture
 
-**Status: target architecture.** These pages describe the intended complete
-multi-agent research organization. They are a design direction, not a claim
-that every agent and data integration is implemented today.
+**Status: mixed current and target architecture.** This directory describes the
+intended complete multi-agent research organization. Each team page states
+whether its behavior is implemented or still a design target; do not infer
+implementation status from the top-level organization diagram alone.
 
-**Implementation progress (2026-08-27):** Validation Team Phases 0–7 are
-complete, and Phase 8's code and offline verification are in place pending a
-live workflow-image smoke run. `agent_runtime` now has frozen hypothesis and
-experiment-spec contracts, canonical specification hashing, an offline Antigravity custom-tool
-contract spike, typed investigator-response parsing with one repair attempt,
-and an `analyst`/`validation` workflow selector that defaults to `analyst`.
-It also has a runtime-owned deterministic backtest package with immutable
-engine and market-data contracts, a parameterized and look-ahead-guarded
-strategy sandbox, normalized/hashable Yahoo snapshots, and an in-memory test
-provider. It also has deterministic standard-spec construction that converts an
-executable frozen hypothesis and persisted `as_of_date` into one fixed
-competition experiment. The runner acquires one snapshot for the baseline,
-benchmark, cost and delay stresses, and two subperiods; records provenance and
-attempts; caches idempotent results; and returns immutable core performance,
-risk, and robustness evidence. It also has
-job-local, append-only derived evidence with deterministic reuse IDs and nine
-constrained calculations: attribution, rolling performance, concentration,
-drawdown episodes, tail metrics, worst periods, and the three preregistered
-variant comparisons. It now also creates separate compact performance, risk,
-and robustness investigator contexts that retain scalar metrics and bounded
-series summaries, and validates report references against role-specific,
-experiment-bound core and registered derived evidence paths. It now has a
-job-local Validation Team with role-specific investigator tools, concurrent
-compact-context reviews, one repair per invalid investigator response, and a
-typed verdict constrained to investigator
-conclusions and valid evidence paths. It also has a deterministic report
-compiler that resolves every cited canonical evidence reference into one fixed,
-traceable render view without adding calculations or changing investigator or
-verdict text. Validation jobs now accept typed frozen hypotheses, return a
-versioned result envelope containing the complete compiled report and canonical
-evidence, and retain existing analyst text jobs. The workflow-image build pins
-and verifies `yfinance`; the isolated sandbox network permits Yahoo HTTPS but
-not Redis access, and validation traces include specification, acquisition, execution,
-each investigator, verdict, and report completion. The detailed status and
-handoff are in the
-[Validation Team implementation plan](validation-team-implementation-plan.md).
+The Validation Team is implemented under `agent_runtime/` and its page is the
+maintained code and design guide. The Research Team is still a target, so
+validation jobs currently receive a typed executable hypothesis directly. The
+Analyst Team page describes the larger target roster; the durable runtime
+currently registers only its market, news/sentiment, and fundamental roles.
+See [Validation Team](validation-team.md) for the runtime flow, invariants,
+module map, tests, and extension points.
 
 The current application already provides market-data exploration, strategy
 generation, deterministic backtesting, and post-backtest analysis. The durable
@@ -174,14 +146,11 @@ with incomplete results.
 
 ## Team Documentation
 
-| Team | Responsibility | Detailed design |
-| --- | --- | --- |
-| Analyst Team | Retrieve, calculate, and structure source evidence | [Analyst Team](analyst-team.md) |
-| Research Team | Form theses and freeze testable strategy hypotheses | [Research Team](research-team.md) |
-| Validation Team | Execute experiments and evaluate performance, risk, and robustness | [Validation Team](validation-team.md) |
-
-The file-by-file migration and delivery sequence for the Validation Team is in
-the [Validation Team implementation plan](validation-team-implementation-plan.md).
+| Team | Status | Responsibility | Documentation |
+| --- | --- | --- | --- |
+| Analyst Team | Partially implemented | Retrieve, calculate, and structure source evidence | [Analyst Team](analyst-team.md) |
+| Research Team | Target | Form theses and freeze testable strategy hypotheses | [Research Team](research-team.md) |
+| Validation Team | Implemented in `agent_runtime` | Execute experiments and evaluate performance, risk, and robustness | [Validation Team](validation-team.md) |
 
 ## Shared Artifacts
 
