@@ -7,7 +7,7 @@ currently enforces, plus the files and tests to change when extending it.
 The team accepts an executable frozen hypothesis, runs one deterministic
 competition experiment, asks three constrained investigators to interpret the
 completed evidence, produces an evidence-referenced verdict, and compiles a
-frontend-ready report without adding calculations during rendering.
+renderer-ready report payload without adding calculations during rendering.
 
 The implemented [Research Team](research-team.md) can call this pipeline for up
 to two discovery-selected finalists. It freezes the selected configuration as
@@ -42,7 +42,7 @@ flowchart TB
 
     subgraph VT[Validation Team]
         S[[build_standard_experiment_spec]]
-        E[[run_validation_experiment]]
+        E[[ValidationExperimentRunner.run]]
         VE[(Frozen Spec + ValidationEvidence)]
 
         P[Performance Investigator]
@@ -88,10 +88,12 @@ compilation with an `INSUFFICIENT_EVIDENCE` verdict. That failure branch is
 described in detail below rather than added to the overview diagram.
 
 `agent_runtime.workflow.base.run_workflow()` is the in-container entrypoint. It
-keeps `analyst` as the default workflow kind and routes validation only when a
-typed `validation_request` is present. For validation jobs, conversational
-`message`, `history`, and selected skills do not define the experiment; the
-input is `ValidationJobRequest.hypothesis` plus its persisted `as_of_date`.
+keeps `analyst` as the default workflow kind. A Validation job must set
+`workflow_kind="validation"` and carry the matching typed `validation_request`;
+`JobSpec` rejects missing or mismatched typed requests. For Validation jobs,
+conversational `message`, `history`, and selected skills do not define the
+experiment; the input is `ValidationJobRequest.hypothesis` plus its persisted
+`as_of_date`.
 
 The specification builder and experiment runner are ordinary Python. Agents do
 not select dates, alter a frozen strategy, acquire data, run backtests, create
@@ -159,8 +161,11 @@ investigators must never create one after seeing results.
 ## Data and Backtest Boundary
 
 `ValidationExperimentRunner` requests the union of the strategy universe and
-benchmark once through `HistoricalDataProvider`. Production uses
-`YFinanceDataProvider`; tests use `InMemoryHistoricalDataProvider`.
+benchmark through `HistoricalDataProvider`. An acquisition attempt makes one
+provider request; transient failures may cause another attempt, but every
+completed experiment retains and reuses only the single successful snapshot.
+Production uses `YFinanceDataProvider`; tests use
+`InMemoryHistoricalDataProvider`.
 
 The adapter:
 
@@ -283,9 +288,12 @@ the investigator conclusions.
 | Investigator response | One repair after an invocation, JSON-schema, role, or evidence-reference failure; only that investigator reruns |
 | Verdict response | One repair after an invocation, schema, conclusion-reference, or evidence-reference failure |
 
-The runner caches by `experiment_id` inside one job-local runner. Repeating the
-same ID and `spec_hash` returns the cached result; reusing the ID with a
-different hash raises `ExperimentIdentityError`.
+The workflow creates one job-local `ValidationExperimentRunner`, which caches
+by `experiment_id`. Repeating the same ID and `spec_hash` on that runner returns
+the cached result; reusing the ID with a different hash raises
+`ExperimentIdentityError`. The convenience function
+`run_validation_experiment()` instead wraps a module-level default runner and
+is not the execution path used by `run_validation_pipeline()`.
 
 If acquisition or execution cannot complete, the result is
 `insufficient_evidence`. It contains the frozen specification, structured
@@ -337,6 +345,8 @@ acquisition, execution, each investigator, verdict, and report completion.
 | `agent_runtime/workflow/validation/results.py` | Self-contained final validation result | Changing final artifact composition |
 | `agent_runtime/models.py` and `workflow/base.py` | API/job input, routing, and result envelope | Changing the external workflow contract |
 | `agent_runtime/sandbox_runner.py` and `workflow_runner.py` | Container isolation and result transport | Changing runtime controls or the process boundary |
+| `frontend/src/api/runtimeTypes.ts` and `runtimeClient.ts` | Browser copies of runtime requests and result envelopes | Keeping frontend types and submissions aligned with serialized Python contracts |
+| `frontend/src/pages/admin/ValidationSubmission.tsx` and `AdminJobDetail.tsx` | Direct Validation form and current result inspector | Changing browser submission or rendering support |
 
 ## Safe Extension Sequences
 
@@ -404,13 +414,20 @@ runtime stack/network, valid model credentials, and available model quota.
 
 - The narrative Analyst workflow does not yet construct `ResearchTeamInput`;
   typed Research campaigns are submitted directly through the runtime API.
-- Direct Validation jobs continue to accept `FrozenHypothesis` and use no
-  parameter variants unless a caller explicitly preregisters them.
-- `frontend/src/pages/admin/ValidationSubmission.tsx` currently omits required
-  `FrozenHypothesis` fields `strategy_code`, `warmup_trading_days`, and
-  `max_positions`; until those contracts are aligned, submit validation jobs
-  through a client that sends the complete Python schema.
-- The frontend has no Research campaign submission or result view.
+- Direct Validation API jobs accept `FrozenHypothesis` and cannot submit
+  parameter variants through `ValidationJobRequest`. Internal Python callers
+  may preregister variants at the specification boundary; the implemented
+  Research campaign uses that path for completed sibling configurations.
+- `frontend/src/pages/admin/ValidationSubmission.tsx` and
+  `frontend/src/api/runtimeTypes.ts` mirror the executable `FrozenHypothesis`
+  fields used by the direct Validation API.
+- The admin Validation result page preserves verdicts, provenance, conclusions,
+  and compiled evidence, but currently displays each compiled view as labeled
+  JSON. It does not yet dispatch `metric_card`, line-, area-, bar-, and table
+  view types to visual renderers.
+- The frontend has a dedicated Research campaign submission view and dispatches
+  `research_campaign` results to a campaign-specific inspector with nested
+  Validation reports.
 - Raw normalized bars are job-local and are not persisted for exact historical
   replay.
 - There is no generic evidence database or artifact registry; canonical

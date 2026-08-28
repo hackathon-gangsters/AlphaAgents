@@ -1,6 +1,7 @@
 import { env } from '@/config/env'
 import type {
   Message,
+  ResearchJobRequest,
   RuntimeJob,
   TraceEvent,
   ValidationJobRequest,
@@ -18,6 +19,22 @@ export interface SubmitJobInput {
   skills?: string[]
   workflow_kind?: WorkflowKind
   validation_request?: ValidationJobRequest
+  research_request?: ResearchJobRequest
+}
+
+async function responseError(res: Response, action: string): Promise<Error> {
+  const fallback = `${action} failed (${res.status})`
+  try {
+    const body: unknown = await res.json()
+    if (typeof body === 'object' && body !== null && 'detail' in body) {
+      const detail = body.detail
+      if (typeof detail === 'string') return new Error(detail)
+      return new Error(`${fallback}: ${JSON.stringify(detail)}`)
+    }
+  } catch {
+    // The runtime can return an empty or non-JSON error response.
+  }
+  return new Error(fallback)
 }
 
 export async function submitJob(input: SubmitJobInput): Promise<RuntimeJob> {
@@ -31,21 +48,22 @@ export async function submitJob(input: SubmitJobInput): Promise<RuntimeJob> {
       skills: input.skills ?? [],
       workflow_kind: input.workflow_kind ?? 'analyst',
       validation_request: input.validation_request,
+      research_request: input.research_request,
     }),
   })
-  if (!res.ok) throw new Error(`submit job failed (${res.status})`)
+  if (!res.ok) throw await responseError(res, 'Submit job')
   return (await res.json()) as RuntimeJob
 }
 
 export async function listJobs(limit = 50): Promise<RuntimeJob[]> {
   const res = await fetch(`${base()}/jobs?limit=${limit}`)
-  if (!res.ok) throw new Error(`list jobs failed (${res.status})`)
+  if (!res.ok) throw await responseError(res, 'List jobs')
   return (await res.json()) as RuntimeJob[]
 }
 
 export async function getJob(id: string): Promise<RuntimeJob> {
   const res = await fetch(`${base()}/jobs/${id}`)
-  if (!res.ok) throw new Error(`get job failed (${res.status})`)
+  if (!res.ok) throw await responseError(res, 'Get job')
   return (await res.json()) as RuntimeJob
 }
 

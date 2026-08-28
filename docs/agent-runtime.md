@@ -134,9 +134,9 @@ not receive direct Redis access.
 
 Run it with `make runtime-up`, then open `http://localhost:5173/admin` during
 Vite development or `http://localhost:3000/admin` in the full Docker stack.
-The frontend exposes Analyst jobs, a direct Validation form, Validation result
-views, and shared traces. The Validation form currently omits required strategy
-source, warmup, and position-limit fields, so complete requests must use the
-API. The frontend also does not expose a Research campaign form or render
-`research_campaign` payloads; submit and consume those through the shared job
-and trace endpoints directly.
+The frontend exposes Analyst jobs, a direct Validation form, a Research campaign
+form, typed result inspectors, and shared traces. The Research form validates
+dated analyst reports and evidence before submitting the runtime-owned campaign
+request. Its result view shows campaign stages, discovery diagnostics, finalist
+selection, and nested Validation reports. Compiled evidence views remain labeled
+JSON rather than chart, metric-card, and table renderers.

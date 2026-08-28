@@ -63,9 +63,9 @@ flowchart LR
 
 The application backend and durable agent runtime are currently separate
 execution paths. The main research UI calls `alpha_agents/`; the `/admin` pages
-call `agent_runtime/`. Research campaigns are submit-able through the runtime
-`POST /jobs` API; the frontend does not yet provide a Research campaign form or
-campaign-result view.
+call `agent_runtime/`. Research campaigns can be submitted from the runtime
+admin panel or through `POST /jobs`; the admin job detail page renders campaign
+results alongside the shared lifecycle trace.
 
 ## Quick Start
 
@@ -109,6 +109,7 @@ Open:
 | `http://localhost:3000/admin` | Agent-runtime job list |
 | `http://localhost:3000/admin/chat` | Agent-runtime test chat |
 | `http://localhost:3000/admin/validation` | Validation Team submission form |
+| `http://localhost:3000/admin/research` | Research Team campaign submission form |
 | `http://localhost:8000/api/health` | Main backend health check |
 | `http://localhost:8100/health` | Agent-runtime health check |
 | `http://localhost:8288` | Inngest dashboard |

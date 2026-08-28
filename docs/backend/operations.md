@@ -124,20 +124,19 @@ stream. A successful result includes the frozen request, symbol coverage,
 `data_hash`, all validation evidence, and the compiled report.
 
 When the full stack is running, the direct Validation form is available at
-`http://localhost:3000/admin/validation`, but its current TypeScript contract
-omits the required strategy source, warmup, and position-limit fields. Use an
-API client that sends the complete Python `FrozenHypothesis` contract until the
-form is aligned. The admin job detail page renders Validation results and
-lifecycle traces.
+`http://localhost:3000/admin/validation` and submits the complete executable
+`FrozenHypothesis` contract. The admin job detail page renders Validation
+verdicts, provenance, and lifecycle traces, but currently displays compiled
+evidence views as labeled JSON rather than charts, metric cards, and tables.
 
 For a Research campaign, submit a `JobSpec` with
 `workflow_kind="research"` and a matching `research_request`. The request must
 contain dated evidence that does not exceed the runtime-derived discovery
 cutoff. A successful `research_campaign` result contains compact discovery
-artifacts and complete finalist Validation reports. There is currently no
-`/admin/research` form or campaign-result renderer; poll the shared job endpoint
-or consume the stored JSON directly. See the [Research Team guide](../design/research-team.md)
-for the contract and lifecycle.
+artifacts and complete finalist Validation reports. The full stack exposes the
+submission form at `http://localhost:3000/admin/research`; its job detail view
+renders the campaign while retaining the shared trace and canonical JSON. See
+the [Research Team guide](../design/research-team.md) for the contract and lifecycle.
 
 ## Production Deployment Status
 

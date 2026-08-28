@@ -3,7 +3,7 @@ export interface Message {
   content: string
 }
 
-export type WorkflowKind = 'analyst' | 'validation'
+export type WorkflowKind = 'analyst' | 'validation' | 'research'
 
 export interface ScalarParameter {
   value: string | boolean | number
@@ -22,12 +22,44 @@ export interface FrozenHypothesis {
   exit_rule: string
   holding_period?: string | null
   parameters: Record<string, ScalarParameter>
+  strategy_code: string
+  warmup_trading_days: number
+  max_positions: number
   benchmark: string
   supporting_evidence: string[]
 }
 
 export interface ValidationJobRequest {
   hypothesis: FrozenHypothesis
+  as_of_date?: string
+}
+
+export interface EvidenceFinding {
+  evidence_id: string
+  claim: string
+}
+
+export interface AnalystOutput {
+  analyst: string
+  findings: EvidenceFinding[]
+  limitations: string[]
+}
+
+export interface ResearchEvidence {
+  evidence_id: string
+  observation_end_date: string
+  data: Record<string, unknown>
+}
+
+export interface ResearchTeamInput {
+  research_question: string
+  analyst_reports: AnalystOutput[]
+  evidence: ResearchEvidence[]
+}
+
+export interface ResearchJobRequest {
+  research_input: ResearchTeamInput
+  as_of_date: string
 }
 
 export interface JobSpec {
@@ -35,6 +67,7 @@ export interface JobSpec {
   message: string
   workflow_kind: WorkflowKind
   validation_request: ValidationJobRequest | null
+  research_request: ResearchJobRequest | null
   history: Message[]
   skills: string[]
   params: Record<string, unknown>
@@ -132,6 +165,177 @@ export interface ValidationRunResult {
   }
 }
 
+export interface CampaignWindows {
+  discovery_start_date: string
+  discovery_end_date: string
+  validation_start_date: string
+  validation_end_date: string
+  research_cutoff_date: string
+}
+
+export interface CandidateThesis {
+  thesis_id: string
+  claim: string
+  mechanism: string
+  rationale: string
+  supporting_evidence: string[]
+  conflicting_evidence: string[]
+  falsification_criteria: string[]
+}
+
+export interface StrategyParameterSet {
+  parameter_set_id: 'low' | 'base' | 'high'
+  parameters: Record<string, ScalarParameter>
+  rationale: string
+}
+
+export interface StrategyFamilySpec {
+  family_id: string
+  thesis_id: string
+  rationale: string
+  universe: string[]
+  benchmark: string
+  signal_description: string
+  entry_rule: string
+  exit_rule: string
+  holding_period: string | null
+  strategy_code: string
+  warmup_trading_days: number
+  max_positions: number
+  parameter_sets: StrategyParameterSet[]
+  limitations: string[]
+  family_hash: string | null
+}
+
+export interface BacktestMetrics {
+  total_return_pct: number
+  cagr_pct: number
+  max_drawdown_pct: number
+  sharpe_ratio: number
+  sortino_ratio: number
+  calmar_ratio: number
+  annualized_volatility_pct: number
+  downside_deviation_pct: number
+  worst_day_return_pct: number
+  win_rate_pct: number
+  profit_factor: number | 'infinity'
+  num_trades: number
+  avg_holding_days: number
+}
+
+export interface DiscoveryRunSummary {
+  run_id: string
+  metrics: BacktestMetrics
+  warnings: string[]
+}
+
+export interface ExperimentFailure {
+  stage: string
+  error_type: string
+  message: string
+}
+
+export interface DiscoveryCandidateResult {
+  candidate_id: string
+  status: 'COMPLETED' | 'FAILED'
+  baseline: DiscoveryRunSummary | null
+  cost_stress: DiscoveryRunSummary | null
+  delay_stress: DiscoveryRunSummary | null
+  subperiods: DiscoveryRunSummary[]
+  warnings: string[]
+  eligibility_failures: string[]
+  failure: ExperimentFailure | null
+}
+
+export interface SelectionDiagnostics {
+  candidate_id: string
+  eligible: boolean
+  positive_subperiod_count: number
+  worst_subperiod_sharpe_ratio: number
+  subperiod_sharpe_range: number
+  strongest_subperiod_profit_share_pct: number
+  cost_stress_total_return_pct: number
+  cost_stress_degradation_pct: number
+  delay_stress_degradation_pct: number
+  maximum_drawdown_pct: number
+  baseline_trade_count: number
+  family_configuration_agreement: number
+  evidence_paths: string[]
+}
+
+export interface DiscoveryResult {
+  specification: {
+    campaign_id: string
+    spec_hash: string | null
+  }
+  snapshot: MarketDataSnapshotMetadata | null
+  candidates: DiscoveryCandidateResult[]
+  diagnostics: SelectionDiagnostics[]
+  failure: ExperimentFailure | null
+}
+
+export interface SelectionReason {
+  text: string
+  evidence_refs: string[]
+}
+
+export interface SelectedStrategy {
+  candidate_id: string
+  family_id: string
+  discovery_rank: number
+  reasons: SelectionReason[]
+}
+
+export interface StrategySelection {
+  selections: SelectedStrategy[]
+}
+
+export interface ParameterVariantSpec {
+  variant_id: string
+  parameters: Record<string, ScalarParameter>
+  rationale: string
+}
+
+export interface ValidationCandidate {
+  hypothesis: FrozenHypothesis
+  parameter_variants: ParameterVariantSpec[]
+  discovery_lineage: {
+    campaign_id: string
+    discovery_spec_hash: string
+    family_id: string
+    family_hash: string
+    selected_candidate_id: string
+  }
+}
+
+export interface FinalistValidationResult {
+  hypothesis_id: string
+  discovery_rank: number
+  result: ValidationRunResult
+}
+
+export type CampaignOutcome =
+  | 'SUPPORTED'
+  | 'MIXED_FALLBACK'
+  | 'INSUFFICIENT_RESEARCH_EVIDENCE'
+  | 'DISCOVERY_INSUFFICIENT_EVIDENCE'
+  | 'NO_ELIGIBLE_FINALISTS'
+  | 'NO_VALIDATED_STRATEGY'
+
+export interface ResearchCampaignResult {
+  outcome: CampaignOutcome
+  campaign_id: string
+  windows: CampaignWindows
+  theses: CandidateThesis[]
+  strategy_families: StrategyFamilySpec[]
+  discovery: DiscoveryResult | null
+  selection: StrategySelection | null
+  finalists: ValidationCandidate[]
+  validations: FinalistValidationResult[]
+  selected_hypothesis_id: string | null
+  limitations: string[]
+}
+
 export type JobResultEnvelope =
   | {
       schema_version: string
@@ -142,6 +346,11 @@ export type JobResultEnvelope =
       schema_version: string
       kind: 'validation_run'
       payload: ValidationRunResult
+    }
+  | {
+      schema_version: string
+      kind: 'research_campaign'
+      payload: ResearchCampaignResult
     }
 
 export interface RuntimeJob {

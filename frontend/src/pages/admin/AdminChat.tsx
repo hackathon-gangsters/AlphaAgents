@@ -29,7 +29,10 @@ function liveLabel(event: TraceEvent): string {
 function resultText(result: JobResultEnvelope | null): string {
   if (result === null) return '(no answer produced)'
   if (result.kind === 'analyst_text') return result.payload.text
-  return `Validation run completed: ${result.payload.verdict.outcome}. Open the full trace and report.`
+  if (result.kind === 'validation_run') {
+    return `Validation run completed: ${result.payload.verdict.outcome}. Open the full trace and report.`
+  }
+  return `Research campaign completed: ${result.payload.outcome}. Open the full trace and report.`
 }
 
 export function AdminChat() {

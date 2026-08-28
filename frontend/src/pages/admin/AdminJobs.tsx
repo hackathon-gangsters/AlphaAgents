@@ -34,7 +34,7 @@ export function AdminJobs() {
 
   return (
     <main className="min-h-screen bg-zinc-950 p-6 text-zinc-100">
-      <header className="mb-6 flex items-center justify-between">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-xl font-semibold">Agent Runtime — Jobs</h1>
         <div className="flex items-center gap-4">
           <Link
@@ -48,6 +48,12 @@ export function AdminJobs() {
             className="rounded border border-indigo-500/70 px-3 py-1.5 text-sm font-medium text-indigo-200 hover:bg-indigo-500/10"
           >
             ＋ Validation run
+          </Link>
+          <Link
+            to="/admin/research"
+            className="rounded border border-emerald-500/70 px-3 py-1.5 text-sm font-medium text-emerald-200 hover:bg-emerald-500/10"
+          >
+            ＋ Research campaign
           </Link>
           <Link to="/" className="text-sm text-indigo-400 hover:underline">
             ← Back to app
@@ -70,6 +76,7 @@ export function AdminJobs() {
             <tr className="border-b border-zinc-800 text-left text-zinc-400">
               <th className="py-2 pr-4">Job</th>
               <th className="py-2 pr-4">Session</th>
+              <th className="py-2 pr-4">Workflow</th>
               <th className="py-2 pr-4">Status</th>
               <th className="py-2 pr-4">Created</th>
             </tr>
@@ -86,6 +93,7 @@ export function AdminJobs() {
                   </Link>
                 </td>
                 <td className="py-2 pr-4 text-zinc-300">{job.spec.session_id}</td>
+                <td className="py-2 pr-4 font-mono text-xs text-zinc-400">{job.spec.workflow_kind}</td>
                 <td className="py-2 pr-4">
                   <StatusBadge status={job.status} />
                 </td>

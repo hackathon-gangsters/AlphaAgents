@@ -21,6 +21,12 @@ const DEFAULT_PARAMETERS = JSON.stringify(
   2,
 )
 
+const DEFAULT_STRATEGY_CODE = `def generate_signals(data, parameters):
+    lookback = parameters["lookback_trading_days"]
+    rank = data["close"].pct_change(lookback).rank(pct=True)
+    return rank.ge(parameters["entry_percentile"])
+`
+
 function splitLines(value: string): string[] {
   return value
     .split('\n')
@@ -64,6 +70,9 @@ export function ValidationSubmission() {
   )
   const [holdingPeriod, setHoldingPeriod] = useState('Rebalanced daily.')
   const [parameters, setParameters] = useState(DEFAULT_PARAMETERS)
+  const [strategyCode, setStrategyCode] = useState(DEFAULT_STRATEGY_CODE)
+  const [warmupTradingDays, setWarmupTradingDays] = useState('126')
+  const [maxPositions, setMaxPositions] = useState('3')
   const [supportingEvidence, setSupportingEvidence] = useState(
     'smoke-test: manually submitted hypothesis',
   )
@@ -92,6 +101,9 @@ export function ValidationSubmission() {
 
     const symbols = splitSymbols(universe)
     const evidence = splitLines(supportingEvidence)
+    const hypothesisVersion = Number(version)
+    const warmup = Number(warmupTradingDays)
+    const positions = Number(maxPositions)
     if (!hypothesisId.trim() || !thesis.trim() || !rationale.trim()) {
       setError('Hypothesis ID, thesis, and rationale are required.')
       return
@@ -104,6 +116,22 @@ export function ValidationSubmission() {
       setError('Provide at least one parameter and one supporting-evidence reference.')
       return
     }
+    if (!Number.isInteger(hypothesisVersion) || hypothesisVersion < 1) {
+      setError('Version must be a positive whole number.')
+      return
+    }
+    if (!strategyCode.trim()) {
+      setError('Strategy source is required.')
+      return
+    }
+    if (!Number.isInteger(warmup) || warmup < 0) {
+      setError('Warmup trading days must be a whole number of zero or more.')
+      return
+    }
+    if (!Number.isInteger(positions) || positions < 1 || positions > symbols.length) {
+      setError('Max positions must be a whole number between 1 and the universe size.')
+      return
+    }
 
     setSubmitting(true)
     try {
@@ -114,7 +142,7 @@ export function ValidationSubmission() {
         validation_request: {
           hypothesis: {
             hypothesis_id: hypothesisId.trim(),
-            hypothesis_version: Number(version),
+            hypothesis_version: hypothesisVersion,
             thesis: thesis.trim(),
             rationale: rationale.trim(),
             universe: symbols,
@@ -123,6 +151,9 @@ export function ValidationSubmission() {
             exit_rule: exitRule.trim(),
             holding_period: holdingPeriod.trim() || null,
             parameters: parsedParameters,
+            strategy_code: strategyCode,
+            warmup_trading_days: warmup,
+            max_positions: positions,
             benchmark: benchmark.trim().toUpperCase(),
             supporting_evidence: evidence,
           },
@@ -144,9 +175,9 @@ export function ValidationSubmission() {
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">New validation run</h1>
         <p className="mt-2 max-w-3xl text-sm text-zinc-400">
-          Submit a frozen research hypothesis. The Experiment Planner chooses and freezes
-          explicit test dates before downloading data; investigators then review the same
-          immutable experiment evidence.
+          Submit a frozen research hypothesis. Deterministic standard-spec construction
+          chooses and freezes explicit test dates before downloading data; investigators
+          then review the same immutable experiment evidence.
         </p>
       </header>
 
@@ -183,6 +214,20 @@ export function ValidationSubmission() {
           <Field label="Entry rule" value={entryRule} onChange={setEntryRule} />
           <Field label="Exit rule" value={exitRule} onChange={setExitRule} />
           <Field label="Holding period (optional)" value={holdingPeriod} onChange={setHoldingPeriod} />
+          <label className="mt-4 block space-y-1 text-sm">
+            <span className="text-zinc-300">Strategy source</span>
+            <textarea className={`${inputClassName()} min-h-56 font-mono text-xs`} value={strategyCode} onChange={(event) => setStrategyCode(event.target.value)} spellCheck={false} />
+          </label>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <label className="space-y-1 text-sm">
+              <span className="text-zinc-300">Warmup trading days</span>
+              <input className={inputClassName()} type="number" min="0" step="1" value={warmupTradingDays} onChange={(event) => setWarmupTradingDays(event.target.value)} />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="text-zinc-300">Max positions</span>
+              <input className={inputClassName()} type="number" min="1" max={Math.max(splitSymbols(universe).length, 1)} step="1" value={maxPositions} onChange={(event) => setMaxPositions(event.target.value)} />
+            </label>
+          </div>
         </section>
 
         <section className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-5">

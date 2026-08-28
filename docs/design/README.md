@@ -13,8 +13,8 @@ Validation Team also remains directly callable with a `FrozenHypothesis`.
 
 The durable Analyst workflow currently registers market, news/sentiment, and
 fundamental roles and returns narrative `analyst_text`; it does not yet emit the
-typed `ResearchTeamInput`. The runtime API can submit Research campaigns, but
-the frontend has no Research campaign form or result renderer. See
+typed `ResearchTeamInput`. The runtime admin frontend can submit direct Research
+campaigns and render their campaign results. See
 [Research Team](research-team.md), [Validation Team](validation-team.md), and
 [Agent runtime](../agent-runtime.md) for current contracts, flows, and tests.
 

@@ -7,9 +7,10 @@ Thesis and Strategy Researchers, strategy preflight, discovery, diagnostics,
 finalist selection, sequential Validation Team runs, the final campaign gate,
 runtime transport, persistence, and lifecycle traces.
 
-This page is the maintained implementation and design guide. The browser does
-not yet provide Research campaign submission or result rendering, and the
-narrative Analyst workflow does not yet produce the typed input automatically.
+This page is the maintained implementation and design guide. The browser exposes
+`/admin/research` for submitting direct typed Research campaigns and renders the
+stored campaign result in the shared job detail view. The narrative Analyst
+workflow does not yet produce the typed input automatically.
 
 The Research Team converts typed analyst evidence into two explicit investment
 theses, two executable strategy families, and up to two frozen validation
@@ -277,7 +278,8 @@ uv run pytest -q agent_runtime/tests
   construct `ResearchTeamInput` themselves.
 - Direct Validation jobs continue to accept `FrozenHypothesis` without going
   through a Research campaign and retain empty parameter variants by default.
-- The frontend has no `/admin/research` submission page, Research TypeScript
-  contract, or campaign-result renderer. Research jobs are an API surface.
+- The frontend exposes `/admin/research` with typed evidence input and campaign
+  rendering; it does not yet construct that input from the narrative Analyst
+  workflow.
 - Discovery and Validation persist normalized snapshot metadata and data hashes,
   not raw Yahoo bars for exact later replay.
