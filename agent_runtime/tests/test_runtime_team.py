@@ -1,70 +1,99 @@
-"""Tests for the neutral analyst team + backend dispatch in team.py."""
+"""Tests for the neutral analyst team (mocked agent calls — no network/Gemini)."""
 
 from __future__ import annotations
 
 from agent_runtime.models import Message
 from agent_runtime.workflow import team
-from agent_runtime.workflow.backends import Capability
-from agent_runtime.workflow.prompts import FUNDAMENTAL_INSTRUCTIONS, NEWS_INSTRUCTIONS
+from agent_runtime.workflow.prompts import ANALYST_ORCHESTRATOR_INSTRUCTIONS
 
 
-def test_analyst_team_neutral_shape():
-    subs = {s.name: s for s in team.ANALYST_TEAM.subagents}
-    assert set(subs) == {
-        "news_sentiment_analyst",
-        "fundamental_analyst",
-        "market_analyst",
-    }
-    # News/fundamental keep their instructions and default web capabilities.
-    assert subs["news_sentiment_analyst"].instructions == NEWS_INSTRUCTIONS
-    assert subs["fundamental_analyst"].instructions == FUNDAMENTAL_INSTRUCTIONS
-    for name in ("news_sentiment_analyst", "fundamental_analyst"):
-        assert subs[name].capabilities == frozenset(
-            {Capability.SEARCH_WEB, Capability.READ_URL}
-        )
-        assert subs[name].custom_tools == ()
-    # Market analyst is deterministic tools only, no web.
-    market = subs["market_analyst"]
-    assert market.capabilities == frozenset()
-    assert {t.__name__ for t in market.custom_tools} == {
-        "get_market_snapshot",
-        "calculate_market_metrics",
-    }
+async def test_run_analysis_team_returns_bundle(monkeypatch):
+    import agent_runtime.workflow.analyst.team as analyst_team
+    from agent_runtime.workflow.analyst.schema import AnalystTeamBundle
 
+    async def fake_select_all(prompt):
+        return list(analyst_team.ANALYST_SUBAGENTS)
 
-async def test_run_team_dispatches_to_selected_backend(monkeypatch):
-    captured: dict = {}
+    async def fake_run_one_analyst(spec, prompt):
+        key = analyst_team.ANALYST_KEYS[spec.name]
+        return {
+            "analyst": key,
+            "findings": [{"evidence_id": f"{key}_01", "claim": f"{key} claim"}],
+            "limitations": [],
+        }
 
-    class _FakeBackend:
-        async def run(self, team_spec, prompt: str) -> str:
-            captured["team"] = team_spec
-            captured["prompt"] = prompt
-            return "FINAL ANSWER"
+    monkeypatch.setattr(analyst_team, "select_relevant_analysts", fake_select_all)
+    monkeypatch.setattr(analyst_team, "run_one_analyst", fake_run_one_analyst)
 
-    monkeypatch.setattr(team, "get_backend", lambda: _FakeBackend())
-
-    out = await team.run_team(
+    result = await team.run_analysis_team(
         "analyze NVDA",
         [Message(role="user", content="hi there")],
         ["momentum"],
     )
 
-    assert out == "FINAL ANSWER"
-    assert captured["team"] is team.ANALYST_TEAM
-    prompt = captured["prompt"]
-    assert "analyze NVDA" in prompt  # task
-    assert "hi there" in prompt  # history folded in
-    assert "momentum" in prompt  # skills folded in
+    assert isinstance(result, AnalystTeamBundle)
+    assert result.research_question == "analyze NVDA"
+    assert len(result.analyst_reports) == 5
+    assert len(result.evidence) == 5  # one finding per analyst
+    assert all(e.evidence_id.endswith("_01") for e in result.evidence)
+
+
+async def test_run_analysis_team_only_runs_selected_analysts(monkeypatch):
+    import agent_runtime.workflow.analyst.team as analyst_team
+
+    async def fake_select_macro_only(prompt):
+        return [s for s in analyst_team.ANALYST_SUBAGENTS if s.name == "macro_analyst"]
+
+    async def fake_run_one_analyst(spec, prompt):
+        key = analyst_team.ANALYST_KEYS[spec.name]
+        return {"analyst": key, "findings": [], "limitations": []}
+
+    monkeypatch.setattr(analyst_team, "select_relevant_analysts", fake_select_macro_only)
+    monkeypatch.setattr(analyst_team, "run_one_analyst", fake_run_one_analyst)
+
+    result = await team.run_analysis_team(
+        "what will the Fed do to rates next quarter?",
+        [],
+        [],
+    )
+
+    assert len(result.analyst_reports) == 1
+    assert result.analyst_reports[0].analyst == "macro"
+
+
+async def test_select_relevant_analysts_falls_back_to_all_on_failure(monkeypatch):
+    import agent_runtime.workflow.analyst.team as analyst_team
+
+    async def fake_run_agent_with_response_model(config, prompt, response_model, **kwargs):
+        raise RuntimeError("agent unavailable")
+
+    monkeypatch.setattr(
+        analyst_team, "run_agent_with_response_model", fake_run_agent_with_response_model
+    )
+
+    selected = await analyst_team.select_relevant_analysts("analyze NVDA")
+
+    assert selected == analyst_team.ANALYST_SUBAGENTS
+
+
+async def test_select_relevant_analysts_falls_back_on_unrecognized_names(monkeypatch):
+    import agent_runtime.workflow.analyst.team as analyst_team
+    from agent_runtime.workflow.analyst.schema import AnalystSelection
+
+    async def fake_run_agent_with_response_model(config, prompt, response_model, **kwargs):
+        return AnalystSelection(selected_analysts=["not_a_real_analyst"], rationale="oops")
+
+    monkeypatch.setattr(
+        analyst_team, "run_agent_with_response_model", fake_run_agent_with_response_model
+    )
+
+    selected = await analyst_team.select_relevant_analysts("analyze NVDA")
+
+    assert selected == analyst_team.ANALYST_SUBAGENTS
 
 
 def test_orchestrator_prompt_routes_to_relevant_analysts():
-    prompt = team.ORCHESTRATOR_INSTRUCTIONS
-    assert "only the analysts relevant" in prompt
+    prompt = ANALYST_ORCHESTRATOR_INSTRUCTIONS
+    assert "Select only the analysts relevant" in prompt
     assert "market_analyst" in prompt
-    assert "Wait for every selected analyst" in prompt
-
-
-def test_research_and_validation_team_skeletons_have_no_subagents():
-    for spec in (team.RESEARCH_TEAM, team.VALIDATION_TEAM):
-        assert list(spec.subagents) == []
-        assert spec.orchestrator_instructions
+    assert "macro_analyst" in prompt

@@ -1,0 +1,35 @@
+"""Structured-output schemas for analyst agents."""
+
+from __future__ import annotations
+
+import pydantic
+
+
+class EvidenceFinding(pydantic.BaseModel):
+    """One analyst claim tied to a durable evidence identifier. evidence_id follows <analyst>_NN (e.g. news_01)."""
+
+    evidence_id: str = pydantic.Field(min_length=1)
+    claim: str = pydantic.Field(min_length=1)
+
+
+class AnalystReport(pydantic.BaseModel):
+    """Structured payload every analyst emits. Field shapes match AnalystOutput in research/models.py for direct ResearchTeamInput handoff."""
+
+    analyst: str
+    findings: list[EvidenceFinding] = pydantic.Field(default_factory=list)
+    limitations: list[str] = pydantic.Field(default_factory=list)
+
+
+class EvidenceRecord(pydantic.BaseModel):
+    """Placeholder evidence record until Evidence Store is implemented."""
+
+    evidence_id: str = pydantic.Field(min_length=1)
+    data: dict = pydantic.Field(default_factory=dict)
+
+
+class AnalystTeamBundle(pydantic.BaseModel):
+    """Structured Analyst Team output — Research Team handoff bundle."""
+
+    research_question: str
+    analyst_reports: list[AnalystReport]
+    evidence: list[EvidenceRecord]

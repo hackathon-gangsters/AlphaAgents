@@ -7,7 +7,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from agent_runtime.workflow import market_tools
+from agent_runtime.workflow.analyst.utils import market_tools
 
 
 def _history(rows: int = 250, include_volume: bool = True) -> pd.DataFrame:
