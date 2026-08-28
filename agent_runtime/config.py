@@ -14,11 +14,15 @@ from enum import Enum
 from dotenv import load_dotenv
 
 from agent_runtime.constants import (
+    DEFAULT_GCP_LOCATION,
     DEFAULT_REDIS_URL,
     DEFAULT_SANDBOX_CONCURRENCY,
     DEFAULT_SANDBOX_TIMEOUT_SECONDS,
     DEFAULT_SKILLS_DIR,
     DEFAULT_WORKFLOW_IMAGE,
+    ENV_GCP_LOCATION,
+    ENV_GCP_PROJECT,
+    ENV_GOOGLE_APP_CREDS,
     ENV_INNGEST_BASE_URL,
     ENV_INNGEST_DEV,
     ENV_INNGEST_EVENT_KEY,
@@ -29,6 +33,7 @@ from agent_runtime.constants import (
     ENV_SANDBOX_TIMEOUT,
     ENV_SKILLS_DIR,
     ENV_TRACE_COLLECTOR_URL,
+    ENV_USE_VERTEX,
     ENV_WORKFLOW_IMAGE,
     ENV_WORKFLOW_NETWORK,
     SECRET_KEYS,
@@ -65,6 +70,13 @@ TRACE_COLLECTOR_URL: str = os.getenv(ENV_TRACE_COLLECTOR_URL, "")
 
 # Skills folder — bind-mounted into runtime containers at /app/skills.
 SKILLS_DIR: str = os.getenv(ENV_SKILLS_DIR, DEFAULT_SKILLS_DIR)
+
+# --- Vertex AI backend for the Google Antigravity SDK ---
+USE_VERTEX: bool = os.getenv(ENV_USE_VERTEX, "").lower() in ("1", "true", "yes")
+GCP_PROJECT: str | None = os.getenv(ENV_GCP_PROJECT) or None
+GCP_LOCATION: str = os.getenv(ENV_GCP_LOCATION, DEFAULT_GCP_LOCATION)
+# Host path to a service-account key (ADC) bind-mounted
+GCP_CREDENTIALS_FILE: str | None = os.getenv(ENV_GOOGLE_APP_CREDS) or None
 
 # Inngest (self-hosted execution engine). INNGEST_DEV=1 -> dev/self-host mode.
 INNGEST_DEV: bool = os.getenv(ENV_INNGEST_DEV, "1") == "1"
