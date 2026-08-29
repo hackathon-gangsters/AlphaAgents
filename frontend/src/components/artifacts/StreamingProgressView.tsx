@@ -18,7 +18,7 @@ function renderInlineMarkdown(text: string) {
   return parts.map((part, index) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={`${part}-${index}`} className="font-semibold text-zinc-100">
+        <strong key={`${part}-${index}`} className="font-semibold text-content">
           {part.slice(2, -2)}
         </strong>
       )
@@ -101,7 +101,7 @@ export function StreamingProgressView({
     <div className="mx-auto flex max-w-2xl flex-col gap-5 py-10">
       <div className="flex items-center gap-3">
         {isRunning ? (
-          <span className="inline-block size-4 animate-spin rounded-full border-2 border-zinc-600 border-t-emerald-400" />
+          <span className="inline-block size-4 animate-spin rounded-full border-2 border-border-emphasis border-t-emerald-400" />
         ) : status === 'failed' ? (
           <span className="inline-flex size-4 items-center justify-center rounded-full bg-rose-500/20 text-rose-400">
             <svg viewBox="0 0 12 12" className="size-2.5" fill="none">
@@ -115,7 +115,7 @@ export function StreamingProgressView({
             </svg>
           </span>
         )}
-        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-[#ffd0bd]">
+        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-primary">
           {isRunning ? 'Alpha Agents is working...' : status === 'failed' ? 'Alpha Agents process failed' : 'Alpha Agents process completed'}
         </h2>
       </div>
@@ -141,17 +141,17 @@ export function StreamingProgressView({
                 key={`tl-${i}-${entry.label}`}
                 className={`animate-fade-in-up rounded text-sm transition-all duration-300 ${
                   entry.isLive && isRunning
-                    ? 'rounded-lg border border-emerald-500/30 bg-zinc-900/60 px-3 py-2.5'
-                    : 'rounded-lg border border-zinc-800/50 bg-zinc-900/20 px-3 py-2.5'
+                    ? 'rounded-lg border border-emerald-500/30 bg-surface/60 px-3 py-2.5'
+                    : 'rounded-lg border border-border/50 bg-surface/20 px-3 py-2.5'
                 }`}
               >
                 <button
                   type="button"
                   onClick={toggleCurrentEntry}
-                  className="inline-flex w-full cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-left transition hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+                  className="inline-flex w-full cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-left transition hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                 >
                   {entry.isLive && isRunning ? (
-                    <span className="inline-block size-4 animate-spin rounded-full border-2 border-zinc-600 border-t-emerald-400" />
+                    <span className="inline-block size-4 animate-spin rounded-full border-2 border-border-emphasis border-t-emerald-400" />
                   ) : (
                     <span className="inline-flex size-4 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
                       <svg viewBox="0 0 12 12" className="size-2.5" fill="none">
@@ -159,10 +159,10 @@ export function StreamingProgressView({
                       </svg>
                     </span>
                   )}
-                  <span className="font-medium text-zinc-300">{entry.label}</span>
+                  <span className="font-medium text-content-secondary">{entry.label}</span>
                   <span
                     aria-hidden="true"
-                    className={`inline-flex size-3 shrink-0 items-center justify-center text-zinc-500 transition-all duration-150 ${
+                    className={`inline-flex size-3 shrink-0 items-center justify-center text-content-muted transition-all duration-150 ${
                       isExpanded ? 'rotate-90 opacity-100' : 'rotate-0 opacity-100'
                     }`}
                   >
@@ -174,33 +174,33 @@ export function StreamingProgressView({
 
                 {entry.content ? (
                   <>
-                    <div className="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-left">
+                    <div className="mt-1.5 w-full rounded-lg border border-border bg-surface/60 px-3 py-2 text-left">
                       {isExpanded ? (
                         <div
                           ref={entry.isLive ? liveContentRef : undefined}
                           className="max-h-64 overflow-x-hidden overflow-y-auto"
                         >
                           {entry.isLive ? (
-                            <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-zinc-400">
+                            <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-content-tertiary">
                               {renderInlineMarkdown(entry.content)}
-                              <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-zinc-400" />
+                              <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-content-tertiary" />
                             </div>
                           ) : (
-                            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-zinc-400">
+                            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-content-tertiary">
                               {entry.content}
                             </p>
                           )}
                         </div>
                       ) : (
                         <p
-                          className="max-h-[6.25rem] overflow-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-zinc-400"
+                          className="max-h-[6.25rem] overflow-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-content-tertiary"
                         >
                           {visibleText}
                         </p>
                       )}
                     </div>
                     {showCollapsedHint ? (
-                      <p className="mt-1 text-[11px] font-medium text-zinc-500">
+                      <p className="mt-1 text-[11px] font-medium text-content-muted">
                         {hiddenLineCount} more line{hiddenLineCount > 1 ? 's' : ''}. Click title to expand.
                       </p>
                     ) : null}

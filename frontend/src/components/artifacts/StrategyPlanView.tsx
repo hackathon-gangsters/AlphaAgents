@@ -51,14 +51,14 @@ function renderHighlightedCode(code: string): ReactNode[] {
       }
 
       const className = fullMatch.startsWith('#') || fullMatch.startsWith('//')
-        ? 'text-zinc-500'
+        ? 'text-content-muted'
         : fullMatch.startsWith('"') || fullMatch.startsWith('\'')
           ? 'text-emerald-300'
           : /^\d/.test(fullMatch)
             ? 'text-amber-300'
             : CODE_KEYWORDS.has(fullMatch)
               ? 'text-sky-300'
-              : 'text-zinc-300'
+              : 'text-content-secondary'
 
       tokens.push(
         <span key={`tok-${lineIndex}-${start}`} className={className}>
@@ -142,8 +142,8 @@ export function StrategyPlanView({ artifactId, payload }: Props) {
           disabled={isRunning || hasCompletedBacktestRun}
           className={`shrink-0 rounded-lg border px-5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
             hasCompletedBacktestRun
-              ? 'border-zinc-700 bg-zinc-700 text-zinc-300'
-              : 'border-[#ff6800] bg-[#ff6800] text-white hover:border-[#e55d00] hover:bg-[#e55d00]'
+              ? 'border-border-strong bg-border-strong text-content-secondary'
+              : 'border-primary bg-primary text-white hover:border-primary-hover hover:bg-primary-hover'
           }`}
         >
           {isRunning ? 'Running...' : hasCompletedBacktestRun ? 'Backtest Complete' : 'Run Backtest'}
@@ -157,41 +157,41 @@ export function StrategyPlanView({ artifactId, payload }: Props) {
       ) : null}
 
       <div>
-        <h3 className="mb-3 text-sm font-semibold text-zinc-100">Strategy Config</h3>
-        <div className="rounded-lg border border-zinc-700 bg-zinc-900/80 p-4">
+        <h3 className="mb-3 text-sm font-semibold text-content">Strategy Config</h3>
+        <div className="rounded-lg border border-border-strong bg-surface/80 p-4">
           <div className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
             {configItems.map((item, index) => (
               <div
                 key={item.label}
-                className={`flex items-center gap-3 border-b border-zinc-800/70 py-2.5 last:border-b-0 ${
+                className={`flex items-center gap-3 border-b border-border/70 py-2.5 last:border-b-0 ${
                   index >= configLastRowStartIndex ? 'md:border-b-0' : ''
                 }`}
               >
-                <p className="w-28 shrink-0 text-xs uppercase tracking-wide text-zinc-500">{item.label}</p>
+                <p className="w-28 shrink-0 text-xs uppercase tracking-wide text-content-muted">{item.label}</p>
                 {item.label === 'Universe' ? (
                   <div className="flex items-center gap-3">
-                    <p className="text-sm font-medium text-zinc-100">{item.value}</p>
+                    <p className="text-sm font-medium text-content">{item.value}</p>
                     <div className="relative">
                       <button
                         type="button"
                         onClick={() => setIsSymbolsOpen((current) => !current)}
                         aria-expanded={isSymbolsOpen}
                         aria-controls="universe-symbols-popover"
-                        className="w-14 rounded-lg border border-zinc-700 px-2 py-1 text-xs font-medium text-zinc-300 transition hover:border-zinc-600 hover:text-zinc-100"
+                        className="w-14 rounded-lg border border-border-strong px-2 py-1 text-xs font-medium text-content-secondary transition hover:border-border-emphasis hover:text-content"
                       >
                         {isSymbolsOpen ? 'Hide' : 'Show'}
                       </button>
                       {isSymbolsOpen ? (
                         <div
                           id="universe-symbols-popover"
-                          className="absolute bottom-full left-0 z-20 mb-2 w-max max-w-[17.5rem] rounded-lg border border-zinc-700 bg-zinc-900/95 shadow-lg"
+                          className="absolute bottom-full left-0 z-20 mb-2 w-max max-w-[17.5rem] rounded-lg border border-border-strong bg-surface/95 shadow-lg"
                         >
                           <div className="max-h-40 overflow-y-auto px-3 py-2">
                             <div className="flex flex-wrap gap-2">
                               {config.universe.map((symbol) => (
                                 <span
                                   key={symbol}
-                                  className="rounded-md border border-zinc-700 bg-zinc-800/80 px-2 py-1 text-xs font-medium text-zinc-200"
+                                  className="rounded-md border border-border-strong bg-surface-subtle/80 px-2 py-1 text-xs font-medium text-content-strong"
                                 >
                                   {symbol}
                                 </span>
@@ -203,27 +203,27 @@ export function StrategyPlanView({ artifactId, payload }: Props) {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-sm font-medium text-zinc-100">{item.value}</p>
+                  <p className="text-sm font-medium text-content">{item.value}</p>
                 )}
               </div>
             ))}
           </div>
-          <div className="mt-4 space-y-3 border-t border-zinc-800/70 pt-4">
+          <div className="mt-4 space-y-3 border-t border-border/70 pt-4">
             <div className="space-y-1.5">
-              <p className="text-xs uppercase tracking-wide text-zinc-500">Entry rule</p>
-              <p className="text-sm leading-relaxed text-zinc-200">{config.entryRule}</p>
+              <p className="text-xs uppercase tracking-wide text-content-muted">Entry rule</p>
+              <p className="text-sm leading-relaxed text-content-strong">{config.entryRule}</p>
             </div>
             <div className="space-y-1.5">
-              <p className="text-xs uppercase tracking-wide text-zinc-500">Exit rule</p>
-              <p className="text-sm leading-relaxed text-zinc-200">{config.exitRule}</p>
+              <p className="text-xs uppercase tracking-wide text-content-muted">Exit rule</p>
+              <p className="text-sm leading-relaxed text-content-strong">{config.exitRule}</p>
             </div>
           </div>
         </div>
       </div>
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-zinc-100">Generated Signal Code</h3>
-        <pre className="overflow-x-auto rounded-lg border border-zinc-700 bg-zinc-900/80 p-4 text-xs leading-relaxed text-zinc-300">
+        <h3 className="mb-2 text-sm font-semibold text-content">Generated Signal Code</h3>
+        <pre className="overflow-x-auto rounded-lg border border-border-strong bg-surface/80 p-4 text-xs leading-relaxed text-content-secondary">
           <code>{renderHighlightedCode(generatedCode)}</code>
         </pre>
       </div>

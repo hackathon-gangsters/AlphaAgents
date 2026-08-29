@@ -12,7 +12,7 @@ export function AppShell() {
   }
 
   return (
-    <main className="grid h-screen grid-cols-[240px_1fr_420px] overflow-hidden bg-zinc-950 text-zinc-100">
+    <main className="grid h-screen grid-cols-[240px_minmax(0,1fr)_380px] overflow-hidden bg-canvas text-content xl:grid-cols-[260px_minmax(0,1fr)_420px]">
       <LeftSidebar />
       <CenterWorkspace />
       <RightPanel />

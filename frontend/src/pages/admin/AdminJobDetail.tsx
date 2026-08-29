@@ -6,6 +6,7 @@ import { getJob, streamJobTrace } from '@/api/runtimeClient'
 import type { JobResultEnvelope, TraceEvent, TraceKind } from '@/api/runtimeTypes'
 import { ResearchCampaignResultView } from '@/pages/admin/ResearchCampaignResultView'
 import { ValidationResultView } from '@/pages/admin/ValidationResultView'
+import { runtimeQueryKeys } from '@/api/runtimeQueryKeys'
 
 const KIND_STYLE: Record<TraceKind, { label: string; color: string }> = {
   subagent_start: { label: 'subagent ▶', color: 'text-sky-400' },
@@ -52,7 +53,7 @@ function JobDetailView({ id }: { id: string }) {
   const bottomRef = useRef<HTMLDivElement | null>(null)
 
   const { data: job } = useQuery({
-    queryKey: ['runtime-job', id],
+    queryKey: runtimeQueryKeys.job(id),
     queryFn: () => getJob(id),
     refetchInterval: 3000,
     enabled: Boolean(id),
@@ -71,7 +72,7 @@ function JobDetailView({ id }: { id: string }) {
 
   return (
     <main className="min-h-screen bg-zinc-950 p-6 text-zinc-100">
-      <header className="mb-4 flex items-center justify-between">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link to="/admin" className="text-sm text-indigo-400 hover:underline">← All jobs</Link>
           <h1 className="mt-1 font-mono text-lg">{id}</h1>

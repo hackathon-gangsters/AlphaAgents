@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { runStrategy } from '@/api/contracts'
+import { Button } from '@/components/ui'
 import { usePromptSubmission } from '@/hooks/usePromptSubmission'
 import { useUiStore } from '@/store/uiStore'
 import type { BacktestPayload, StrategyPlanPayload } from '@/types/artifact'
@@ -16,10 +17,6 @@ const CODE_KEYWORDS = new Set([
 const RUN_BACKTEST_CHAT_PROMPT = 'Run a backtest on this strategy plan.'
 const RUN_BACKTEST_SYSTEM_MESSAGE = 'Running the backtest now. I will share the results when it completes.'
 const RUN_BACKTEST_COMPLETE_MESSAGE = 'Backtest complete. How would you want to proceed?'
-const CHAT_PRIMARY_BUTTON_BASE =
-  'inline-flex items-center justify-center rounded-lg border px-5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50'
-const CHAT_PRIMARY_BUTTON_ACTIVE = 'border-[#ff6800] bg-[#ff6800] text-white hover:border-[#e55d00] hover:bg-[#e55d00]'
-const CHAT_PRIMARY_BUTTON_COMPLETE = 'border-zinc-700 bg-zinc-700 text-zinc-300'
 const BACKTEST_FOLLOW_UP_ACTIONS = [
   { label: 'Full Analysis', prompt: 'Run a full post-backtest analysis on these results' },
   { label: 'Validate Strategy', prompt: 'Is this strategy real or overfit? Validate the backtest results' },
@@ -51,14 +48,14 @@ function renderHighlightedCode(code: string): ReactNode[] {
       }
 
       const className = fullMatch.startsWith('#') || fullMatch.startsWith('//')
-        ? 'text-zinc-500'
+        ? 'text-content-muted'
         : fullMatch.startsWith('"') || fullMatch.startsWith('\'')
           ? 'text-emerald-300'
           : /^\d/.test(fullMatch)
             ? 'text-amber-300'
             : CODE_KEYWORDS.has(fullMatch)
               ? 'text-sky-300'
-              : 'text-zinc-300'
+              : 'text-content-secondary'
 
       tokens.push(
         <span key={`tok-${lineIndex}-${start}`} className={className}>
@@ -100,7 +97,7 @@ function renderAssistantMessage(text: string): ReactNode {
         h4: 'text-sm font-medium',
       }
       return (
-        <Tag key={`heading-${blockIndex}`} className={`${sizes[Tag]} mt-3 mb-1 text-zinc-100`}>
+        <Tag key={`heading-${blockIndex}`} className={`${sizes[Tag]} mt-3 mb-1 text-content`}>
           {renderInlineMarkdown(block.text)}
         </Tag>
       )
@@ -110,9 +107,9 @@ function renderAssistantMessage(text: string): ReactNode {
       return (
         <div key={`code-${blockIndex}`} className="space-y-1">
           {block.language ? (
-            <p className="text-[10px] uppercase tracking-[0.12em] text-zinc-500/90">{block.language}</p>
+            <p className="text-[10px] uppercase tracking-[0.12em] text-content-muted/90">{block.language}</p>
           ) : null}
-          <pre className="overflow-x-auto rounded-lg bg-[#1d2024] px-3 py-2.5 text-[12.5px] leading-relaxed text-zinc-300">
+          <pre className="overflow-x-auto rounded-lg border border-border bg-canvas px-3 py-2.5 text-[12.5px] leading-relaxed text-content-secondary">
             <code className="font-mono">{renderHighlightedCode(block.code)}</code>
           </pre>
         </div>
@@ -215,96 +212,91 @@ export function RightPanel() {
   }
 
   return (
-    <aside className="flex h-full min-h-0 flex-col border-l border-zinc-800 bg-zinc-900">
-      <div ref={scrollRef} className="flex-1 min-h-0 space-y-2 overflow-y-auto p-4">
+    <aside className="flex h-full min-h-0 flex-col border-l border-border bg-surface">
+      <div className="border-b border-border px-5 py-4">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">Research assistant</p>
+        <p className="mt-1 text-sm text-content-muted">Ask questions or continue the workflow.</p>
+      </div>
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
         {chat.map((message, index) => (
           <div key={message.id} className="space-y-2">
             {message.role === 'user' ? (
-              <div className="w-full rounded-lg border border-zinc-700 bg-[#1d2024] px-1 py-1.5 text-sm text-zinc-100">
+              <div className="ml-auto w-fit max-w-[92%] rounded-xl border border-primary-border bg-primary-soft px-3 py-2 text-sm text-content">
                 <p className="whitespace-pre-wrap leading-relaxed">{message.text}</p>
               </div>
             ) : (
-              <div className="w-full space-y-2 px-1 py-1 text-sm text-zinc-300">
+              <div className="w-full space-y-2 px-1 py-1 text-sm text-content-secondary">
                 {renderAssistantMessage(message.text)}
               </div>
             )}
             {message.role === 'assistant' && message.actionCard?.type === 'backtest_actions' ? (
               <div className="flex flex-wrap gap-2 px-1 pt-1">
                 {BACKTEST_FOLLOW_UP_ACTIONS.map((action) => (
-                  <button
+                  <Button
                     key={action.label}
-                    type="button"
                     disabled={isBusy}
                     onClick={() => { void submitPrompt(action.prompt) }}
-                    className={`${CHAT_PRIMARY_BUTTON_BASE} whitespace-nowrap ${CHAT_PRIMARY_BUTTON_ACTIVE}`}
+                    className="whitespace-nowrap"
                   >
                     {action.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             ) : null}
             {chatBacktestPlan && runBacktestAnchorIndex === index ? (
               <div className="px-1 py-1">
-                <button
-                  type="button"
+                <Button
                   onClick={onRunBacktestFromChat}
                   disabled={isRunningBacktest || hasCompletedBacktestRun}
-                  className={`${CHAT_PRIMARY_BUTTON_BASE} w-44 shrink-0 ${
-                    hasCompletedBacktestRun
-                      ? CHAT_PRIMARY_BUTTON_COMPLETE
-                      : CHAT_PRIMARY_BUTTON_ACTIVE
-                  }`}
+                  variant={hasCompletedBacktestRun ? 'secondary' : 'primary'}
+                  className="w-44 shrink-0"
                 >
                   {isRunningBacktest ? 'Running...' : hasCompletedBacktestRun ? 'Backtest Complete' : 'Run Backtest'}
-                </button>
+                </Button>
               </div>
             ) : null}
           </div>
         ))}
         {chatBacktestPlan && runBacktestAnchorIndex === null ? (
           <div className="px-1 py-1">
-            <button
-              type="button"
+            <Button
               onClick={onRunBacktestFromChat}
               disabled={isRunningBacktest || hasCompletedBacktestRun}
-              className={`${CHAT_PRIMARY_BUTTON_BASE} w-44 shrink-0 ${
-                hasCompletedBacktestRun
-                  ? CHAT_PRIMARY_BUTTON_COMPLETE
-                  : CHAT_PRIMARY_BUTTON_ACTIVE
-              }`}
+              variant={hasCompletedBacktestRun ? 'secondary' : 'primary'}
+              className="w-44 shrink-0"
             >
               {isRunningBacktest ? 'Running...' : hasCompletedBacktestRun ? 'Backtest Complete' : 'Run Backtest'}
-            </button>
+            </Button>
           </div>
         ) : null}
 
         {isBusy && (
-          <div className="flex items-center gap-2 px-1 py-2 text-xs text-zinc-500">
-            <span className="inline-block size-3 animate-spin rounded-full border-2 border-zinc-500 border-t-zinc-200" />
+          <div className="flex items-center gap-2 px-1 py-2 text-xs text-content-muted">
+            <span className="inline-block size-3 animate-spin rounded-full border-2 border-content-muted border-t-content-strong" />
             <span>Thinking...</span>
           </div>
         )}
       </div>
 
-      <form onSubmit={onPromptSubmit} className="bg-zinc-900 px-4 py-3">
-        <div className="rounded-lg border border-zinc-700 bg-[#1d2024] p-2">
+      <form onSubmit={onPromptSubmit} className="border-t border-border bg-surface px-4 py-3">
+        <div className="rounded-xl border border-border-strong bg-surface p-2 shadow-sm focus-within:border-primary focus-within:ring-2 focus-within:ring-primary-border">
           <textarea
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
             onKeyDown={onPromptKeyDown}
             rows={2}
             placeholder={promptPlaceholder}
-            className="min-h-10 w-full resize-none bg-transparent p-1.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+            className="min-h-10 w-full resize-none bg-transparent p-1.5 text-sm text-content placeholder:text-content-muted focus:outline-none"
           />
           <div className="mt-1 flex justify-end px-1 pb-1">
-            <button
+            <Button
               type="submit"
               disabled={isBusy}
               aria-label="Submit request"
-              className="inline-flex size-7 items-center justify-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-900 transition hover:bg-zinc-200 disabled:bg-zinc-700 disabled:text-zinc-400"
+              size="icon"
             >
               ^
-            </button>
+            </Button>
           </div>
         </div>
       </form>

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { EChartsOption } from 'echarts'
 import ReactECharts from 'echarts-for-react'
 import { usePromptSubmission } from '@/hooks/usePromptSubmission'
+import { CHART_THEME } from '@/styles/chartTheme'
 import type { BacktestPayload } from '@/types/artifact'
 
 interface Props {
@@ -13,9 +14,9 @@ interface ConfigItem {
   value: string
 }
 
-const CHART_AXIS_STROKE = '#52525b'
-const CHART_TICK_STYLE = { fill: '#d4d4d8', fontSize: 12 }
-const CHART_TOOLTIP_BG = '#18181b'
+const CHART_AXIS_STROKE = CHART_THEME.axis
+const CHART_TICK_STYLE = { fill: CHART_THEME.label, fontSize: 12 }
+const CHART_TOOLTIP_BG = CHART_THEME.tooltipBackground
 const INITIAL_VISIBLE_TRADES = 10
 const TRADE_PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const
 const MAX_VISIBLE_PAGE_BUTTONS = 7
@@ -149,13 +150,13 @@ const buildLineChartOptions = (
     trigger: 'axis',
     axisPointer: {
       type: 'line',
-      lineStyle: { color: '#a1a1aa', width: 1, type: 'dashed' },
+      lineStyle: { color: CHART_THEME.muted, width: 1, type: 'dashed' },
     },
     backgroundColor: CHART_TOOLTIP_BG,
-    borderColor: '#52525b',
+    borderColor: CHART_THEME.axis,
     borderWidth: 1,
     extraCssText: 'border-radius: 12px;',
-    textStyle: { color: '#f4f4f5', fontSize: 12 },
+    textStyle: { color: CHART_THEME.content, fontSize: 12 },
     valueFormatter: (value) => String(value),
   },
   xAxis: {
@@ -169,7 +170,7 @@ const buildLineChartOptions = (
   yAxis: {
     type: 'value',
     ...(yAxisBounds ? { min: yAxisBounds.min, max: yAxisBounds.max, scale: true } : {}),
-    splitLine: { lineStyle: { color: '#3f3f46', type: 'dashed' } },
+    splitLine: { lineStyle: { color: CHART_THEME.grid, type: 'dashed' } },
     axisLine: { show: false },
     axisTick: { show: false },
     axisLabel: {
@@ -213,9 +214,9 @@ export function BacktestView({ payload }: Props) {
       ...buildLineChartOptions(
         payload.equityCurve.map((point) => point.label),
         payload.equityCurve.map((point) => point.value),
-        '#ff6800',
-        'rgba(255,104,0,0.35)',
-        'rgba(255,104,0,0.03)',
+        CHART_THEME.primary,
+        CHART_THEME.primaryArea,
+        CHART_THEME.primaryAreaFade,
         true,
       ),
     }),
@@ -227,9 +228,9 @@ export function BacktestView({ payload }: Props) {
       ...buildLineChartOptions(
         payload.drawdownSeries.map((point) => point.label),
         payload.drawdownSeries.map((point) => point.value),
-        '#fb7185',
-        'rgba(251,113,133,0.35)',
-        'rgba(251,113,133,0.03)',
+        CHART_THEME.danger,
+        CHART_THEME.dangerArea,
+        CHART_THEME.dangerAreaFade,
       ),
     }),
     [payload.drawdownSeries],
@@ -309,7 +310,7 @@ export function BacktestView({ payload }: Props) {
   return (
     <div className="space-y-10">
       <div>
-        <h3 className="mb-3 text-sm font-semibold text-zinc-100">Analyze Results</h3>
+        <h3 className="mb-3 text-sm font-semibold text-content">Analyze Results</h3>
         <div className="flex flex-wrap gap-2.5">
           {analysisActions.map((action) => {
             const ActionIcon = action.icon
@@ -320,7 +321,7 @@ export function BacktestView({ payload }: Props) {
                 type="button"
                 disabled={isBusy}
                 onClick={() => submitPrompt(action.prompt)}
-                className="group relative inline-flex h-10 items-center overflow-hidden rounded-lg border border-[#ff6800] bg-[#ff6800] px-4 text-sm font-semibold text-white transition hover:border-[#e55d00] hover:bg-[#e55d00] disabled:cursor-not-allowed disabled:opacity-50"
+                className="group relative inline-flex h-10 items-center overflow-hidden rounded-lg border border-primary bg-primary px-4 text-sm font-semibold text-white transition hover:border-primary-hover hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span className="relative inline-flex h-full items-center overflow-hidden">
                   <span className="inline-flex h-full items-center gap-2 transition-transform duration-200 group-hover:-translate-y-full">
@@ -346,41 +347,41 @@ export function BacktestView({ payload }: Props) {
       </div>
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-zinc-100">Strategy Summary</h3>
-        <div className="rounded-lg border border-zinc-700 bg-zinc-900/80 p-4">
+        <h3 className="mb-2 text-sm font-semibold text-content">Strategy Summary</h3>
+        <div className="rounded-lg border border-border-strong bg-surface/80 p-4">
           <div className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
             {strategyConfigItems.map((item, index) => (
               <div
                 key={item.label}
-                className={`flex items-center gap-3 border-b border-zinc-800/70 py-2.5 last:border-b-0 ${
+                className={`flex items-center gap-3 border-b border-border/70 py-2.5 last:border-b-0 ${
                   index >= strategySummaryLastRowStartIndex ? 'md:border-b-0' : ''
                 }`}
               >
-                <p className="w-28 shrink-0 text-xs uppercase tracking-wide text-zinc-500">{item.label}</p>
+                <p className="w-28 shrink-0 text-xs uppercase tracking-wide text-content-muted">{item.label}</p>
                 {item.label === 'Universe' && payload.strategyConfig.universeSymbols?.length ? (
                   <div className="flex items-center gap-3">
-                    <p className="text-sm font-medium text-zinc-100">{item.value}</p>
+                    <p className="text-sm font-medium text-content">{item.value}</p>
                     <div className="relative">
                       <button
                         type="button"
                         onClick={() => setIsSymbolsOpen((current) => !current)}
                         aria-expanded={isSymbolsOpen}
                         aria-controls="backtest-universe-symbols-popover"
-                        className="w-14 rounded-lg border border-zinc-700 px-2 py-1 text-xs font-medium text-zinc-300 transition hover:border-zinc-600 hover:text-zinc-100"
+                        className="w-14 rounded-lg border border-border-strong px-2 py-1 text-xs font-medium text-content-secondary transition hover:border-border-emphasis hover:text-content"
                       >
                         {isSymbolsOpen ? 'Hide' : 'Show'}
                       </button>
                       {isSymbolsOpen ? (
                         <div
                           id="backtest-universe-symbols-popover"
-                          className="absolute bottom-full left-0 z-20 mb-2 w-max max-w-[17.5rem] rounded-lg border border-zinc-700 bg-zinc-900/95 shadow-lg"
+                          className="absolute bottom-full left-0 z-20 mb-2 w-max max-w-[17.5rem] rounded-lg border border-border-strong bg-surface/95 shadow-lg"
                         >
                           <div className="max-h-40 overflow-y-auto px-3 py-2">
                             <div className="flex flex-wrap gap-2">
                               {payload.strategyConfig.universeSymbols.map((symbol) => (
                                 <span
                                   key={symbol}
-                                  className="rounded-md border border-zinc-700 bg-zinc-800/80 px-2 py-1 text-xs font-medium text-zinc-200"
+                                  className="rounded-md border border-border-strong bg-surface-subtle/80 px-2 py-1 text-xs font-medium text-content-strong"
                                 >
                                   {symbol}
                                 </span>
@@ -392,39 +393,39 @@ export function BacktestView({ payload }: Props) {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-sm font-medium text-zinc-100">{item.value}</p>
+                  <p className="text-sm font-medium text-content">{item.value}</p>
                 )}
               </div>
             ))}
           </div>
-          <div className="mt-4 space-y-3 border-t border-zinc-800/70 pt-4">
+          <div className="mt-4 space-y-3 border-t border-border/70 pt-4">
             <div className="space-y-1.5">
-              <p className="text-xs uppercase tracking-wide text-zinc-500">Entry rule</p>
-              <p className="text-sm leading-relaxed text-zinc-200">{payload.strategyConfig.entryRule}</p>
+              <p className="text-xs uppercase tracking-wide text-content-muted">Entry rule</p>
+              <p className="text-sm leading-relaxed text-content-strong">{payload.strategyConfig.entryRule}</p>
             </div>
             <div className="space-y-1.5">
-              <p className="text-xs uppercase tracking-wide text-zinc-500">Exit rule</p>
-              <p className="text-sm leading-relaxed text-zinc-200">{payload.strategyConfig.exitRule}</p>
+              <p className="text-xs uppercase tracking-wide text-content-muted">Exit rule</p>
+              <p className="text-sm leading-relaxed text-content-strong">{payload.strategyConfig.exitRule}</p>
             </div>
           </div>
         </div>
       </div>
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-zinc-100">Backtest Metrics</h3>
-        <div className="rounded-lg border border-zinc-700 bg-zinc-900/80 p-4">
+        <h3 className="mb-2 text-sm font-semibold text-content">Backtest Metrics</h3>
+        <div className="rounded-lg border border-border-strong bg-surface/80 p-4">
           <div className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
             {payload.metrics.map((metric, index) => (
               <div
                 key={metric.label}
-                className={`flex items-center gap-3 border-b border-zinc-800/70 py-2.5 last:border-b-0 ${
+                className={`flex items-center gap-3 border-b border-border/70 py-2.5 last:border-b-0 ${
                   index >= metricsLastRowStartIndex ? 'md:border-b-0' : ''
                 }`}
               >
-                <p className="w-28 shrink-0 text-xs uppercase tracking-wide text-zinc-500">
+                <p className="w-28 shrink-0 text-xs uppercase tracking-wide text-content-muted">
                   {formatMetricLabel(metric.label)}
                 </p>
-                <p className="text-sm font-medium text-zinc-100">{formatMetricValue(metric.label, metric.value)}</p>
+                <p className="text-sm font-medium text-content">{formatMetricValue(metric.label, metric.value)}</p>
               </div>
             ))}
           </div>
@@ -432,7 +433,7 @@ export function BacktestView({ payload }: Props) {
       </div>
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-zinc-100">Equity Curve</h3>
+        <h3 className="mb-2 text-sm font-semibold text-content">Equity Curve</h3>
         <div className="h-56">
           <ReactECharts
             option={equityChartOptions}
@@ -444,7 +445,7 @@ export function BacktestView({ payload }: Props) {
       </div>
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-zinc-100">Drawdown</h3>
+        <h3 className="mb-2 text-sm font-semibold text-content">Drawdown</h3>
         <div className="h-48">
           <ReactECharts
             option={drawdownChartOptions}
@@ -456,17 +457,17 @@ export function BacktestView({ payload }: Props) {
       </div>
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-zinc-100">Recent Trades</h3>
-        <div className="rounded-xl border border-zinc-700 bg-zinc-900/80 p-3">
+        <h3 className="mb-2 text-sm font-semibold text-content">Recent Trades</h3>
+        <div className="rounded-xl border border-border-strong bg-surface/80 p-3">
           {payload.trades.length ? (
             <div className="mb-3 flex items-center justify-end">
-              <label htmlFor="trades-per-page" className="flex items-center gap-2 text-xs text-zinc-400">
+              <label htmlFor="trades-per-page" className="flex items-center gap-2 text-xs text-content-tertiary">
                 <span className="uppercase tracking-wide">Show</span>
                 <select
                   id="trades-per-page"
                   value={tradesPerPage}
                   onChange={(event) => { setTradesPerPage(Number(event.target.value)); setTradePage(1) }}
-                  className="h-8 rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-xs font-medium text-zinc-200 outline-none transition-colors hover:border-zinc-600 focus:border-zinc-500"
+                  className="h-8 rounded-lg border border-border-strong bg-surface px-2 text-xs font-medium text-content-strong outline-none transition-colors hover:border-border-emphasis focus:border-content-muted"
                   aria-label="Number of trades to display"
                 >
                   {TRADE_PAGE_SIZE_OPTIONS.map((option) => (
@@ -484,21 +485,21 @@ export function BacktestView({ payload }: Props) {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[40rem] text-sm">
                   <thead>
-                    <tr className="border-b border-zinc-800 text-left">
-                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Symbol</th>
-                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Side</th>
-                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                    <tr className="border-b border-border text-left">
+                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-content-muted">Symbol</th>
+                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-content-muted">Side</th>
+                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-content-muted">
                         Entry Date
                       </th>
-                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-content-muted">
                         Exit Date
                       </th>
-                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Entry Px</th>
-                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Exit Px</th>
-                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-content-muted">Entry Px</th>
+                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-content-muted">Exit Px</th>
+                      <th className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-content-muted">
                         Hold (Days)
                       </th>
-                      <th className="px-3 py-2 text-right text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                      <th className="px-3 py-2 text-right text-[11px] font-semibold uppercase tracking-wide text-content-muted">
                         Return %
                       </th>
                     </tr>
@@ -507,10 +508,10 @@ export function BacktestView({ payload }: Props) {
                     {visibleTrades.map((trade) => (
                       <tr
                         key={`${trade.symbol}-${trade.entryDate}-${trade.exitDate}`}
-                        className="border-b border-zinc-800/70 transition-colors duration-200 last:border-b-0 hover:bg-zinc-800/50"
+                        className="border-b border-border/70 transition-colors duration-200 last:border-b-0 hover:bg-surface-subtle/50"
                       >
                         <td className="px-3 py-2.5">
-                          <span className="inline-flex rounded-full border border-zinc-700 bg-zinc-800/80 px-2.5 py-1 text-xs font-semibold text-zinc-100">
+                          <span className="inline-flex rounded-full border border-border-strong bg-surface-subtle/80 px-2.5 py-1 text-xs font-semibold text-content">
                             {trade.symbol}
                           </span>
                         </td>
@@ -525,15 +526,15 @@ export function BacktestView({ payload }: Props) {
                             {trade.side}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 text-xs text-zinc-300">{trade.entryDate}</td>
-                        <td className="px-3 py-2.5 text-xs text-zinc-300">{trade.exitDate}</td>
-                        <td className="px-3 py-2.5 text-zinc-200">
+                        <td className="px-3 py-2.5 text-xs text-content-secondary">{trade.entryDate}</td>
+                        <td className="px-3 py-2.5 text-xs text-content-secondary">{trade.exitDate}</td>
+                        <td className="px-3 py-2.5 text-content-strong">
                           {typeof trade.entryPrice === 'number' ? trade.entryPrice.toFixed(2) : '-'}
                         </td>
-                        <td className="px-3 py-2.5 text-zinc-200">
+                        <td className="px-3 py-2.5 text-content-strong">
                           {typeof trade.exitPrice === 'number' ? trade.exitPrice.toFixed(2) : '-'}
                         </td>
-                        <td className="px-3 py-2.5 text-zinc-300">{trade.holdingDays ?? '-'}</td>
+                        <td className="px-3 py-2.5 text-content-secondary">{trade.holdingDays ?? '-'}</td>
                         <td className="px-3 py-2.5 text-right">
                           <span
                             className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
@@ -556,7 +557,7 @@ export function BacktestView({ payload }: Props) {
                     type="button"
                     onClick={() => setTradePage((page) => Math.max(1, page - 1))}
                     disabled={currentTradePage === 1}
-                    className="rounded-lg border border-zinc-700 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-lg border border-border-strong px-2.5 py-1.5 text-xs font-medium text-content-secondary transition-colors hover:border-border-emphasis hover:text-content disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Prev
                   </button>
@@ -568,15 +569,15 @@ export function BacktestView({ payload }: Props) {
                         onClick={() => setTradePage(item)}
                         className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                           item === currentTradePage
-                            ? 'border-zinc-500 bg-zinc-700 text-zinc-100'
-                            : 'border-zinc-700 text-zinc-300 hover:border-zinc-600 hover:text-zinc-100'
+                            ? 'border-content-muted bg-border-strong text-content'
+                            : 'border-border-strong text-content-secondary hover:border-border-emphasis hover:text-content'
                         }`}
                         aria-current={item === currentTradePage ? 'page' : undefined}
                       >
                         {item}
                       </button>
                     ) : (
-                      <span key={`${item}-${index}`} className="px-1 text-xs text-zinc-500">
+                      <span key={`${item}-${index}`} className="px-1 text-xs text-content-muted">
                         ...
                       </span>
                     ),
@@ -585,7 +586,7 @@ export function BacktestView({ payload }: Props) {
                     type="button"
                     onClick={() => setTradePage((page) => Math.min(totalTradePages, page + 1))}
                     disabled={currentTradePage === totalTradePages}
-                    className="rounded-lg border border-zinc-700 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-lg border border-border-strong px-2.5 py-1.5 text-xs font-medium text-content-secondary transition-colors hover:border-border-emphasis hover:text-content disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Next
                   </button>
@@ -593,7 +594,7 @@ export function BacktestView({ payload }: Props) {
               ) : null}
             </>
           ) : (
-            <div className="rounded-lg border border-dashed border-zinc-700/80 bg-zinc-900/60 px-4 py-6 text-center text-sm text-zinc-400">
+            <div className="rounded-lg border border-dashed border-border-strong/80 bg-surface/60 px-4 py-6 text-center text-sm text-content-tertiary">
               No trades were generated in this backtest window.
             </div>
           )}

@@ -12,20 +12,14 @@ function base(): string {
   return env.runtimeApiBaseUrl.replace(/\/$/, '')
 }
 
-export interface SubmitJobInput {
-  message: string
-  session_id: string
-  history?: Message[]
-  skills?: string[]
-  workflow_kind?: WorkflowKind
-  validation_request?: ValidationJobRequest
-  research_request?: ResearchJobRequest
+function runtimeUrl(path: string): string {
+  return `${base()}${path}`
 }
 
-async function responseError(res: Response, action: string): Promise<Error> {
-  const fallback = `${action} failed (${res.status})`
+async function responseError(response: Response, operation: string): Promise<Error> {
+  const fallback = `${operation} failed (${response.status})`
   try {
-    const body: unknown = await res.json()
+    const body: unknown = await response.json()
     if (typeof body === 'object' && body !== null && 'detail' in body) {
       const detail = body.detail
       if (typeof detail === 'string') return new Error(detail)
@@ -37,8 +31,24 @@ async function responseError(res: Response, action: string): Promise<Error> {
   return new Error(fallback)
 }
 
+async function requestJson<T>(path: string, operation: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(runtimeUrl(path), init)
+  if (!response.ok) throw await responseError(response, operation)
+  return await response.json() as T
+}
+
+export interface SubmitJobInput {
+  message: string
+  session_id: string
+  history?: Message[]
+  skills?: string[]
+  workflow_kind?: WorkflowKind
+  validation_request?: ValidationJobRequest
+  research_request?: ResearchJobRequest
+}
+
 export async function submitJob(input: SubmitJobInput): Promise<RuntimeJob> {
-  const res = await fetch(`${base()}/jobs`, {
+  return requestJson<RuntimeJob>('/jobs', 'Submit job', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -51,20 +61,14 @@ export async function submitJob(input: SubmitJobInput): Promise<RuntimeJob> {
       research_request: input.research_request,
     }),
   })
-  if (!res.ok) throw await responseError(res, 'Submit job')
-  return (await res.json()) as RuntimeJob
 }
 
 export async function listJobs(limit = 50): Promise<RuntimeJob[]> {
-  const res = await fetch(`${base()}/jobs?limit=${limit}`)
-  if (!res.ok) throw await responseError(res, 'List jobs')
-  return (await res.json()) as RuntimeJob[]
+  return requestJson<RuntimeJob[]>(`/jobs?limit=${limit}`, 'List jobs')
 }
 
 export async function getJob(id: string): Promise<RuntimeJob> {
-  const res = await fetch(`${base()}/jobs/${id}`)
-  if (!res.ok) throw await responseError(res, 'Get job')
-  return (await res.json()) as RuntimeJob
+  return requestJson<RuntimeJob>(`/jobs/${id}`, 'Get job')
 }
 
 /**
@@ -76,7 +80,7 @@ export function streamJobTrace(
   onEvent: (event: TraceEvent) => void,
   onDone?: () => void,
 ): () => void {
-  const source = new EventSource(`${base()}/jobs/${id}/stream`)
+  const source = new EventSource(runtimeUrl(`/jobs/${id}/stream`))
 
   source.onmessage = (message: MessageEvent<string>) => {
     try {
