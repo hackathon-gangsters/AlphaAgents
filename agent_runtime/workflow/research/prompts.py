@@ -26,6 +26,25 @@ THESIS_RESEARCHER_INSTRUCTIONS = (
 )
 
 
+STRATEGY_CODE_CONTRACT = """\
+## Strategy code execution contract
+
+`generate_signals(data, parameters)` receives one symbol's pandas DataFrame,
+not a mapping of ticker symbols to DataFrames. It may access only `date`,
+`open`, `high`, `low`, `close`, `adj_close`, and `volume`. Do not iterate
+`data.items()` as ticker/DataFrame pairs.
+
+Return one pandas Series with the same length and index as `data`; a boolean
+Series is preferred. `pd` and `np` are already available, so imports are not
+allowed.
+
+```python
+def generate_signals(data, parameters):
+    return data["close"].pct_change(parameters["lookback"]).gt(0)
+```
+"""
+
+
 STRATEGY_RESEARCHER_INSTRUCTIONS = (
     "You are the Strategy Researcher in a bounded quantitative research "
     "workflow. Use only the two supplied theses and their referenced evidence. "
@@ -36,9 +55,9 @@ STRATEGY_RESEARCHER_INSTRUCTIONS = (
     "Each family must state explicit signal, entry, exit, holding-period, universe, "
     "benchmark, warmup, and maximum-position semantics. The source must define "
     "exactly generate_signals(data, parameters), use per-symbol daily OHLCV logic, "
-    "and access only date, open, high, low, close, adj_close, and volume from "
-    "data. Do not use external data, imports, unavailable features, or future "
-    "observations. Supply low, base, and high parameter sets in that exact order; "
+    "and do not use external data, unavailable features, or future observations.\n\n"
+    + STRATEGY_CODE_CONTRACT
+    + "\nSupply low, base, and high parameter sets in that exact order; "
     "they must have identical parameter names, meaningful nearby scalar values, "
     "and every pair must differ in at least one value. A change to the signal, "
     "entry rule, or exit rule is a different family rather than a parameter set. "

@@ -283,6 +283,7 @@ def normalize_yfinance_response(
         if "Volume" not in frame.columns:
             frame["Volume"] = 0.0
             warnings.append(f"Rows for {symbol} omitted Volume; normalized as zero.")
+        adj_close_is_synthesized = "Adj Close" not in frame.columns
         if "Adj Close" not in frame.columns:
             if auto_adjust:
                 frame["Adj Close"] = frame["Close"]
@@ -297,15 +298,25 @@ def normalize_yfinance_response(
             if any(pd.isna(value) for value in values.values()):
                 warnings.append(f"Dropped incomplete {symbol} bar on {timestamp!s}.")
                 continue
+            low = float(values["Low"])
+            high = float(values["High"])
+            open_price = _clamp_near_boundary_price(
+                float(values["Open"]), low=low, high=high
+            )
+            close = _clamp_near_boundary_price(
+                float(values["Close"]), low=low, high=high
+            )
             rows.append(
                 {
                     "symbol": symbol,
                     "date": pd.Timestamp(timestamp).date(),
-                    "open": float(values["Open"]),
-                    "high": float(values["High"]),
-                    "low": float(values["Low"]),
-                    "close": float(values["Close"]),
-                    "adj_close": float(values["Adj Close"]),
+                    "open": open_price,
+                    "high": high,
+                    "low": low,
+                    "close": close,
+                    "adj_close": (
+                        close if adj_close_is_synthesized else float(values["Adj Close"])
+                    ),
                     "volume": float(values["Volume"]),
                 }
             )
@@ -319,6 +330,20 @@ def normalize_yfinance_response(
         table = table.drop_duplicates(["symbol", "date"], keep="last")
     bars = tuple(MarketBar.model_validate(row) for row in table.to_dict("records"))
     return bars, warnings
+
+
+def _clamp_near_boundary_price(
+    value: float,
+    *,
+    low: float,
+    high: float,
+) -> float:
+    """Clamp insignificant Yahoo adjustment roundoff to an OHLC boundary."""
+    if value < low and math.isclose(value, low, rel_tol=1e-12):
+        return low
+    if value > high and math.isclose(value, high, rel_tol=1e-12):
+        return high
+    return value
 
 
 def market_data_hash(bars: Sequence[MarketBar]) -> str:

@@ -65,6 +65,29 @@ def _config(*symbols: str, allow_short: bool = False) -> FrozenBacktestConfig:
     )
 
 
+def _single_symbol_yahoo_response(
+    *,
+    open_price: float,
+    high: float,
+    low: float,
+    close: float,
+    volume: float = 1_000,
+    day: str = "2018-05-10",
+) -> pd.DataFrame:
+    response = pd.DataFrame(
+        {
+            ("Open", "EFA"): [open_price],
+            ("High", "EFA"): [high],
+            ("Low", "EFA"): [low],
+            ("Close", "EFA"): [close],
+            ("Volume", "EFA"): [volume],
+        },
+        index=pd.DatetimeIndex([day]),
+    )
+    response.columns = pd.MultiIndex.from_tuples(response.columns)
+    return response
+
+
 BUY_FIRST_DAY = """\
 def generate_signals(data, parameters):
     signals = pd.Series(["HOLD"] * len(data), index=data.index)
@@ -214,6 +237,37 @@ def generate_signals(data, parameters):
 
 
 class TestYahooNormalization:
+    def test_near_boundary_adjusted_efa_close_is_canonicalized(self):
+        high = 55.316726684570305
+        bars, warnings = normalize_yfinance_response(
+            _single_symbol_yahoo_response(
+                open_price=55.13125144108698,
+                high=high,
+                low=55.03079010617337,
+                close=55.31672668457031,
+                volume=18_107_500,
+            ),
+            symbols=["EFA"],
+            auto_adjust=True,
+        )
+
+        assert bars[0].close == high
+        assert bars[0].adj_close == high
+        assert warnings == []
+
+    def test_materially_invalid_yahoo_bar_still_fails_validation(self):
+        with pytest.raises(ValueError, match="market-bar close must fall within low/high"):
+            normalize_yfinance_response(
+                _single_symbol_yahoo_response(
+                    open_price=100.0,
+                    high=101.0,
+                    low=99.0,
+                    close=101.01,
+                ),
+                symbols=["EFA"],
+                auto_adjust=True,
+            )
+
     def test_normalization_and_hash_are_stable_despite_column_order(self):
         index = pd.DatetimeIndex(["2024-01-02", "2024-01-03"])
         first = pd.DataFrame(

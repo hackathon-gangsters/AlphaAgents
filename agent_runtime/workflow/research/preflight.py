@@ -316,7 +316,11 @@ def _configuration_errors(
             parameters,
         )
     except Exception as error:  # deterministic sandbox failures are report data.
-        errors.append(f"dry-run failed for {parameter_set_id}: {error}")
+        errors.append(
+            f"dry-run failed for {parameter_set_id}: strategy_code receives one "
+            "symbol's pandas DataFrame (not a symbol mapping) and must return a "
+            f"same-length pandas Series; {error}"
+        )
     return errors
 
 

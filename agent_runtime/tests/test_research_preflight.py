@@ -38,6 +38,20 @@ def generate_signals(data, parameters):
     return data["volume"].rolling(parameters["lookback"]).mean().gt(0)
 """
 
+SYMBOL_MAPPING_CODE = """\
+def generate_signals(data, parameters):
+    lookback = parameters["lookback"]
+    for ticker, frame in data.items():
+        return frame.sort_values("date").shift(lookback)
+"""
+
+IMPORTING_CODE = """\
+import pandas as pd
+
+def generate_signals(data, parameters):
+    return data["close"].pct_change(parameters["lookback"]).gt(0)
+"""
+
 
 def _family(
     family_id: str,
@@ -169,6 +183,11 @@ def test_preflight_accepts_safe_families_and_freezes_hashes(monkeypatch):
         family.family_hash == family.canonical_hash()
         for family in report.accepted_families
     )
+    assert all(
+        not configuration.errors
+        for family in report.families
+        for configuration in family.configurations
+    )
 
 
 def test_preflight_reports_look_ahead_and_does_not_freeze_the_bad_family():
@@ -219,6 +238,31 @@ def generate_signals(data, parameters):
         any("dry-run failed" in error for error in item.errors)
         for item in family.configurations
     )
+
+
+def test_preflight_explains_symbol_mapping_dry_run_failures():
+    report = preflight_strategy_research(_strategies(SYMBOL_MAPPING_CODE))
+
+    family = report.families[0]
+    assert family.status is PreflightFamilyStatus.REJECTED
+    assert all(
+        any(
+            "one symbol's pandas DataFrame (not a symbol mapping)" in error
+            and "same-length pandas Series" in error
+            and "Series.sort_values()" in error
+            for error in configuration.errors
+        )
+        for configuration in family.configurations
+    )
+
+
+def test_preflight_keeps_imports_as_static_errors():
+    report = preflight_strategy_research(_strategies(IMPORTING_CODE))
+
+    family = report.families[0]
+    assert family.status is PreflightFamilyStatus.REJECTED
+    assert any("Imports are not allowed" in error for error in family.family_errors)
+    assert all(not configuration.errors for configuration in family.configurations)
 
 
 async def test_preflight_repairs_once_then_freezes_the_complete_repaired_result():

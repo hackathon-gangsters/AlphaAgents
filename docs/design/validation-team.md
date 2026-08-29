@@ -175,6 +175,9 @@ The adapter:
 - includes declared warmup history for signal calculation;
 - normalizes symbols, dates, OHLC, adjusted close, and volume into immutable
   `MarketBar` rows;
+- canonicalizes insignificant Yahoo adjustment roundoff when Open or Close is
+  effectively equal to a reported Low or High, while rejecting materially
+  inconsistent OHLC bars;
 - records the exact request, retrieval time, installed provider version,
   per-symbol coverage, warnings, and a canonical data hash; and
 - rejects a snapshot that does not cover every strategy and benchmark symbol

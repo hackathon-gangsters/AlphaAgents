@@ -26,6 +26,7 @@ from agent_runtime.workflow.research.models import (
     ThesisResearchResult,
 )
 from agent_runtime.workflow.research.prompts import (
+    STRATEGY_CODE_CONTRACT,
     STRATEGY_RESEARCHER_INSTRUCTIONS,
     THESIS_RESEARCHER_INSTRUCTIONS,
 )
@@ -119,6 +120,8 @@ async def run_strategy_researcher(
         prompt += (
             "\n\n## Previous complete strategy result\n"
             + _json_payload(previous_result.model_dump(mode="json"))
+            + "\n\n"
+            + STRATEGY_CODE_CONTRACT
             + "\n\n## Deterministic preflight errors to repair\n"
             + _json_payload(list(preflight_errors))
             + "\nReturn a complete repaired StrategyResearchResult. Address only "

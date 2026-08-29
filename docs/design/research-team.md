@@ -154,10 +154,14 @@ explicit symbol universe, benchmark, position limit, and one compact
 `limitations` list. That list carries assumptions and expected failure regimes
 without creating separate overlapping fields.
 
-The current engine calls strategy code separately for each symbol. Code can use
-only `date`, `open`, `high`, `low`, `close`, `adj_close`, and `volume`; analyst
-news, sentiment, macro, and fundamental evidence may motivate a thesis but is
-not an executable historical feature in this version.
+The current engine calls strategy code separately for each symbol. Each call
+receives one pandas DataFrame, not a mapping of ticker symbols to DataFrames,
+and must return a same-length pandas Series (a boolean Series is preferred).
+Code can use only `date`, `open`, `high`, `low`, `close`, `adj_close`, and
+`volume`; `pd` and `np` are preloaded, so imports and `data.items()` ticker
+loops are not allowed. Analyst news, sentiment, macro, and fundamental evidence
+may motivate a thesis but is not an executable historical feature in this
+version.
 
 The Strategy Researcher prompt requires an internal self-check before returning
 JSON, but the checklist is not persisted. Deterministic preflight statically

@@ -20,6 +20,7 @@ from agent_runtime.workflow.research.models import (
     StrategyResearchResult,
     ThesisResearchResult,
 )
+from agent_runtime.workflow.research.prompts import STRATEGY_CODE_CONTRACT
 from agent_runtime.workflow.validation.models import ScalarParameter
 
 MOMENTUM_CODE = """\
@@ -245,6 +246,35 @@ async def test_strategy_researcher_limits_prompt_to_thesis_referenced_evidence(
     config = captured["config"]
     assert config.custom_tools == ()
     assert config.response_model is StrategyResearchResult
+    assert STRATEGY_CODE_CONTRACT in config.instructions
+
+
+async def test_strategy_researcher_repeats_execution_contract_during_preflight_repair(
+    monkeypatch,
+):
+    captured: dict[str, object] = {}
+
+    async def fake_run(config, prompt, response_model, *, response_validator=None):
+        captured.update(config=config, prompt=prompt, response_model=response_model)
+        result = _strategies()
+        return response_validator(result) if response_validator else result
+
+    monkeypatch.setattr(research_team, "run_agent_with_response_model", fake_run)
+    errors = ("family 'momentum-family', base: dry-run failed",)
+
+    result = await research_team.run_strategy_researcher(
+        _research_input(),
+        _completed_theses(),
+        preflight_errors=errors,
+        previous_result=_strategies(),
+    )
+
+    assert result == _strategies()
+    assert captured["response_model"] is StrategyResearchResult
+    assert STRATEGY_CODE_CONTRACT in captured["prompt"]
+    assert "Previous complete strategy result" in captured["prompt"]
+    assert "Deterministic preflight errors to repair" in captured["prompt"]
+    assert errors[0] in captured["prompt"]
 
 
 async def test_strategy_researcher_rejects_unavailable_thesis_evidence_before_agent(
