@@ -18,6 +18,7 @@ from agent_runtime.tests.fixtures.validation import FROZEN_HYPOTHESIS
 from agent_runtime.tests.test_validation_experiment import _bars, _spec
 from agent_runtime.workflow import agents
 from agent_runtime.workflow.agents import build_direct_agent_config
+from agent_runtime.workflow.backends import antigravity_backend
 from agent_runtime.workflow.validation import team as validation_team
 from agent_runtime.workflow.validation.experiment import ValidationExperimentRunner
 from agent_runtime.workflow.validation.models import (
@@ -86,7 +87,7 @@ def test_validation_subagents_have_only_their_job_bound_capabilities():
         "risk_investigator",
         "robustness_investigator",
     }
-    assert all(spec.tools == () for spec in subagents.values())
+    assert all(spec.capabilities == frozenset() for spec in subagents.values())
     assert {
         tool.__name__ for tool in subagents["performance_investigator"].custom_tools
     } == {
@@ -149,15 +150,16 @@ async def test_validation_tools_survive_agent_config_deepcopy_and_share_context(
     _, instructions, performance_tools = validation_team._investigator_inputs(
         context, "performance"
     )
-    performance_config = build_direct_agent_config(
+    performance_spec = build_direct_agent_config(
         instructions,
         custom_tools=performance_tools,
     )
+    performance_config = antigravity_backend.build_direct_config(performance_spec)
 
     copied_performance_config = deepcopy(performance_config)
     Agent(performance_config)
     performance_schema = json.loads(
-        callable_to_tool_proto(performance_tools[0]).parameters_json_schema
+        callable_to_tool_proto(performance_config.tools[0]).parameters_json_schema
     )
     assert performance_schema["properties"]["experiment_id"]["type"] == "string"
     assert "$defs" not in performance_schema["properties"]
@@ -267,9 +269,7 @@ async def test_validation_pipeline_freezes_research_variants_before_acquisition(
                     description="Shorter preregistered momentum lookback.",
                     unit="trading_days",
                 ),
-                "entry_percentile": FROZEN_HYPOTHESIS.parameters[
-                    "entry_percentile"
-                ],
+                "entry_percentile": FROZEN_HYPOTHESIS.parameters["entry_percentile"],
             },
             rationale="Research discovery's low parameter configuration.",
         ),
@@ -286,8 +286,13 @@ async def test_validation_pipeline_freezes_research_variants_before_acquisition(
 
     assert review.experiment.status == "insufficient_evidence"
     assert review.experiment.frozen_spec.parameter_variants == variants
-    assert review.experiment.frozen_spec.baseline_parameters == FROZEN_HYPOTHESIS.parameters
-    assert review.experiment.frozen_spec.strategy_code == FROZEN_HYPOTHESIS.strategy_code
+    assert (
+        review.experiment.frozen_spec.baseline_parameters
+        == FROZEN_HYPOTHESIS.parameters
+    )
+    assert (
+        review.experiment.frozen_spec.strategy_code == FROZEN_HYPOTHESIS.strategy_code
+    )
 
 
 async def test_validation_pipeline_emits_all_required_workflow_stages(monkeypatch):

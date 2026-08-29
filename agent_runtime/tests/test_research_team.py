@@ -22,7 +22,6 @@ from agent_runtime.workflow.research.models import (
 )
 from agent_runtime.workflow.validation.models import ScalarParameter
 
-
 MOMENTUM_CODE = """\
 def generate_signals(data, parameters):
     return data["close"].pct_change(parameters["lookback"]).gt(0)
@@ -179,9 +178,8 @@ async def test_thesis_researcher_uses_a_direct_tool_free_typed_agent(monkeypatch
 
     assert result == _completed_theses()
     config = captured["config"]
-    assert config.capabilities.enable_subagents is False
-    assert config.capabilities.enabled_tools == []
-    assert config.tools == []
+    assert config.custom_tools == ()
+    assert config.response_model is ThesisResearchResult
     assert captured["response_model"] is ThesisResearchResult
     assert "Validated research input" in captured["prompt"]
 
@@ -189,9 +187,7 @@ async def test_thesis_researcher_uses_a_direct_tool_free_typed_agent(monkeypatch
 async def test_thesis_researcher_repairs_json_and_rejects_unknown_evidence(monkeypatch):
     invalid = _completed_theses().model_dump(mode="json")
     invalid["theses"][0]["supporting_evidence"] = ["not-in-input"]
-    responses = iter(
-        [json.dumps(invalid), _completed_theses().model_dump_json()]
-    )
+    responses = iter([json.dumps(invalid), _completed_theses().model_dump_json()])
     prompts: list[str] = []
 
     async def fake_run_agent(config, prompt):
@@ -247,8 +243,8 @@ async def test_strategy_researcher_limits_prompt_to_thesis_referenced_evidence(
     assert "Completed theses" in captured["prompt"]
     assert "Evidence authorized by those theses" in captured["prompt"]
     config = captured["config"]
-    assert config.capabilities.enable_subagents is False
-    assert config.capabilities.enabled_tools == []
+    assert config.custom_tools == ()
+    assert config.response_model is StrategyResearchResult
 
 
 async def test_strategy_researcher_rejects_unavailable_thesis_evidence_before_agent(
@@ -278,9 +274,9 @@ async def test_strategy_researcher_rejects_unavailable_thesis_evidence_before_ag
 
 async def test_strategy_researcher_repairs_incomplete_parameter_sets(monkeypatch):
     invalid = _strategies().model_dump(mode="json")
-    invalid["families"][0]["parameter_sets"] = invalid["families"][0][
-        "parameter_sets"
-    ][:-1]
+    invalid["families"][0]["parameter_sets"] = invalid["families"][0]["parameter_sets"][
+        :-1
+    ]
     responses = iter([json.dumps(invalid), _strategies().model_dump_json()])
     prompts: list[str] = []
 

@@ -9,6 +9,7 @@ import pytest
 from agent_runtime import sandbox_runner
 from agent_runtime.config import WORKFLOW_IMAGE
 from agent_runtime.constants import (
+    ENV_AGENT_BACKEND,
     ENV_GOOGLE_APP_CREDS,
     ENV_JOB_INPUT,
     ENV_REDIS_URL,
@@ -18,7 +19,10 @@ from agent_runtime.constants import (
     SANDBOX_RESULT_PREFIX,
 )
 from agent_runtime.models import AnalystTextResult, JobResultEnvelope, JobSpec
-from agent_runtime.tests.fixtures.research import insufficient_campaign, research_request
+from agent_runtime.tests.fixtures.research import (
+    insufficient_campaign,
+    research_request,
+)
 from agent_runtime.tests.test_validation_report import _review
 from agent_runtime.workflow.validation.report import compile_validation_report
 from agent_runtime.workflow.validation.results import ValidationRunResult
@@ -72,7 +76,7 @@ def test_run_in_sandbox_success_and_run_args():
     res = sandbox_runner.run_in_sandbox(
         JobSpec(session_id="s1", message="hi"),
         ["mom"],
-        {"K2_API_KEY": "secret"},
+        {"AGENT_API_KEY": "secret"},
         "job-1",
         "run-1",
         client=client,
@@ -83,8 +87,9 @@ def test_run_in_sandbox_success_and_run_args():
 
     kw = client.containers.run_kwargs
     assert kw["image"] == WORKFLOW_IMAGE
-    assert kw["environment"]["K2_API_KEY"] == "secret"
+    assert kw["environment"]["AGENT_API_KEY"] == "secret"
     assert ENV_JOB_INPUT in kw["environment"]  # job passed in via env (option a)
+    assert kw["environment"][ENV_AGENT_BACKEND] in {"antigravity", "openai"}
     assert float(kw["environment"][ENV_YFINANCE_TIMEOUT]) > 0
     assert int(kw["environment"][ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS]) >= 1
     assert ENV_REDIS_URL not in kw["environment"]

@@ -16,12 +16,10 @@ from typing import Literal
 from agent_runtime.models import TraceEvent
 from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.agents import (
-    SubagentSpec,
     build_direct_agent_config,
-    copy_safe_custom_tool,
     run_agent_with_response_model,
 )
-from agent_runtime.workflow.trace_client import TRACE_HOOKS
+from agent_runtime.workflow.backends import SubagentSpec
 from agent_runtime.workflow.validation.context import ValidationRunContext
 from agent_runtime.workflow.validation.contexts import (
     build_performance_context,
@@ -220,7 +218,7 @@ def build_validation_subagents(context: ValidationTeamContext) -> list[SubagentS
             name="performance_investigator",
             description="Interprets performance and attribution results.",
             instructions=PERFORMANCE_INVESTIGATOR_INSTRUCTIONS,
-            tools=(),
+            capabilities=frozenset(),
             custom_tools=_copy_safe_tools(
                 context.calculate_attribution,
                 context.calculate_rolling_performance,
@@ -231,7 +229,7 @@ def build_validation_subagents(context: ValidationTeamContext) -> list[SubagentS
             name="risk_investigator",
             description="Interprets risk and drawdown results.",
             instructions=RISK_INVESTIGATOR_INSTRUCTIONS,
-            tools=(),
+            capabilities=frozenset(),
             custom_tools=_copy_safe_tools(
                 context.calculate_drawdown_episodes,
                 context.calculate_tail_metrics,
@@ -242,7 +240,7 @@ def build_validation_subagents(context: ValidationTeamContext) -> list[SubagentS
             name="robustness_investigator",
             description="Interprets preregistered robustness results.",
             instructions=ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS,
-            tools=(),
+            capabilities=frozenset(),
             custom_tools=_robustness_tools(context),
         ),
     ]
@@ -285,7 +283,6 @@ async def synthesize_validation_verdict(
     config = build_direct_agent_config(
         VALIDATION_VERDICT_INSTRUCTIONS,
         response_model=ValidationVerdict,
-        hooks=TRACE_HOOKS,
     )
 
     def validate_response(verdict: ValidationVerdict) -> ValidationVerdict:
@@ -378,7 +375,6 @@ async def _run_investigator_review(
         instructions,
         custom_tools=custom_tools,
         response_model=InvestigatorReport,
-        hooks=TRACE_HOOKS,
     )
     prompt = (
         "Return one InvestigatorReport JSON object for the supplied compact "
@@ -452,8 +448,8 @@ def _investigator_inputs(
 
 
 def _copy_safe_tools(*tools):
-    """Keep job-local tool owners shared across Antigravity config copies."""
-    return tuple(copy_safe_custom_tool(tool) for tool in tools)
+    """Freeze the job-local tool sequence for the selected backend adapter."""
+    return tuple(tools)
 
 
 def _robustness_tools(context: ValidationTeamContext):

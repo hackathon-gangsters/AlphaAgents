@@ -33,12 +33,10 @@ from agent_runtime.workflow.research.models import (
     ValidationCandidate,
 )
 from agent_runtime.workflow.research.prompts import STRATEGY_SELECTOR_INSTRUCTIONS
-from agent_runtime.workflow.trace_client import TRACE_HOOKS
 from agent_runtime.workflow.validation.models import (
     FrozenHypothesis,
     ParameterVariantSpec,
 )
-
 
 _DIAGNOSTIC_FIELDS: tuple[str, ...] = (
     "positive_subperiod_count",
@@ -145,12 +143,10 @@ async def run_strategy_selector(
     config = build_direct_agent_config(
         STRATEGY_SELECTOR_INSTRUCTIONS,
         response_model=StrategySelection,
-        hooks=TRACE_HOOKS,
     )
     prompt = (
         "Return one StrategySelection JSON object.\n\n"
-        "## Compact registered discovery context\n"
-        + context.model_dump_json(indent=2)
+        "## Compact registered discovery context\n" + context.model_dump_json(indent=2)
     )
 
     def validate_response(selection: StrategySelection) -> StrategySelection:
@@ -208,7 +204,9 @@ def validate_strategy_selection(
         )
 
     registered_paths = {
-        path for diagnostic in prepared.diagnostics for path in diagnostic.evidence_paths
+        path
+        for diagnostic in prepared.diagnostics
+        for path in diagnostic.evidence_paths
     }
     for selected in selection.selections:
         if selected.candidate_id not in candidate_by_id:
@@ -225,8 +223,7 @@ def validate_strategy_selection(
         eligible_ids = eligible_by_family.get(selected.family_id, frozenset())
         if selected.candidate_id not in eligible_ids:
             raise ValueError(
-                "selector chose an ineligible configuration: "
-                + selected.candidate_id
+                "selector chose an ineligible configuration: " + selected.candidate_id
             )
         unauthorized = {
             reference
@@ -422,7 +419,9 @@ def _family_agreement(
     diagnostics: dict[str, SelectionDiagnostics],
 ) -> float:
     candidate_ids = family_candidate_ids[family_id]
-    return sum(diagnostics[item].eligible for item in candidate_ids) / len(candidate_ids)
+    return sum(diagnostics[item].eligible for item in candidate_ids) / len(
+        candidate_ids
+    )
 
 
 def _diagnostic_paths(candidate_id: str) -> tuple[str, ...]:
@@ -518,7 +517,9 @@ def _validate_candidate_family_identity(
         or candidate.warmup_trading_days != family.warmup_trading_days
         or candidate.max_positions != family.max_positions
     ):
-        raise ValueError("selected candidate executable identity differs from its family")
+        raise ValueError(
+            "selected candidate executable identity differs from its family"
+        )
 
 
 def _parameter_variants_for_family(
@@ -540,7 +541,10 @@ def _parameter_variants_for_family(
     variants: list[ParameterVariantSpec] = []
     for parameter_set_id in _PARAMETER_SET_ORDER:
         candidate = candidate_by_parameter_set.get(parameter_set_id)
-        if candidate is None or candidate.candidate_id == selected_candidate.candidate_id:
+        if (
+            candidate is None
+            or candidate.candidate_id == selected_candidate.candidate_id
+        ):
             continue
         result = results_by_id.get(candidate.candidate_id)
         if result is None or result.status is not DiscoveryCandidateStatus.COMPLETED:

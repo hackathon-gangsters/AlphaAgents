@@ -35,7 +35,6 @@ from agent_runtime.workflow.validation.models import (
     SubperiodSpec,
 )
 
-
 MOMENTUM_CODE = """\
 def generate_signals(data, parameters):
     return data["close"].pct_change(parameters["lookback"]).gt(0)
@@ -165,7 +164,9 @@ def _discovery(
     first_family_eligible: bool = True,
     second_family_eligible: bool = False,
     first_family_high_completed: bool = False,
-) -> tuple[DiscoveryResult, tuple[StrategyFamilySpec, ...], tuple[CandidateThesis, ...]]:
+) -> tuple[
+    DiscoveryResult, tuple[StrategyFamilySpec, ...], tuple[CandidateThesis, ...]
+]:
     families = (
         _family("momentum", "thesis-momentum", MOMENTUM_CODE),
         _family("volume", "thesis-volume", VOLUME_CODE),
@@ -293,7 +294,9 @@ def _discovery(
     )
 
 
-def _selection(candidate_id: str, family_id: str, evidence_ref: str) -> StrategySelection:
+def _selection(
+    candidate_id: str, family_id: str, evidence_ref: str
+) -> StrategySelection:
     return StrategySelection(
         selections=(
             SelectedStrategy(
@@ -377,9 +380,8 @@ async def test_strategy_selector_repairs_invalid_response_and_uses_tool_free_con
     prompts: list[str] = []
 
     async def fake_run_agent(config, prompt):
-        assert config.capabilities.enable_subagents is False
-        assert config.capabilities.enabled_tools == []
-        assert config.tools == []
+        assert config.custom_tools == ()
+        assert config.response_model is StrategySelection
         prompts.append(prompt)
         return next(responses)
 
@@ -446,9 +448,9 @@ def test_selected_baseline_builds_frozen_hypothesis_and_executed_variants_only()
         incomplete_theses,
         incomplete_families,
     )[0]
-    assert tuple(variant.variant_id for variant in incomplete_finalist.parameter_variants) == (
-        "low",
-    )
+    assert tuple(
+        variant.variant_id for variant in incomplete_finalist.parameter_variants
+    ) == ("low",)
 
 
 def test_two_eligible_families_require_two_family_ordered_selections():

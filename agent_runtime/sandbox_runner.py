@@ -11,6 +11,7 @@ from typing import Any
 import docker
 
 from agent_runtime.config import (
+    AGENT_BACKEND,
     GCP_CREDENTIALS_FILE,
     SANDBOX_TIMEOUT_SECONDS,
     TRACE_COLLECTOR_URL,
@@ -20,6 +21,7 @@ from agent_runtime.config import (
     YFINANCE_TIMEOUT_SECONDS,
 )
 from agent_runtime.constants import (
+    ENV_AGENT_BACKEND,
     ENV_GOOGLE_APP_CREDS,
     ENV_JOB_ID,
     ENV_JOB_INPUT,
@@ -61,6 +63,8 @@ def run_in_sandbox(
         ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS: str(
             VALIDATION_ACQUISITION_MAX_ATTEMPTS
         ),
+        # Select which agent SDK the child runs (antigravity | openai).
+        ENV_AGENT_BACKEND: AGENT_BACKEND.value,
     }
     run_kwargs: dict[str, Any] = {
         "image": WORKFLOW_IMAGE,

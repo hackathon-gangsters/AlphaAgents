@@ -1,91 +1,57 @@
-"""Tests for the Antigravity analyst team (mocked Agent — no network/Gemini)."""
+"""Tests for the neutral analyst team + backend dispatch in team.py."""
 
 from __future__ import annotations
 
-from google.antigravity import types
-
-from agent_runtime.config import SKILLS_DIR
 from agent_runtime.models import Message
-from agent_runtime.workflow import agents, team
+from agent_runtime.workflow import team
+from agent_runtime.workflow.backends import Capability
 from agent_runtime.workflow.prompts import FUNDAMENTAL_INSTRUCTIONS, NEWS_INSTRUCTIONS
-from agent_runtime.workflow.validation.team import ValidationTeamContext
 
 
-class _FakeResponse:
-    def __init__(self, text: str) -> None:
-        self._text = text
+def test_analyst_team_neutral_shape():
+    subs = {s.name: s for s in team.ANALYST_TEAM.subagents}
+    assert set(subs) == {
+        "news_sentiment_analyst",
+        "fundamental_analyst",
+        "market_analyst",
+    }
+    # News/fundamental keep their instructions and default web capabilities.
+    assert subs["news_sentiment_analyst"].instructions == NEWS_INSTRUCTIONS
+    assert subs["fundamental_analyst"].instructions == FUNDAMENTAL_INSTRUCTIONS
+    for name in ("news_sentiment_analyst", "fundamental_analyst"):
+        assert subs[name].capabilities == frozenset(
+            {Capability.SEARCH_WEB, Capability.READ_URL}
+        )
+        assert subs[name].custom_tools == ()
+    # Market analyst is deterministic tools only, no web.
+    market = subs["market_analyst"]
+    assert market.capabilities == frozenset()
+    assert {t.__name__ for t in market.custom_tools} == {
+        "get_market_snapshot",
+        "calculate_market_metrics",
+    }
 
-    @property
-    def chunks(self):
-        text = self._text
 
-        async def _gen():
-            yield types.Text(step_index=0, text=text)
-
-        return _gen()
-
-
-class _FakeAgent:
-    """Async-context-manager stand-in for google.antigravity.Agent."""
-
+async def test_run_team_dispatches_to_selected_backend(monkeypatch):
     captured: dict = {}
 
-    def __init__(self, config) -> None:
-        _FakeAgent.captured["config"] = config
+    class _FakeBackend:
+        async def run(self, team_spec, prompt: str) -> str:
+            captured["team"] = team_spec
+            captured["prompt"] = prompt
+            return "FINAL ANSWER"
 
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *exc):
-        return False
-
-    async def chat(self, prompt: str):
-        _FakeAgent.captured["prompt"] = prompt
-        return _FakeResponse("FINAL ANSWER")
-
-
-async def test_run_team_returns_answer(monkeypatch):
-    _FakeAgent.captured = {}
-    monkeypatch.setattr(agents, "Agent", _FakeAgent)  # Agent lives in agents.py now
+    monkeypatch.setattr(team, "get_backend", lambda: _FakeBackend())
 
     out = await team.run_team(
         "analyze NVDA",
         [Message(role="user", content="hi there")],
         ["momentum"],
     )
+
     assert out == "FINAL ANSWER"
-
-    cfg = _FakeAgent.captured["config"]
-    subagents = {sub.name: sub for sub in cfg.subagents}
-    assert set(subagents) == {
-        "news_sentiment_analyst",
-        "fundamental_analyst",
-        "market_analyst",
-    }
-    # Existing analysts retain their original instructions and web tools.
-    assert subagents["news_sentiment_analyst"].system_instructions == NEWS_INSTRUCTIONS
-    assert (
-        subagents["fundamental_analyst"].system_instructions == FUNDAMENTAL_INSTRUCTIONS
-    )
-    for name in ("news_sentiment_analyst", "fundamental_analyst"):
-        sub = subagents[name]
-        assert sub.capabilities.enabled_tools == [
-            types.BuiltinTools.SEARCH_WEB,
-            types.BuiltinTools.READ_URL_CONTENT,
-        ]
-        assert sub.tools == []
-    market = subagents["market_analyst"]
-    assert market.capabilities.enabled_tools == []
-    assert {tool.__name__ for tool in market.tools} == {
-        "get_market_snapshot",
-        "calculate_market_metrics",
-    }
-    # Orchestrator may only spawn registered analysts; skills are wired.
-    assert cfg.capabilities.enable_subagents is True
-    assert set(cfg.capabilities.allowed_subagents) == set(subagents)
-    assert cfg.skills_paths == [SKILLS_DIR]
-
-    prompt = _FakeAgent.captured["prompt"]
+    assert captured["team"] is team.ANALYST_TEAM
+    prompt = captured["prompt"]
     assert "analyze NVDA" in prompt  # task
     assert "hi there" in prompt  # history folded in
     assert "momentum" in prompt  # skills folded in
@@ -98,27 +64,7 @@ def test_orchestrator_prompt_routes_to_relevant_analysts():
     assert "Wait for every selected analyst" in prompt
 
 
-def test_research_team_remains_empty_and_validation_team_is_job_bound():
-    research = team.build_research_team_config()
-    validation = team.build_validation_team_config(ValidationTeamContext())
-
-    assert research.subagents == []
-    assert research.capabilities.enable_subagents is True
-    assert research.capabilities.allowed_subagents == []
-
-    assert {subagent.name for subagent in validation.subagents} == {
-        "performance_investigator",
-        "risk_investigator",
-        "robustness_investigator",
-    }
-    assert validation.capabilities.enable_subagents is True
-    assert validation.capabilities.allowed_subagents == [
-        "performance_investigator",
-        "risk_investigator",
-        "robustness_investigator",
-    ]
-    assert all(
-        subagent.capabilities.enabled_tools == [] for subagent in validation.subagents
-    )
-    assert validation.capabilities.enabled_tools == [types.BuiltinTools.START_SUBAGENT]
-    assert validation.skills_paths == []
+def test_research_and_validation_team_skeletons_have_no_subagents():
+    for spec in (team.RESEARCH_TEAM, team.VALIDATION_TEAM):
+        assert list(spec.subagents) == []
+        assert spec.orchestrator_instructions

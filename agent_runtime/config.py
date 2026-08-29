@@ -22,6 +22,7 @@ from agent_runtime.constants import (
     DEFAULT_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     DEFAULT_WORKFLOW_IMAGE,
     DEFAULT_YFINANCE_TIMEOUT_SECONDS,
+    ENV_AGENT_BACKEND,
     ENV_GCP_LOCATION,
     ENV_GCP_PROJECT,
     ENV_GOOGLE_APP_CREDS,
@@ -35,8 +36,8 @@ from agent_runtime.constants import (
     ENV_SANDBOX_TIMEOUT,
     ENV_SKILLS_DIR,
     ENV_TRACE_COLLECTOR_URL,
-    ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     ENV_USE_VERTEX,
+    ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     ENV_WORKFLOW_IMAGE,
     ENV_WORKFLOW_NETWORK,
     ENV_YFINANCE_TIMEOUT,
@@ -53,10 +54,34 @@ class RuntimeBackend(str, Enum):
     REDIS = "redis"
 
 
+class AgentBackend(str, Enum):
+    """Selectable agent-execution SDK backends.
+
+    ``antigravity`` runs Gemini models through the Google Antigravity SDK;
+    ``openai`` runs other (K2) models through the OpenAI SDK (``langchain-openai``).
+    """
+
+    ANTIGRAVITY = "antigravity"
+    OPENAI = "openai"
+
+
 # Backend selection — invalid values raise ValueError at import time.
 RUNTIME_BACKEND: RuntimeBackend = RuntimeBackend(
     os.getenv(ENV_RUNTIME_BACKEND, RuntimeBackend.MEMORY.value)
 )
+
+# Agent-execution backend — invalid values raise ValueError at import time.
+AGENT_BACKEND: AgentBackend = AgentBackend(
+    os.getenv(ENV_AGENT_BACKEND, AgentBackend.ANTIGRAVITY.value)
+)
+
+# OpenAI-compatible model config (used when AGENT_BACKEND is OPENAI). Generic on
+# purpose — any OpenAI-compatible model/endpoint can be plugged in here, not just
+# one provider. Only AGENT_API_KEY / AGENT_MODEL typically need setting.
+AGENT_API_KEY: str = os.getenv("AGENT_API_KEY", "")
+AGENT_BASE_URL: str = os.getenv("AGENT_BASE_URL", "https://api.k2think.ai/v1")
+AGENT_MODEL: str = os.getenv("AGENT_MODEL", "")
+AGENT_TIMEOUT: int = int(os.getenv("AGENT_TIMEOUT", "60"))
 
 # Redis connection (used when RUNTIME_BACKEND is REDIS, and for the trace stream).
 REDIS_URL: str = os.getenv(ENV_REDIS_URL, DEFAULT_REDIS_URL)
@@ -115,9 +140,7 @@ VALIDATION_ACQUISITION_MAX_ATTEMPTS: int = int(
 if YFINANCE_TIMEOUT_SECONDS <= 0:
     raise ValueError(f"{ENV_YFINANCE_TIMEOUT} must be greater than zero")
 if VALIDATION_ACQUISITION_MAX_ATTEMPTS < 1:
-    raise ValueError(
-        f"{ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS} must be at least one"
-    )
+    raise ValueError(f"{ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS} must be at least one")
 
 
 def worker_secrets() -> dict[str, str]:

@@ -20,7 +20,6 @@ from agent_runtime.workflow.agents import (
 )
 from agent_runtime.workflow.research.models import (
     CandidateThesis,
-    ResearchEvidence,
     ResearchTeamInput,
     StrategyFamilySpec,
     StrategyResearchResult,
@@ -30,8 +29,6 @@ from agent_runtime.workflow.research.prompts import (
     STRATEGY_RESEARCHER_INSTRUCTIONS,
     THESIS_RESEARCHER_INSTRUCTIONS,
 )
-from agent_runtime.workflow.trace_client import TRACE_HOOKS
-
 
 ResearchResultT = TypeVar("ResearchResultT")
 
@@ -46,11 +43,12 @@ async def run_thesis_researcher(
     narrower outbound authorization check so a model cannot cite an ID outside
     that closed input surface.
     """
-    evidence_ids = frozenset(evidence.evidence_id for evidence in research_input.evidence)
+    evidence_ids = frozenset(
+        evidence.evidence_id for evidence in research_input.evidence
+    )
     config = build_direct_agent_config(
         THESIS_RESEARCHER_INSTRUCTIONS,
         response_model=ThesisResearchResult,
-        hooks=TRACE_HOOKS,
     )
     prompt = (
         "Return one ThesisResearchResult JSON object.\n\n"
@@ -103,12 +101,13 @@ async def run_strategy_researcher(
     config = build_direct_agent_config(
         STRATEGY_RESEARCHER_INSTRUCTIONS,
         response_model=StrategyResearchResult,
-        hooks=TRACE_HOOKS,
     )
     prompt = (
         "Return one StrategyResearchResult JSON object.\n\n"
         "## Completed theses\n"
-        + _json_payload([thesis.model_dump(mode="json") for thesis in thesis_result.theses])
+        + _json_payload(
+            [thesis.model_dump(mode="json") for thesis in thesis_result.theses]
+        )
         + "\n\n## Evidence authorized by those theses\n"
         + _json_payload(
             [evidence.model_dump(mode="json") for evidence in referenced_evidence]
@@ -132,7 +131,9 @@ async def run_strategy_researcher(
         return result
 
     return await _run_research_agent(
-        stage=("strategy_researcher_repair" if preflight_errors else "strategy_researcher"),
+        stage=(
+            "strategy_researcher_repair" if preflight_errors else "strategy_researcher"
+        ),
         config=config,
         prompt=prompt,
         response_model=StrategyResearchResult,
@@ -202,12 +203,13 @@ def _validate_strategy_result(
             "thesis (" + "; ".join(details) + ")"
         )
 
-    supplied_hashes = [family.family_id for family in result.families if family.family_hash]
+    supplied_hashes = [
+        family.family_id for family in result.families if family.family_hash
+    ]
     if supplied_hashes:
         raise ValueError(
             "family_hash is runtime-owned and must not be supplied by the Strategy "
-            "Researcher: "
-            + ", ".join(sorted(supplied_hashes))
+            "Researcher: " + ", ".join(sorted(supplied_hashes))
         )
 
     duplicate_source_families = _duplicate_source_family_ids(result.families)

@@ -1,20 +1,19 @@
-"""Research workflow team definitions.
+"""Research workflow team definitions (backend-agnostic).
 
-The Analyst Team is the only stage currently invoked by the live runtime.
-The Research Team remains a future seam. Validation subagents are built per job
-so their deterministic tools never escape their run context. SDK plumbing lives
-in ``agents.py``.
+The Analyst Team is the only team-style stage currently invoked by the live
+runtime. Research and Validation invoke backend-neutral direct agents so their
+typed responses and deterministic tools remain bound to one workflow job. The
+concrete SDK is selected by ``AGENT_BACKEND`` through ``get_backend()``.
 """
 
 from __future__ import annotations
 
-from google.antigravity import types
-
 from agent_runtime.models import Message
-from agent_runtime.workflow.agents import (
+from agent_runtime.workflow.backends import (
+    Capability,
     SubagentSpec,
-    build_team_config,
-    run_agent,
+    TeamSpec,
+    get_backend,
 )
 from agent_runtime.workflow.market_tools import (
     calculate_market_metrics,
@@ -28,14 +27,9 @@ from agent_runtime.workflow.prompts import (
     RESEARCH_ORCHESTRATOR_INSTRUCTIONS,
     VALIDATION_ORCHESTRATOR_INSTRUCTIONS,
 )
-from agent_runtime.workflow.trace_client import TRACE_HOOKS
-from agent_runtime.workflow.validation.team import (
-    ValidationTeamContext,
-    build_validation_subagents,
-)
 
 # Add analyst subagents here. Their names automatically become the root
-# orchestrator's allowed_subagents.
+# orchestrator's allowed_subagents (derived by each backend from the TeamSpec).
 ANALYST_SUBAGENTS = [
     SubagentSpec(
         name="news_sentiment_analyst",
@@ -51,16 +45,33 @@ ANALYST_SUBAGENTS = [
         name="market_analyst",
         description="Analyzes an asset's price, volume, volatility, and drawdowns.",
         instructions=MARKET_INSTRUCTIONS,
-        tools=(),
+        capabilities=frozenset(),  # deterministic tools only, no web
         custom_tools=(get_market_snapshot, calculate_market_metrics),
     ),
 ]
 
-# Future team seam. Add SubagentSpec entries when Research Team is implemented.
+# Compatibility seams for callers that inspect the declared team registry.
 RESEARCH_SUBAGENTS: list[SubagentSpec] = []
+VALIDATION_SUBAGENTS: list[SubagentSpec] = []
 
 # Backwards-compatible name for callers that previously imported SUBAGENTS.
 SUBAGENTS = ANALYST_SUBAGENTS
+
+# Neutral team specs — the unit each backend runs.
+ANALYST_TEAM = TeamSpec(ORCHESTRATOR_INSTRUCTIONS, ANALYST_SUBAGENTS)
+RESEARCH_TEAM = TeamSpec(RESEARCH_ORCHESTRATOR_INSTRUCTIONS, RESEARCH_SUBAGENTS)
+VALIDATION_TEAM = TeamSpec(VALIDATION_ORCHESTRATOR_INSTRUCTIONS, VALIDATION_SUBAGENTS)
+
+__all__ = [
+    "ANALYST_SUBAGENTS",
+    "ANALYST_TEAM",
+    "RESEARCH_TEAM",
+    "VALIDATION_TEAM",
+    "ORCHESTRATOR_INSTRUCTIONS",
+    "Capability",
+    "run_team",
+    "run_analyst_team",
+]
 
 
 def _build_prompt(message: str, history: list[Message], skills: list[str]) -> str:
@@ -75,61 +86,12 @@ def _build_prompt(message: str, history: list[Message], skills: list[str]) -> st
     return "\n\n".join(parts)
 
 
-def build_analyst_team_config():
-    """Build the active Analyst Team configuration."""
-    return build_team_config(
-        ORCHESTRATOR_INSTRUCTIONS,
-        ANALYST_SUBAGENTS,
-        hooks=TRACE_HOOKS,
-    )
-
-
-def build_research_team_config():
-    """Build the Research Team skeleton; it has no subagents yet."""
-    return build_team_config(
-        RESEARCH_ORCHESTRATOR_INSTRUCTIONS,
-        RESEARCH_SUBAGENTS,
-        hooks=TRACE_HOOKS,
-    )
-
-
-def build_validation_team_config(
-    context: ValidationTeamContext | None = None,
-):
-    """Build three validation investigators bound to one job-local context."""
-    context = context or ValidationTeamContext()
-    return build_team_config(
-        VALIDATION_ORCHESTRATOR_INSTRUCTIONS,
-        build_validation_subagents(context),
-        skills_paths=[],
-        hooks=TRACE_HOOKS,
-        enabled_tools=[types.BuiltinTools.START_SUBAGENT],
-    )
-
-
 async def run_analyst_team(
     message: str, history: list[Message], skills: list[str]
 ) -> str:
-    """Run the active Analyst Team and return its final answer."""
-    config = build_analyst_team_config()
-    return await run_agent(config, _build_prompt(message, history, skills))
-
-
-async def run_research_team(evidence: str, skills: list[str]) -> str:
-    """Run the Research Team skeleton against future analyst evidence."""
-    config = build_research_team_config()
-    return await run_agent(config, f"## Analyst evidence\n{evidence}")
-
-
-async def run_validation_team(hypotheses: str, skills: list[str]) -> str:
-    """Run the validation registry against a future typed Research handoff.
-
-    Phase 7 will route typed ``FrozenHypothesis`` requests through the explicit
-    ``run_validation_pipeline`` helper.  Retain this string-based compatibility
-    seam until that transport change lands.
-    """
-    config = build_validation_team_config()
-    return await run_agent(config, f"## Research hypotheses\n{hypotheses}")
+    """Run the active Analyst Team on the selected backend."""
+    prompt = _build_prompt(message, history, skills)
+    return await get_backend().run(ANALYST_TEAM, prompt)
 
 
 async def run_team(message: str, history: list[Message], skills: list[str]) -> str:
