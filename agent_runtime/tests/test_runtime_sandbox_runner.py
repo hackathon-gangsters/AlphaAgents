@@ -56,7 +56,7 @@ def test_run_in_sandbox_success_and_run_args():
     res = sandbox_runner.run_in_sandbox(
         JobSpec(session_id="s1", message="hi"),
         ["mom"],
-        {"K2_API_KEY": "secret"},
+        {"AGENT_API_KEY": "secret"},
         "job-1",
         "run-1",
         client=client,
@@ -67,7 +67,7 @@ def test_run_in_sandbox_success_and_run_args():
 
     kw = client.containers.run_kwargs
     assert kw["image"] == WORKFLOW_IMAGE
-    assert kw["environment"]["K2_API_KEY"] == "secret"
+    assert kw["environment"]["AGENT_API_KEY"] == "secret"
     assert ENV_JOB_INPUT in kw["environment"]  # job passed in via env (option a)
     assert kw["labels"] == {"k2.job_id": "job-1", "k2.run_id": "run-1"}
     assert kw["cap_drop"] == ["ALL"]

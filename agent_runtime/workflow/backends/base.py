@@ -1,0 +1,72 @@
+"""Backend-agnostic team model and the pluggable agent-backend interface.
+
+This module is the single source of truth for *what* a team is, independent of
+*which* SDK runs it.  A team is an orchestrator plus a list of subagents; each
+subagent declares neutral :class:`Capability` values (e.g. web search / URL
+reading) that every backend maps onto its own concrete tools.
+
+Backends implement :class:`AgentBackend` and are selected at runtime by the
+``AGENT_BACKEND`` env var (see ``agent_runtime.workflow.backends.get_backend``).
+Keeping this module free of any SDK import lets the factory import a single
+backend lazily, so an OpenAI-only deployment never imports ``google.antigravity``
+and vice-versa.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any, Protocol, runtime_checkable
+
+
+class Capability(str, Enum):
+    """Backend-neutral subagent capability.
+
+    Each backend maps these onto its own tools:
+    Antigravity -> ``types.BuiltinTools``; OpenAI -> ``langchain`` web tools.
+    """
+
+    SEARCH_WEB = "search_web"
+    READ_URL = "read_url"
+
+
+# Default web toolset for a subagent that does not override its capabilities.
+DEFAULT_CAPABILITIES: frozenset[Capability] = frozenset(
+    {Capability.SEARCH_WEB, Capability.READ_URL}
+)
+
+
+@dataclass(frozen=True)
+class SubagentSpec:
+    """One declarative subagent, described independently of any SDK.
+
+    ``capabilities`` are neutral :class:`Capability` values a backend resolves to
+    its own built-in tools.  ``custom_tools`` are plain callables (already usable
+    by both the Antigravity SDK and ``langchain``) for deterministic tools.
+    """
+
+    name: str
+    description: str
+    instructions: str
+    capabilities: frozenset[Capability] = field(
+        default_factory=lambda: frozenset(DEFAULT_CAPABILITIES)
+    )
+    custom_tools: Sequence[Callable[..., Any]] = field(default_factory=tuple)
+
+
+@dataclass(frozen=True)
+class TeamSpec:
+    """An orchestrator plus its subagents — the neutral unit a backend runs."""
+
+    orchestrator_instructions: str
+    subagents: Sequence[SubagentSpec]
+
+
+@runtime_checkable
+class AgentBackend(Protocol):
+    """The pluggable seam every agent SDK adapter implements."""
+
+    async def run(self, team: TeamSpec, prompt: str) -> str:
+        """Execute ``team`` against ``prompt`` and return the final answer."""
+        ...

@@ -19,6 +19,7 @@ from agent_runtime.constants import (
     DEFAULT_SANDBOX_TIMEOUT_SECONDS,
     DEFAULT_SKILLS_DIR,
     DEFAULT_WORKFLOW_IMAGE,
+    ENV_AGENT_BACKEND,
     ENV_INNGEST_BASE_URL,
     ENV_INNGEST_DEV,
     ENV_INNGEST_EVENT_KEY,
@@ -44,10 +45,34 @@ class RuntimeBackend(str, Enum):
     REDIS = "redis"
 
 
+class AgentBackend(str, Enum):
+    """Selectable agent-execution SDK backends.
+
+    ``antigravity`` runs Gemini models through the Google Antigravity SDK;
+    ``openai`` runs other (K2) models through the OpenAI SDK (``langchain-openai``).
+    """
+
+    ANTIGRAVITY = "antigravity"
+    OPENAI = "openai"
+
+
 # Backend selection — invalid values raise ValueError at import time.
 RUNTIME_BACKEND: RuntimeBackend = RuntimeBackend(
     os.getenv(ENV_RUNTIME_BACKEND, RuntimeBackend.MEMORY.value)
 )
+
+# Agent-execution backend — invalid values raise ValueError at import time.
+AGENT_BACKEND: AgentBackend = AgentBackend(
+    os.getenv(ENV_AGENT_BACKEND, AgentBackend.ANTIGRAVITY.value)
+)
+
+# OpenAI-compatible model config (used when AGENT_BACKEND is OPENAI). Generic on
+# purpose — any OpenAI-compatible model/endpoint can be plugged in here, not just
+# one provider. Only AGENT_API_KEY / AGENT_MODEL typically need setting.
+AGENT_API_KEY: str = os.getenv("AGENT_API_KEY", "")
+AGENT_BASE_URL: str = os.getenv("AGENT_BASE_URL", "https://api.k2think.ai/v1")
+AGENT_MODEL: str = os.getenv("AGENT_MODEL", "")
+AGENT_TIMEOUT: int = int(os.getenv("AGENT_TIMEOUT", "60"))
 
 # Redis connection (used when RUNTIME_BACKEND is REDIS, and for the trace stream).
 REDIS_URL: str = os.getenv(ENV_REDIS_URL, DEFAULT_REDIS_URL)

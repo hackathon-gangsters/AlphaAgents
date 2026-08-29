@@ -9,6 +9,7 @@ from __future__ import annotations
 
 # --- Environment variable names ---
 ENV_RUNTIME_BACKEND = "RUNTIME_BACKEND"
+ENV_AGENT_BACKEND = "AGENT_BACKEND"
 ENV_REDIS_URL = "REDIS_URL"
 ENV_SKILLS_DIR = "RUNTIME_SKILLS_DIR"
 
@@ -18,9 +19,9 @@ DEFAULT_SKILLS_DIR = "/app/skills"
 
 # --- Secret env-var names forwarded into workflows ---
 SECRET_KEYS: tuple[str, ...] = (
-    "K2_API_KEY",
-    "K2_BASE_URL",
-    "K2_MODEL",
+    "AGENT_API_KEY",  # OpenAI-compatible backend auth (any provider)
+    "AGENT_BASE_URL",
+    "AGENT_MODEL",
     "GEMINI_API_KEY",  # Google Antigravity SDK auth
 )
 
