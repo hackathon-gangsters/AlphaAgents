@@ -18,8 +18,14 @@ function researchCutoff(asOfDate: string): string | null {
   return `${Number(match[1]) - 5}-12-31`
 }
 
+function discoveryWindow(cutoff: string): string {
+  const endYear = Number(cutoff.slice(0, 4))
+  return `${endYear - 7}-01-01 to ${cutoff}`
+}
+
 const DEFAULT_AS_OF_DATE = localDate()
 const DEFAULT_CUTOFF = researchCutoff(DEFAULT_AS_OF_DATE) ?? '2021-12-31'
+const DEFAULT_DISCOVERY_WINDOW = discoveryWindow(DEFAULT_CUTOFF)
 
 const DEFAULT_REPORTS = JSON.stringify(
   [
@@ -27,11 +33,28 @@ const DEFAULT_REPORTS = JSON.stringify(
       analyst: 'market',
       findings: [
         {
-          evidence_id: 'momentum-study',
-          claim: 'A historical momentum spread was observed.',
+          evidence_id: 'momentum-baseline-study',
+          claim: 'A baseline 126-day price-momentum signal excluding the latest 21 trading days produced positive net performance in the supplied discovery study.',
+        },
+        {
+          evidence_id: 'momentum-trend-confirmation-study',
+          claim: 'Adding a 200-day trend confirmation to the momentum signal improved stability across the supplied discovery subperiods.',
         },
       ],
-      limitations: ['The observation is historical evidence only.'],
+      limitations: [
+        'The observations are historical workflow-demo evidence, not forecasts.',
+        'The summarized values require source verification before use in investment research.',
+      ],
+    },
+    {
+      analyst: 'risk',
+      findings: [
+        {
+          evidence_id: 'momentum-reversal-risk',
+          claim: 'The baseline momentum signal experienced its weakest results during sharp market reversals in the supplied discovery study.',
+        },
+      ],
+      limitations: ['The small number of reversal regimes limits inference about future stress periods.'],
     },
   ],
   null,
@@ -41,11 +64,54 @@ const DEFAULT_REPORTS = JSON.stringify(
 const DEFAULT_EVIDENCE = JSON.stringify(
   [
     {
-      evidence_id: 'momentum-study',
+      evidence_id: 'momentum-baseline-study',
       observation_end_date: DEFAULT_CUTOFF,
       data: {
-        period: 'Historical discovery window',
-        spread_return_pct: 8.2,
+        evidence_role: 'supporting',
+        study_window: DEFAULT_DISCOVERY_WINDOW,
+        universe: ['SPY', 'QQQ', 'IWM', 'EFA'],
+        benchmark: 'SPY',
+        signal: '126-trading-day return excluding the latest 21 trading days',
+        execution: 'Long when the signal is positive; otherwise remain flat.',
+        baseline_round_trip_cost_bps: 10,
+        completed_trades: 84,
+        net_return_pct: 8.2,
+        cost_stress_return_pct: 5.9,
+        positive_two_year_subperiods: 3,
+        total_two_year_subperiods: 4,
+      },
+    },
+    {
+      evidence_id: 'momentum-trend-confirmation-study',
+      observation_end_date: DEFAULT_CUTOFF,
+      data: {
+        evidence_role: 'supporting',
+        study_window: DEFAULT_DISCOVERY_WINDOW,
+        universe: ['SPY', 'QQQ', 'IWM', 'EFA'],
+        benchmark: 'SPY',
+        signal: 'The baseline momentum signal, active only when close is above its 200-day moving average.',
+        execution: 'Long when momentum and trend confirmation are both positive; otherwise remain flat.',
+        baseline_round_trip_cost_bps: 10,
+        completed_trades: 61,
+        net_return_pct: 7.6,
+        cost_stress_return_pct: 6.1,
+        positive_two_year_subperiods: 4,
+        total_two_year_subperiods: 4,
+        max_drawdown_pct: -12.4,
+        baseline_max_drawdown_pct: -19.8,
+      },
+    },
+    {
+      evidence_id: 'momentum-reversal-risk',
+      observation_end_date: DEFAULT_CUTOFF,
+      data: {
+        evidence_role: 'conflicting',
+        study_window: DEFAULT_DISCOVERY_WINDOW,
+        affected_signal: 'Baseline 126-day momentum excluding the latest 21 trading days',
+        observed_regime: 'Sharp market reversals following sustained declines',
+        weakest_two_year_subperiod_sharpe: -0.18,
+        max_drawdown_pct: -19.8,
+        interpretation: 'Historical momentum performance was regime-dependent.',
       },
     },
   ],
@@ -146,7 +212,7 @@ function validateReferences(reports: AnalystOutput[], evidence: ResearchEvidence
 
 export function ResearchSubmission() {
   const navigate = useNavigate()
-  const [researchQuestion, setResearchQuestion] = useState('Does intermediate-horizon momentum remain testable?')
+  const [researchQuestion, setResearchQuestion] = useState('Do baseline and trend-confirmed intermediate-horizon momentum remain independently testable?')
   const [asOfDate, setAsOfDate] = useState(DEFAULT_AS_OF_DATE)
   const [reports, setReports] = useState(DEFAULT_REPORTS)
   const [evidence, setEvidence] = useState(DEFAULT_EVIDENCE)
@@ -219,6 +285,9 @@ export function ResearchSubmission() {
         <p className="mt-2 max-w-3xl text-sm text-zinc-400">
           Submit dated, evidence-backed analyst input. The runtime forms theses, freezes strategy families, runs discovery, and independently validates up to two family baselines.
         </p>
+        <p className="mt-2 max-w-3xl text-sm text-amber-300/90">
+          A complete campaign requires enough distinct evidence for exactly two falsifiable theses. The populated example includes two supporting observations and one risk observation.
+        </p>
       </header>
 
       <form onSubmit={submit} className="mx-auto max-w-4xl space-y-6">
@@ -242,13 +311,13 @@ export function ResearchSubmission() {
 
         <section className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-5">
           <h2 className="font-medium">Typed analyst reports</h2>
-          <p className="mt-2 text-sm text-zinc-400">A JSON array of analyst reports. Each finding must cite one supplied evidence ID.</p>
+          <p className="mt-2 text-sm text-zinc-400">A JSON array of analyst reports. Each finding must cite one supplied evidence ID, and the complete bundle should support two distinct thesis directions.</p>
           <textarea className={`${inputClassName()} mt-4 min-h-72 font-mono text-xs`} value={reports} onChange={(event) => setReports(event.target.value)} spellCheck={false} />
         </section>
 
         <section className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-5">
           <h2 className="font-medium">Dated evidence</h2>
-          <p className="mt-2 text-sm text-zinc-400">A JSON array of decision-relevant data. Observation dates must not exceed the cutoff above.</p>
+          <p className="mt-2 text-sm text-zinc-400">A JSON array of decision-relevant data. Include methodology, activity, cost, stability, and relevant counterevidence; observation dates must not exceed the cutoff above.</p>
           <textarea className={`${inputClassName()} mt-4 min-h-72 font-mono text-xs`} value={evidence} onChange={(event) => setEvidence(event.target.value)} spellCheck={false} />
         </section>
 

@@ -25,6 +25,24 @@ runtime currently registers market, news/sentiment, and fundamental subagents. S
 [product guide](../product-guide.md), [backend architecture](../backend/architecture.md),
 and [agent runtime](../agent-runtime.md) for implemented behavior.
 
+## Running an Implemented Team
+
+After starting the full Docker environment with `make stack`, open the admin
+route for the boundary you want to exercise:
+
+| Goal | Browser route | What runs |
+| --- | --- | --- |
+| Run a full Research campaign | `http://localhost:3000/admin/research` | Research Team, followed by independent Validation Team runs for up to two selected finalists |
+| Validate one frozen strategy directly | `http://localhost:3000/admin/validation` | Validation Team only |
+| Try the current narrative Analyst workflow | `http://localhost:3000/admin/chat` | Implemented analyst orchestration; it does not yet emit the typed Research handoff |
+
+The remembered `admin/research` value is a browser path, not a shell command or
+Make target. The Research form includes example typed reports and evidence; its
+evidence dates must not exceed the cutoff derived from the selected as-of date.
+Submitting a form opens the shared job detail view for status, lifecycle traces,
+and the final result. Live jobs require `GEMINI_API_KEY`; Research and Validation
+may also fetch historical prices from Yahoo Finance.
+
 ## Goal
 
 Alpha Agents should turn a natural-language investment idea into a traceable,

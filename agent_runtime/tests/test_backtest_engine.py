@@ -20,7 +20,11 @@ from agent_runtime.backtest.data import (
     YFinanceDataProvider,
     normalize_yfinance_response,
 )
-from agent_runtime.backtest.sandbox import StrategyExecutionError, validate_code
+from agent_runtime.backtest.sandbox import (
+    StrategyExecutionError,
+    execute_signal_function,
+    validate_code,
+)
 
 
 def _request() -> MarketDataRequest:
@@ -170,6 +174,20 @@ def generate_signals(data, parameters):
 
 
 class TestStrategySafety:
+    def test_trivial_signal_executes_in_child_process(self):
+        code = """\
+def generate_signals(data, parameters):
+    return data["close"].gt(0)
+"""
+
+        signals = execute_signal_function(
+            code,
+            pd.DataFrame({"close": [100.0, 101.0]}),
+            {},
+        )
+
+        assert signals.tolist() == ["BUY", "BUY"]
+
     def test_static_checks_reject_obvious_future_lookups(self):
         code = """\
 def generate_signals(data, parameters):

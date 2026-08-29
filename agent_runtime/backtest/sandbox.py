@@ -3,7 +3,7 @@
 This is a deliberately narrow code boundary, not a general Python runtime.
 Static checks reject common escape hatches and obvious look-ahead operations;
 execution runs in a child process with a bounded wall-clock lifetime.  The
-workflow container remains the outer resource boundary.
+workflow container supplies the memory boundary.
 """
 
 from __future__ import annotations
@@ -168,7 +168,6 @@ def execute_signal_function(
     parameters: Mapping[str, str | bool | int | float],
     *,
     timeout_seconds: float = 2.0,
-    memory_limit_mb: int = 512,
     verify_prefix_invariance: bool = True,
     max_rows: int = 10_000,
 ) -> pd.Series:
@@ -177,7 +176,9 @@ def execute_signal_function(
     Boolean output is accepted as a convenient long-only contract: ``True`` is
     ``BUY`` and ``False`` is ``SELL``.  String output must use the ``Signal``
     enum values.  Prefix invariance is checked in the same timed child process,
-    so a signal at date *t* cannot depend on rows after *t*.
+    so a signal at date *t* cannot depend on rows after *t*.  The surrounding
+    workflow container enforces the memory limit; this worker only adds the
+    strategy-specific execution-time boundary.
     """
     violations = validate_code(code)
     if violations:
@@ -190,8 +191,6 @@ def execute_signal_function(
         )
     if timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be positive")
-    if memory_limit_mb <= 0:
-        raise ValueError("memory_limit_mb must be positive")
 
     context = _multiprocessing_context()
     result_queue: mp.Queue[Any] = context.Queue(maxsize=1)
@@ -201,7 +200,6 @@ def execute_signal_function(
             code,
             data.copy(),
             dict(parameters),
-            memory_limit_mb,
             verify_prefix_invariance,
             result_queue,
         ),
@@ -232,12 +230,10 @@ def _execute_worker(
     code: str,
     data: pd.DataFrame,
     parameters: dict[str, str | bool | int | float],
-    memory_limit_mb: int,
     verify_prefix_invariance: bool,
     result_queue: mp.Queue[Any],
 ) -> None:
     try:
-        _apply_memory_limit(memory_limit_mb)
         namespace = build_restricted_namespace()
         exec(code, namespace)  # noqa: S102 - namespace is deliberately restricted.
         fn = namespace[SIGNAL_FUNCTION_NAME]
@@ -363,34 +359,6 @@ def _multiprocessing_context() -> mp.context.BaseContext:
         return mp.get_context("fork")
     except ValueError:
         return mp.get_context("spawn")
-
-
-def _apply_memory_limit(memory_limit_mb: int) -> None:
-    """Apply an address-space cap when the host OS exposes one.
-
-    The outer workflow container remains the definitive memory boundary.  This
-    narrower limit protects normal Unix worker processes without making the
-    sandbox unavailable on platforms that do not implement ``resource``.
-    """
-    try:
-        import resource
-
-        limit = memory_limit_mb * 1024 * 1024
-        current_soft, current_hard = resource.getrlimit(resource.RLIMIT_AS)
-        hard_limit = (
-            limit
-            if current_hard == resource.RLIM_INFINITY
-            else min(limit, current_hard)
-        )
-        soft_limit = (
-            limit
-            if current_soft == resource.RLIM_INFINITY
-            else min(limit, current_soft)
-        )
-        resource.setrlimit(resource.RLIMIT_AS, (soft_limit, hard_limit))
-    except (ImportError, OSError, ValueError):
-        # Windows and some managed runtimes do not expose this resource limit.
-        return
 
 
 def _unique(items: list[str]) -> list[str]:

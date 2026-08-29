@@ -114,10 +114,24 @@ Open:
 | `http://localhost:8100/health` | Agent-runtime health check |
 | `http://localhost:8288` | Inngest dashboard |
 
-The browser currently exposes Analyst chat, job inspection, and a direct
-Validation form. That form does not yet supply every required backend field;
-use the runtime API for complete Validation requests and typed Research
-campaigns, then inspect job status and traces through the shared endpoints.
+To run one runtime team after `make stack`, use the matching admin page:
+
+- **Research Team:** open `http://localhost:3000/admin/research`, review or
+  replace the example dated evidence, and select **Start Research campaign**. This runs
+  the complete Research campaign and automatically invokes the Validation Team
+  for up to two discovery finalists; the browser then opens the job detail page
+  with live status, traces, and results.
+- **Validation Team only:** open `http://localhost:3000/admin/validation` and
+  submit a frozen hypothesis when you want to bypass Research and validate one
+  strategy directly.
+- **Analyst workflow:** open `http://localhost:3000/admin/chat`. This is the
+  current narrative analyst workflow, not yet the typed five-analyst handoff
+  shown in the target architecture.
+
+`admin/research` is a browser route, not a `make` target. These admin pages use
+the real runtime API even though the containerized research workspace at `/`
+defaults to mock API mode. Live Research and Validation runs require
+`GEMINI_API_KEY` and may fetch market data from Yahoo Finance.
 
 Useful commands:
 

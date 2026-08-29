@@ -90,9 +90,11 @@ state the implementation status of each team:
 The runtime accepts typed Research jobs and returns self-contained
 `research_campaign` results after evidence validation, thesis and strategy
 generation, deterministic discovery, finalist selection, and sequential
-Validation Team runs. The typed Analyst-to-Research handoff and a browser
-Research submission/result UI are not implemented; submit Research jobs through
-the runtime API.
+Validation Team runs. After `make stack`, the browser Research submission and
+result UI is available at `http://localhost:3000/admin/research`. The typed
+Analyst-to-Research handoff is not yet implemented, so callers must supply the
+typed analyst reports and dated evidence directly in that form or through the
+runtime API.
 
 ## Status Convention
 
