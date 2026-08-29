@@ -1,4 +1,4 @@
-"""Offline coverage for the sequential Research validation campaign gate."""
+"""Offline coverage for the sequential Research validation campaign summary."""
 
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ from agent_runtime.workflow.research import results as research_results
 from agent_runtime.workflow.research.models import (
     CampaignOutcome,
     CampaignWindows,
+    FinalistValidationResult,
+    ResearchCampaignResult,
     SelectedStrategy,
     SelectionReason,
     StrategySelection,
@@ -114,6 +116,28 @@ def _validation_result(hypothesis_id: str, outcome: str) -> ValidationRunResult:
         investigator_reports=review.investigator_reports,
         verdict=review.verdict,
         report=compile_validation_report(review),
+    )
+
+
+def _completed_campaign_result() -> ResearchCampaignResult:
+    discovery, families, theses, selection, finalists = _inputs()
+    validations = tuple(
+        FinalistValidationResult(
+            hypothesis_id=finalist.hypothesis.hypothesis_id,
+            result=_validation_result(finalist.hypothesis.hypothesis_id, "SUPPORTED"),
+        )
+        for finalist in finalists
+    )
+    return ResearchCampaignResult(
+        outcome=CampaignOutcome.COMPLETED,
+        campaign_id=discovery.specification.campaign_id,
+        windows=_windows(),
+        theses=theses,
+        strategy_families=families,
+        discovery=discovery,
+        selection=selection,
+        finalists=finalists,
+        validations=validations,
     )
 
 
@@ -288,3 +312,43 @@ async def test_campaign_rejects_an_as_of_date_with_different_windows():
             validate_finalist=should_not_run,
         )
 
+
+def test_completed_campaign_rejects_missing_or_duplicate_validation_records():
+    campaign = _completed_campaign_result()
+
+    with pytest.raises(ValueError, match="every ordered finalist"):
+        ResearchCampaignResult.model_validate(
+            {**campaign.model_dump(), "validations": campaign.validations[:1]}
+        )
+    with pytest.raises(ValueError, match="validation hypothesis IDs must be unique"):
+        ResearchCampaignResult.model_validate(
+            {
+                **campaign.model_dump(),
+                "validations": (campaign.validations[0], campaign.validations[0]),
+            }
+        )
+
+
+def test_completed_campaign_rejects_reordered_or_cross_campaign_records():
+    campaign = _completed_campaign_result()
+
+    with pytest.raises(ValueError, match="every ordered finalist"):
+        ResearchCampaignResult.model_validate(
+            {**campaign.model_dump(), "validations": tuple(reversed(campaign.validations))}
+        )
+
+    first_finalist = campaign.finalists[0]
+    cross_campaign_finalist = first_finalist.model_copy(
+        update={
+            "discovery_lineage": first_finalist.discovery_lineage.model_copy(
+                update={"campaign_id": "other-campaign"}
+            )
+        }
+    )
+    with pytest.raises(ValueError, match="finalist lineage"):
+        ResearchCampaignResult.model_validate(
+            {
+                **campaign.model_dump(),
+                "finalists": (cross_campaign_finalist, campaign.finalists[1]),
+            }
+        )

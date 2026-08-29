@@ -14,6 +14,8 @@ const OUTCOME_STYLE: Record<ResearchCampaignResult['outcome'], string> = {
   NO_ELIGIBLE_FINALISTS: 'border-amber-700 bg-amber-950/40 text-amber-200',
 }
 
+const VERDICT_ORDER = ['SUPPORTED', 'MIXED', 'NOT_SUPPORTED', 'INSUFFICIENT_EVIDENCE'] as const
+
 function Metric({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
     <div>
@@ -233,8 +235,8 @@ export function ResearchCampaignResultView({ result }: { result: ResearchCampaig
             <h2 className="text-sm font-medium">Validation summary</h2>
             <p className="mt-1 text-sm">{validations.length} {validations.length === 1 ? 'strategy was' : 'strategies were'} evaluated independently. No automatic winner was chosen.</p>
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
-              {Object.entries(verdictCounts).map(([outcome, count]) => (
-                <span key={outcome} className="rounded bg-zinc-950/50 px-2 py-1">{outcome.replaceAll('_', ' ')}: {count}</span>
+              {VERDICT_ORDER.map((outcome) => (
+                <span key={outcome} className="rounded bg-zinc-950/50 px-2 py-1">{outcome.replaceAll('_', ' ')}: {verdictCounts[outcome] ?? 0}</span>
               ))}
             </div>
           </div>

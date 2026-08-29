@@ -250,7 +250,7 @@ def build_validation_candidates(
     The selected candidate is the permanent baseline.  Any other configuration
     from its family that completed discovery is attached only as a
     preregistered parameter sensitivity variant; neither its diagnostics nor
-    its discovery rank can replace the baseline.
+    its validation result can replace the baseline.
     """
     prepared = add_selection_diagnostics(discovery)
     validate_strategy_selection(selection, prepared)

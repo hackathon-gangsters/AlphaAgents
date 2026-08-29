@@ -2,8 +2,8 @@
 
 This module is the runtime-owned seam between the typed Research request and
 the already-separated Thesis, Strategy, preflight, discovery, selection, and
-Validation stages.  It never gives an agent control of dates, data access,
-experiment construction, or the final campaign gate.
+Validation stages. It never gives an agent control of dates, data access,
+experiment construction, or the final campaign summary.
 """
 
 from __future__ import annotations
