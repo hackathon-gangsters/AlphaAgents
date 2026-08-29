@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 
 import { listJobs } from '@/api/runtimeClient'
+import { runtimeQueryKeys } from '@/api/runtimeQueryKeys'
 import type { JobStatus } from '@/api/runtimeTypes'
 
 const STATUS_COLOR: Record<JobStatus, string> = {
@@ -13,81 +14,76 @@ const STATUS_COLOR: Record<JobStatus, string> = {
 
 function StatusBadge({ status }: { status: JobStatus }) {
   return (
-    <span
-      className={`inline-block rounded px-2 py-0.5 text-xs font-medium text-white ${STATUS_COLOR[status]}`}
-    >
+    <span className={`inline-block rounded px-2 py-0.5 text-xs font-medium text-white ${STATUS_COLOR[status]}`}>
       {status}
     </span>
   )
 }
 
-function fmt(ts: number): string {
-  return new Date(ts * 1000).toLocaleString()
+function formatTimestamp(timestamp: number): string {
+  return new Date(timestamp * 1000).toLocaleString()
 }
 
 export function AdminJobs() {
   const { data: jobs, isLoading, error } = useQuery({
-    queryKey: ['runtime-jobs'],
+    queryKey: runtimeQueryKeys.jobs,
     queryFn: () => listJobs(50),
     refetchInterval: 3000,
   })
 
   return (
     <main className="min-h-screen bg-zinc-950 p-6 text-zinc-100">
-      <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Agent Runtime — Jobs</h1>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Admin</p>
+          <h1 className="mt-1 text-xl font-semibold">Agent Runtime — Jobs</h1>
+        </div>
         <div className="flex items-center gap-4">
           <Link
             to="/admin/chat"
             className="rounded bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
           >
-            ＋ New chat
+            ＋ New test chat
           </Link>
           <Link to="/" className="text-sm text-indigo-400 hover:underline">
-            ← Back to app
+            ← Back to product
           </Link>
         </div>
       </header>
 
       {isLoading && <p className="text-zinc-400">Loading jobs…</p>}
-      {error && (
-        <p className="text-rose-400">Failed to load jobs: {(error as Error).message}</p>
-      )}
-
+      {error && <p className="text-rose-400">Failed to load jobs: {(error as Error).message}</p>}
       {jobs && jobs.length === 0 && (
         <p className="text-zinc-400">No jobs yet. Submit one to the runtime API.</p>
       )}
 
       {jobs && jobs.length > 0 && (
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-zinc-800 text-left text-zinc-400">
-              <th className="py-2 pr-4">Job</th>
-              <th className="py-2 pr-4">Session</th>
-              <th className="py-2 pr-4">Status</th>
-              <th className="py-2 pr-4">Created</th>
-            </tr>
-          </thead>
-          <tbody>
-            {jobs.map((job) => (
-              <tr key={job.job_id} className="border-b border-zinc-900 hover:bg-zinc-900">
-                <td className="py-2 pr-4">
-                  <Link
-                    to={`/admin/${job.job_id}`}
-                    className="font-mono text-indigo-400 hover:underline"
-                  >
-                    {job.job_id.slice(0, 12)}…
-                  </Link>
-                </td>
-                <td className="py-2 pr-4 text-zinc-300">{job.spec.session_id}</td>
-                <td className="py-2 pr-4">
-                  <StatusBadge status={job.status} />
-                </td>
-                <td className="py-2 pr-4 text-zinc-400">{fmt(job.created_at)}</td>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-zinc-800 text-left text-zinc-400">
+                <th className="py-2 pr-4">Job</th>
+                <th className="py-2 pr-4">Session</th>
+                <th className="py-2 pr-4">Status</th>
+                <th className="py-2 pr-4">Created</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {jobs.map((job) => (
+                <tr key={job.job_id} className="border-b border-zinc-900 hover:bg-zinc-900">
+                  <td className="py-2 pr-4">
+                    <Link to={`/admin/${job.job_id}`} className="font-mono text-indigo-400 hover:underline">
+                      {job.job_id.slice(0, 12)}…
+                    </Link>
+                  </td>
+                  <td className="py-2 pr-4 text-zinc-300">{job.spec.session_id}</td>
+                  <td className="py-2 pr-4"><StatusBadge status={job.status} /></td>
+                  <td className="py-2 pr-4 text-zinc-400">{formatTimestamp(job.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </main>
   )

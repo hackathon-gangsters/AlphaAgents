@@ -93,7 +93,7 @@ export function renderInlineMarkdown(text: string): ReactNode[] {
   return parts.map((part, index) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={`${part}-${index}`} className="font-semibold text-zinc-100">
+        <strong key={`${part}-${index}`} className="font-semibold text-content">
           {part.slice(2, -2)}
         </strong>
       )
@@ -115,7 +115,7 @@ export function renderMarkdownBody(text: string): ReactNode {
         h4: 'text-sm font-medium',
       }
       return (
-        <Tag key={`heading-${blockIndex}`} className={`${sizes[Tag]} mt-4 mb-2 text-zinc-100`}>
+        <Tag key={`heading-${blockIndex}`} className={`${sizes[Tag]} mt-4 mb-2 text-content`}>
           {renderInlineMarkdown(block.text)}
         </Tag>
       )
@@ -135,9 +135,9 @@ export function renderMarkdownBody(text: string): ReactNode {
       return (
         <div key={`code-${blockIndex}`} className="space-y-1">
           {block.language ? (
-            <p className="text-[10px] uppercase tracking-[0.12em] text-zinc-500/90">{block.language}</p>
+            <p className="text-[10px] uppercase tracking-[0.12em] text-content-muted/90">{block.language}</p>
           ) : null}
-          <pre className="overflow-x-auto rounded-lg bg-[#1d2024] px-3 py-2.5 text-[12.5px] leading-relaxed text-zinc-300">
+          <pre className="overflow-x-auto rounded-lg border border-border bg-canvas px-3 py-2.5 text-[12.5px] leading-relaxed text-content-secondary">
             <code className="font-mono">{block.code}</code>
           </pre>
         </div>

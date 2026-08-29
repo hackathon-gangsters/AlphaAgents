@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { EChartsOption } from 'echarts'
 import ReactECharts from 'echarts-for-react'
+import { CHART_THEME } from '@/styles/chartTheme'
 import type {
   AnalysisNotebookBlock,
   AnalysisNotebookChartBlock,
@@ -12,9 +13,9 @@ interface Props {
   payload: AnalysisNotebookPayload
 }
 
-const CHART_AXIS_STROKE = '#52525b'
-const CHART_TICK_STYLE = { fill: '#d4d4d8', fontSize: 12 }
-const CHART_TOOLTIP_BG = '#18181b'
+const CHART_AXIS_STROKE = CHART_THEME.axis
+const CHART_TICK_STYLE = { fill: CHART_THEME.label, fontSize: 12 }
+const CHART_TOOLTIP_BG = CHART_THEME.tooltipBackground
 
 const FINAL_SYNTHESIS_TITLE_PATTERN = /(final\s*synthesis|synthesis|conclusion|narrative)/i
 const THINKING_TAG_PATTERN = /^<\/think>\s*/i
@@ -23,9 +24,9 @@ type NotebookCardTone = 'synthesis' | 'evidence' | 'appendix'
 
 const NOTEBOOK_CARD_BASE_CLASS = 'rounded-2xl border p-4 md:p-5'
 const NOTEBOOK_CARD_TONE_CLASS: Record<NotebookCardTone, string> = {
-  synthesis: 'border-zinc-700/90 bg-zinc-900/55 shadow-[0_0_0_1px_rgba(255,255,255,0.03)]',
-  evidence: 'border-zinc-800/80 bg-zinc-900/30',
-  appendix: 'border-zinc-800/60 bg-zinc-900/10',
+  synthesis: 'border-border-strong/90 bg-surface/55 shadow-card',
+  evidence: 'border-border/80 bg-surface/30',
+  appendix: 'border-border/60 bg-surface/10',
 }
 
 type AnalysisNotebookTextBlock = Extract<AnalysisNotebookBlock, { kind: 'text' }>
@@ -218,7 +219,7 @@ const buildSharedAxes = (labels: string[]): Pick<EChartsOption, 'xAxis' | 'yAxis
   },
   yAxis: {
     type: 'value',
-    splitLine: { lineStyle: { color: '#3f3f46', type: 'dashed' } },
+    splitLine: { lineStyle: { color: CHART_THEME.grid, type: 'dashed' } },
     axisLine: { show: false },
     axisTick: { show: false },
     axisLabel: { color: CHART_TICK_STYLE.fill, fontSize: CHART_TICK_STYLE.fontSize },
@@ -322,9 +323,9 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
       tooltip: {
         position: 'top',
         backgroundColor: CHART_TOOLTIP_BG,
-        borderColor: '#52525b',
+        borderColor: CHART_THEME.axis,
         borderWidth: 1,
-        textStyle: { color: '#f4f4f5', fontSize: 12 },
+        textStyle: { color: CHART_THEME.content, fontSize: 12 },
       },
       xAxis: {
         type: 'category',
@@ -347,8 +348,8 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
         orient: 'horizontal',
         left: 'center',
         bottom: 0,
-        inRange: { color: ['#0f172a', '#1d4ed8', '#ff6800'] },
-        textStyle: { color: '#d4d4d8' },
+        inRange: { color: [CHART_THEME.content, CHART_THEME.primaryHover, CHART_THEME.primary] },
+        textStyle: { color: CHART_THEME.label },
       },
       series: [
         {
@@ -358,7 +359,7 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
           emphasis: {
             itemStyle: {
               shadowBlur: 10,
-              shadowColor: 'rgba(0, 0, 0, 0.5)',
+              shadowColor: CHART_THEME.overlay,
             },
           },
         },
@@ -375,7 +376,7 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
     const barSeriesData = values.map((value) => ({
       value,
       itemStyle: {
-        color: '#ff6800',
+        color: CHART_THEME.primary,
         borderRadius: getBarBorderRadius(value),
       },
     }))
@@ -387,9 +388,9 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
         backgroundColor: CHART_TOOLTIP_BG,
-        borderColor: '#52525b',
+        borderColor: CHART_THEME.axis,
         borderWidth: 1,
-        textStyle: { color: '#f4f4f5', fontSize: 12 },
+        textStyle: { color: CHART_THEME.content, fontSize: 12 },
       },
       xAxis,
       yAxis: {
@@ -426,9 +427,9 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
         trigger: 'axis',
         axisPointer: { type: 'cross' },
         backgroundColor: CHART_TOOLTIP_BG,
-        borderColor: '#52525b',
+        borderColor: CHART_THEME.axis,
         borderWidth: 1,
-        textStyle: { color: '#f4f4f5', fontSize: 12 },
+        textStyle: { color: CHART_THEME.content, fontSize: 12 },
       },
       xAxis: {
         type: 'category',
@@ -439,7 +440,7 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
       },
       yAxis: {
         type: 'value',
-        splitLine: { lineStyle: { color: '#3f3f46', type: 'dashed' } },
+        splitLine: { lineStyle: { color: CHART_THEME.grid, type: 'dashed' } },
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: { color: CHART_TICK_STYLE.fill, fontSize: CHART_TICK_STYLE.fontSize },
@@ -449,10 +450,10 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
           type: 'candlestick',
           data: candleData,
           itemStyle: {
-            color: '#ff6800',
-            color0: '#fb7185',
-            borderColor: '#ff6800',
-            borderColor0: '#fb7185',
+            color: CHART_THEME.primary,
+            color0: CHART_THEME.danger,
+            borderColor: CHART_THEME.primary,
+            borderColor0: CHART_THEME.danger,
           },
         },
       ],
@@ -474,9 +475,9 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
       tooltip: {
         trigger: 'item',
         backgroundColor: CHART_TOOLTIP_BG,
-        borderColor: '#52525b',
+        borderColor: CHART_THEME.axis,
         borderWidth: 1,
-        textStyle: { color: '#f4f4f5', fontSize: 12 },
+        textStyle: { color: CHART_THEME.content, fontSize: 12 },
       },
       xAxis: {
         type: 'category',
@@ -487,7 +488,7 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
       },
       yAxis: {
         type: 'value',
-        splitLine: { lineStyle: { color: '#3f3f46', type: 'dashed' } },
+        splitLine: { lineStyle: { color: CHART_THEME.grid, type: 'dashed' } },
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: { color: CHART_TICK_STYLE.fill, fontSize: CHART_TICK_STYLE.fontSize },
@@ -497,9 +498,9 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
           type: 'boxplot',
           data: boxData,
           itemStyle: {
-            borderColor: '#ff6800',
+            borderColor: CHART_THEME.primary,
             borderWidth: 1.5,
-            color: 'rgba(255,104,0,0.22)',
+            color: CHART_THEME.primaryAreaSoft,
           },
         },
       ],
@@ -516,7 +517,7 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
     const waterfallBars = values.map((value) => ({
       value,
       itemStyle: {
-        color: value >= 0 ? '#ff6800' : '#fb7185',
+        color: value >= 0 ? CHART_THEME.primary : CHART_THEME.danger,
         borderRadius: value >= 0 ? [6, 6, 0, 0] : [0, 0, 6, 6],
       },
     }))
@@ -528,9 +529,9 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
         backgroundColor: CHART_TOOLTIP_BG,
-        borderColor: '#52525b',
+        borderColor: CHART_THEME.axis,
         borderWidth: 1,
-        textStyle: { color: '#f4f4f5', fontSize: 12 },
+        textStyle: { color: CHART_THEME.content, fontSize: 12 },
       },
       xAxis: {
         type: 'category',
@@ -541,7 +542,7 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
       },
       yAxis: {
         type: 'value',
-        splitLine: { lineStyle: { color: '#3f3f46', type: 'dashed' } },
+        splitLine: { lineStyle: { color: CHART_THEME.grid, type: 'dashed' } },
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: { color: CHART_TICK_STYLE.fill, fontSize: CHART_TICK_STYLE.fontSize },
@@ -574,9 +575,9 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
       tooltip: {
         trigger: 'item',
         backgroundColor: CHART_TOOLTIP_BG,
-        borderColor: '#52525b',
+        borderColor: CHART_THEME.axis,
         borderWidth: 1,
-        textStyle: { color: '#f4f4f5', fontSize: 12 },
+        textStyle: { color: CHART_THEME.content, fontSize: 12 },
       },
       series: [
         {
@@ -584,12 +585,12 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
           roam: false,
           nodeClick: false,
           data: treeData,
-          label: { color: '#f4f4f5', fontSize: 12 },
+          label: { color: CHART_THEME.content, fontSize: 12 },
           upperLabel: { show: false },
           breadcrumb: { show: false },
-          color: ['#ff6800', '#ef5d28', '#fb7185', '#f59e0b', '#f97316'],
+          color: [CHART_THEME.primary, CHART_THEME.primaryBar, CHART_THEME.danger, CHART_THEME.warning, CHART_THEME.orange],
           itemStyle: {
-            borderColor: '#18181b',
+            borderColor: CHART_THEME.surface,
             borderWidth: 2,
             gapWidth: 2,
           },
@@ -608,9 +609,9 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
       tooltip: {
         trigger: 'item',
         backgroundColor: CHART_TOOLTIP_BG,
-        borderColor: '#52525b',
+        borderColor: CHART_THEME.axis,
         borderWidth: 1,
-        textStyle: { color: '#f4f4f5', fontSize: 12 },
+        textStyle: { color: CHART_THEME.content, fontSize: 12 },
       },
       xAxis: {
         type: isNumericX ? 'value' : 'category',
@@ -621,7 +622,7 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
       },
       yAxis: {
         type: 'value',
-        splitLine: { lineStyle: { color: '#3f3f46', type: 'dashed' } },
+        splitLine: { lineStyle: { color: CHART_THEME.grid, type: 'dashed' } },
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: { color: CHART_TICK_STYLE.fill, fontSize: CHART_TICK_STYLE.fontSize },
@@ -630,7 +631,7 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
         {
           type: 'scatter',
           symbolSize: 8,
-          itemStyle: { color: '#ff6800' },
+          itemStyle: { color: CHART_THEME.primary },
           data: isNumericX
             ? xValues.map((xValue, index) => [toNumber(xValue as string | number | undefined), values[index]])
             : values,
@@ -652,13 +653,13 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
       trigger: 'axis',
       axisPointer: {
         type: 'line',
-        lineStyle: { color: '#a1a1aa', width: 1, type: 'dashed' },
+        lineStyle: { color: CHART_THEME.muted, width: 1, type: 'dashed' },
       },
       backgroundColor: CHART_TOOLTIP_BG,
-      borderColor: '#52525b',
+      borderColor: CHART_THEME.axis,
       borderWidth: 1,
       extraCssText: 'border-radius: 12px;',
-      textStyle: { color: '#f4f4f5', fontSize: 12 },
+      textStyle: { color: CHART_THEME.content, fontSize: 12 },
       valueFormatter: (value) => String(value),
     },
     xAxis: {
@@ -672,7 +673,7 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
     yAxis: {
       type: 'value',
       ...(yAxisBounds ? { min: yAxisBounds.min, max: yAxisBounds.max, scale: true } : {}),
-      splitLine: { lineStyle: { color: '#3f3f46', type: 'dashed' } },
+      splitLine: { lineStyle: { color: CHART_THEME.grid, type: 'dashed' } },
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
@@ -687,8 +688,8 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
         smooth: true,
         showSymbol: true,
         symbolSize: 4,
-        lineStyle: { color: '#ff6800', width: 2.5 },
-        itemStyle: { color: '#ff6800' },
+        lineStyle: { color: CHART_THEME.primary, width: 2.5 },
+        itemStyle: { color: CHART_THEME.primary },
         areaStyle:
           block.content.chartType === 'area'
             ? {
@@ -699,8 +700,8 @@ const buildChartOption = (block: AnalysisNotebookChartBlock): EChartsOption => {
                   x2: 0,
                   y2: 1,
                   colorStops: [
-                    { offset: 0, color: 'rgba(255,104,0,0.35)' },
-                    { offset: 1, color: 'rgba(255,104,0,0.03)' },
+                    { offset: 0, color: CHART_THEME.primaryArea },
+                    { offset: 1, color: CHART_THEME.primaryAreaFade },
                   ],
                 },
               }
@@ -847,28 +848,28 @@ function SynthesisSectionCard({
       <div
         aria-hidden="true"
         className={joinClasses(
-          'pointer-events-none absolute inset-0 rounded-2xl border border-[#ff6800]/70 opacity-0 shadow-[0_0_0_1px_rgba(255,104,0,0.35),0_0_24px_rgba(255,104,0,0.28)] transition-opacity duration-700',
+          'pointer-events-none absolute inset-0 rounded-2xl border border-primary/70 opacity-0 shadow-highlight transition-opacity duration-700',
           highlighted && 'opacity-100',
         )}
       />
       <div
         aria-hidden="true"
         className={joinClasses(
-          'pointer-events-none absolute -inset-1 rounded-[1.1rem] bg-[#ff6800]/10 opacity-0 blur-md transition-opacity duration-700',
+          'pointer-events-none absolute -inset-1 rounded-[1.1rem] bg-primary/10 opacity-0 blur-md transition-opacity duration-700',
           highlighted && 'opacity-100',
         )}
       />
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2">
           {hasMultipleSections ? (
-            <span className="inline-flex min-w-5 items-center justify-center rounded-full border border-zinc-700/90 bg-zinc-900/80 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-200">
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full border border-border-strong/90 bg-surface/80 px-1.5 py-0.5 text-[10px] font-semibold text-content-strong">
               {index + 1}
             </span>
           ) : null}
-          <h4 className="text-sm font-semibold text-zinc-100">{formatBlockTitle(section.title)}</h4>
+          <h4 className="text-sm font-semibold text-content">{formatBlockTitle(section.title)}</h4>
         </div>
       </div>
-      <div className="mt-3 space-y-2 text-sm leading-7 text-zinc-200">{renderMarkdownBody(section.text)}</div>
+      <div className="mt-3 space-y-2 text-sm leading-7 text-content-strong">{renderMarkdownBody(section.text)}</div>
       {section.refs.length > 0 ? (
         <div className="mt-4">
           <div ref={refsContainerRef} className="relative inline-block">
@@ -877,14 +878,14 @@ function SynthesisSectionCard({
               onClick={() => setRefsOpen((prev) => !prev)}
               aria-expanded={refsOpen}
               aria-controls={`refs-popover-${section.id}`}
-              className="text-[11px] font-medium text-[#ff6800] transition hover:text-[#ff7f2a] hover:underline focus-visible:underline"
+              className="text-[11px] font-medium text-primary transition hover:text-primary-hover hover:underline focus-visible:underline"
             >
               {refsOpen ? 'Hide references' : `Show references (${section.refs.length})`}
             </button>
             {refsOpen ? (
               <div
                 id={`refs-popover-${section.id}`}
-                className="absolute left-0 top-full z-20 mt-2 w-max min-w-[14rem] max-w-[20rem] rounded-lg border border-zinc-700 bg-zinc-900/95 shadow-lg"
+                className="absolute left-0 top-full z-20 mt-2 w-max min-w-[14rem] max-w-[20rem] rounded-lg border border-border-strong bg-surface/95 shadow-lg"
               >
                 <div className="max-h-44 overflow-y-auto p-2">
                   <div className="flex flex-col gap-1">
@@ -896,7 +897,7 @@ function SynthesisSectionCard({
                           onRefClick(ref)
                           setRefsOpen(false)
                         }}
-                        className="w-full rounded-md px-2 py-1 text-left text-xs text-zinc-300 transition hover:bg-zinc-800/80 hover:text-zinc-100"
+                        className="w-full rounded-md px-2 py-1 text-left text-xs text-content-secondary transition hover:bg-surface-subtle/80 hover:text-content"
                       >
                         {formatBlockTitle(refToTitle[ref] ?? ref)}
                       </button>
@@ -908,7 +909,7 @@ function SynthesisSectionCard({
           </div>
         </div>
       ) : null}
-      {children ? <div className="mt-5 space-y-3 border-t border-zinc-700/60 pt-4">{children}</div> : null}
+      {children ? <div className="mt-5 space-y-3 border-t border-border-strong/60 pt-4">{children}</div> : null}
     </div>
   )
 }
@@ -941,21 +942,21 @@ function RenderableDataBlockCard({
         <div
           aria-hidden="true"
           className={joinClasses(
-            'pointer-events-none absolute inset-0 rounded-2xl border border-[#ff6800]/70 opacity-0 shadow-[0_0_0_1px_rgba(255,104,0,0.35),0_0_24px_rgba(255,104,0,0.28)] transition-opacity duration-700',
+            'pointer-events-none absolute inset-0 rounded-2xl border border-primary/70 opacity-0 shadow-highlight transition-opacity duration-700',
             highlighted && 'opacity-100',
           )}
         />
         <div
           aria-hidden="true"
           className={joinClasses(
-            'pointer-events-none absolute -inset-1 rounded-[1.1rem] bg-[#ff6800]/10 opacity-0 blur-md transition-opacity duration-700',
+            'pointer-events-none absolute -inset-1 rounded-[1.1rem] bg-primary/10 opacity-0 blur-md transition-opacity duration-700',
             highlighted && 'opacity-100',
           )}
         />
         <div className="flex items-start justify-between gap-3">
-          <h4 className="text-sm font-semibold text-zinc-100">{formatBlockTitle(block.title)}</h4>
+          <h4 className="text-sm font-semibold text-content">{formatBlockTitle(block.title)}</h4>
         </div>
-        {blockMeta ? <p className="mt-1 text-[11px] uppercase tracking-[0.08em] text-zinc-500">{blockMeta}</p> : null}
+        {blockMeta ? <p className="mt-1 text-[11px] uppercase tracking-[0.08em] text-content-muted">{blockMeta}</p> : null}
         <div className="mt-3">
         {block.kind === 'chart' ? (
           <div className="h-56">
@@ -964,19 +965,19 @@ function RenderableDataBlockCard({
         ) : null}
         {block.kind === 'metric' ? (
           <div className="space-y-1">
-            <p className="text-xs uppercase tracking-[0.08em] text-zinc-500">{block.content.label}</p>
-            <p className="text-2xl font-semibold text-zinc-100">{formatMetricValue(block)}</p>
+            <p className="text-xs uppercase tracking-[0.08em] text-content-muted">{block.content.label}</p>
+            <p className="text-2xl font-semibold text-content">{formatMetricValue(block)}</p>
           </div>
         ) : null}
         {block.kind === 'table' ? (
-          <div className="overflow-x-auto rounded-lg border border-zinc-800/70">
-            <table className="min-w-full text-left text-xs text-zinc-200">
+          <div className="overflow-x-auto rounded-lg border border-border/70">
+            <table className="min-w-full text-left text-xs text-content-strong">
               <thead>
-                <tr className="border-b border-zinc-800/80 bg-zinc-900/70">
+                <tr className="border-b border-border/80 bg-surface/70">
                   {(block.content.columns ?? []).map((column) => (
                     <th
                       key={column}
-                      className="whitespace-nowrap px-3 py-2 font-semibold uppercase tracking-[0.08em] text-zinc-400"
+                      className="whitespace-nowrap px-3 py-2 font-semibold uppercase tracking-[0.08em] text-content-tertiary"
                     >
                       {toTitleLabel(column)}
                     </th>
@@ -987,12 +988,12 @@ function RenderableDataBlockCard({
                 {(block.content.rows ?? []).map((row, rowIndex) => (
                   <tr
                     key={`${block.id}-row-${rowIndex}`}
-                    className="border-b border-zinc-800/60 last:border-b-0 odd:bg-zinc-900/10 even:bg-zinc-900/30"
+                    className="border-b border-border/60 last:border-b-0 odd:bg-surface/10 even:bg-surface/30"
                   >
                     {(block.content.columns ?? []).map((column) => (
                       <td
                         key={`${block.id}-${rowIndex}-${column}`}
-                        className="max-w-[16rem] whitespace-nowrap px-3 py-2 font-mono text-[11px] text-zinc-200"
+                        className="max-w-[16rem] whitespace-nowrap px-3 py-2 font-mono text-[11px] text-content-strong"
                         title={String(row[column] ?? '-')}
                       >
                         {formatTableCell(row[column], column)}
@@ -1203,7 +1204,7 @@ export function AnalysisNotebookView({ payload }: Props) {
             >
               {(inlineBlocksBySectionId[section.id] ?? []).length > 0 ? (
                 <div className="space-y-3">
-                  <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400">Referenced Outputs</p>
+                  <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-content-tertiary">Referenced Outputs</p>
                   {(inlineBlocksBySectionId[section.id] ?? []).map(({ ref, block, anchorId }) => (
                     <RenderableDataBlockCard
                       key={`${section.id}-${ref}-${block.id}`}
@@ -1222,7 +1223,7 @@ export function AnalysisNotebookView({ payload }: Props) {
 
         {remainingRenderableSections.length > 0 ? (
           <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-zinc-200">Appendix Outputs</h3>
+            <h3 className="text-sm font-semibold text-content-strong">Appendix Outputs</h3>
             <div className="space-y-3">
               {remainingRenderableSections.map((section) => {
                 if (section.kind === 'metric-group') {
@@ -1230,28 +1231,28 @@ export function AnalysisNotebookView({ payload }: Props) {
                     <section key={section.id} id={`nb-block-${section.id}`} className="scroll-mt-24">
                       <div className={joinClasses(NOTEBOOK_CARD_BASE_CLASS, NOTEBOOK_CARD_TONE_CLASS.appendix)}>
                         <div className="flex items-start justify-between gap-3">
-                          <h4 className="text-sm font-semibold text-zinc-200">Metrics</h4>
-                          <span className="inline-flex items-center rounded-full border border-zinc-700/70 bg-zinc-900/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
+                          <h4 className="text-sm font-semibold text-content-strong">Metrics</h4>
+                          <span className="inline-flex items-center rounded-full border border-border-strong/70 bg-surface/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-content-muted">
                             Metric Group
                           </span>
                         </div>
-                        <p className="mt-1 text-[11px] uppercase tracking-[0.08em] text-zinc-500">
+                        <p className="mt-1 text-[11px] uppercase tracking-[0.08em] text-content-muted">
                           {section.metrics.length} metrics
                         </p>
-                        <div className="mt-3 overflow-x-auto rounded-lg border border-zinc-800/70">
-                          <table className="min-w-full table-fixed text-left text-xs text-zinc-200">
+                        <div className="mt-3 overflow-x-auto rounded-lg border border-border/70">
+                          <table className="min-w-full table-fixed text-left text-xs text-content-strong">
                             <thead>
-                              <tr className="border-b border-zinc-800/70 bg-zinc-900/60">
-                                <th className="whitespace-nowrap px-3 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-500">
+                              <tr className="border-b border-border/70 bg-surface/60">
+                                <th className="whitespace-nowrap px-3 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-content-muted">
                                   Metric
                                 </th>
-                                <th className="whitespace-nowrap px-2 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-500">
+                                <th className="whitespace-nowrap px-2 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-content-muted">
                                   Value
                                 </th>
-                                <th className="whitespace-nowrap border-l border-zinc-800/60 pl-4 pr-2 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-500">
+                                <th className="whitespace-nowrap border-l border-border/60 pl-4 pr-2 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-content-muted">
                                   Metric
                                 </th>
-                                <th className="whitespace-nowrap px-2 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-500">
+                                <th className="whitespace-nowrap px-2 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-content-muted">
                                   Value
                                 </th>
                               </tr>
@@ -1263,28 +1264,28 @@ export function AnalysisNotebookView({ payload }: Props) {
                                 return (
                                   <tr
                                     key={`${section.id}-metric-row-${rowIndex}`}
-                                    className="border-b border-zinc-800/50 last:border-b-0 odd:bg-zinc-900/10 even:bg-zinc-900/25"
+                                    className="border-b border-border/50 last:border-b-0 odd:bg-surface/10 even:bg-surface/25"
                                   >
                                     <td
-                                      className="max-w-[16rem] whitespace-nowrap px-3 py-2 text-zinc-300"
+                                      className="max-w-[16rem] whitespace-nowrap px-3 py-2 text-content-secondary"
                                       title={leftMetric.title || leftMetric.content.label}
                                     >
                                       {formatMetricName(leftMetric)}
                                     </td>
                                     <td
-                                      className="max-w-[8rem] whitespace-nowrap px-2 py-2 font-mono text-[11px] text-zinc-100"
+                                      className="max-w-[8rem] whitespace-nowrap px-2 py-2 font-mono text-[11px] text-content"
                                       title={String(leftMetric.content.value ?? '-')}
                                     >
                                       {formatMetricValue(leftMetric)}
                                     </td>
                                     <td
-                                      className="max-w-[16rem] whitespace-nowrap border-l border-zinc-800/60 pl-4 pr-2 py-2 text-zinc-300"
+                                      className="max-w-[16rem] whitespace-nowrap border-l border-border/60 pl-4 pr-2 py-2 text-content-secondary"
                                       title={rightMetric ? rightMetric.title || rightMetric.content.label : ''}
                                     >
                                       {rightMetric ? formatMetricName(rightMetric) : '-'}
                                     </td>
                                     <td
-                                      className="max-w-[8rem] whitespace-nowrap px-2 py-2 font-mono text-[11px] text-zinc-100"
+                                      className="max-w-[8rem] whitespace-nowrap px-2 py-2 font-mono text-[11px] text-content"
                                       title={rightMetric ? String(rightMetric.content.value ?? '-') : ''}
                                     >
                                       {rightMetric ? formatMetricValue(rightMetric) : '-'}
@@ -1318,7 +1319,7 @@ export function AnalysisNotebookView({ payload }: Props) {
         ) : null}
 
         {!hasContent ? (
-          <div className="rounded-xl border border-dashed border-zinc-700/80 bg-zinc-900/20 px-4 py-6 text-center text-sm text-zinc-400">
+          <div className="rounded-xl border border-dashed border-border-strong/80 bg-surface/20 px-4 py-6 text-center text-sm text-content-tertiary">
             No notebook outputs are available yet.
           </div>
         ) : null}
@@ -1326,8 +1327,8 @@ export function AnalysisNotebookView({ payload }: Props) {
 
       {notebookIndexItems.length > 0 ? (
         <aside className="h-fit lg:sticky lg:top-4">
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/30 p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-400">On this notebook</p>
+          <div className="rounded-2xl border border-border/80 bg-surface/30 p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-content-tertiary">On this notebook</p>
             <nav className="mt-3 max-h-[70vh] overflow-y-auto pr-1">
               <div className="space-y-3">
                 {notebookIndexItems.map((item, sectionIndex) => (
@@ -1335,7 +1336,7 @@ export function AnalysisNotebookView({ payload }: Props) {
                     <a
                       href={`#${item.anchorId}`}
                       onClick={(event) => handleNotebookNavClick(event, item.anchorId, 'start')}
-                      className="block text-xs font-medium text-zinc-200 transition hover:text-[#ff7f2a]"
+                      className="block text-xs font-medium text-content-strong transition hover:text-primary-hover"
                     >
                       {sectionIndex + 1}. {item.title}
                     </a>
@@ -1346,7 +1347,7 @@ export function AnalysisNotebookView({ payload }: Props) {
                             key={reference.id}
                             href={`#${reference.anchorId}`}
                             onClick={(event) => handleNotebookNavClick(event, reference.anchorId)}
-                            className="block text-[11px] text-zinc-400 transition hover:text-[#ff7f2a]"
+                            className="block text-[11px] text-content-tertiary transition hover:text-primary-hover"
                           >
                             {reference.title}
                           </a>

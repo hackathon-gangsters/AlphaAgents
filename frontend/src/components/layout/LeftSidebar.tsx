@@ -62,13 +62,13 @@ const typeTone: Record<string, { label: string; active: string; dot: string }> =
 }
 
 const DEFAULT_TONE = {
-  label: 'text-zinc-500',
+  label: 'text-content-muted',
   active: '',
-  dot: 'bg-zinc-400/90',
+  dot: 'bg-content-tertiary/90',
 } as const
 
 const ACTIVE_ARTIFACT_CLASS =
-  'border-zinc-700 bg-zinc-900/80 text-zinc-100 ring-1 ring-zinc-700/40'
+  'border-primary-border bg-primary-soft text-content ring-1 ring-primary-border'
 
 const getArtifactDisplayTitle = (type: string, title: string): string => {
   const label = typeLabel[type]
@@ -93,19 +93,19 @@ export function LeftSidebar() {
   const setActiveArtifact = useUiStore((state) => state.setActiveArtifact)
 
   return (
-    <aside className="flex h-full min-h-0 flex-col border-r border-zinc-800/90 bg-zinc-950 p-4">
+    <aside className="flex h-full min-h-0 flex-col border-r border-border/90 bg-canvas px-4 py-5">
       <button
         type="button"
         onClick={() => window.location.reload()}
         aria-label="Return to main page"
-        className="mt-3 cursor-pointer pl-1 text-left transition-opacity hover:opacity-90"
+        className="cursor-pointer pl-1 text-left transition-opacity hover:opacity-80"
       >
-        <p className="text-base font-bold uppercase tracking-[0.14em] text-[#ff6800]">Alpha Agents</p>
-        <p className="mt-0.5 text-sm font-semibold uppercase tracking-[0.16em] text-[#ffd0bd]">
+        <p className="text-base font-bold tracking-tight text-primary">Alpha Agents</p>
+        <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-content-muted">
           Research Session
         </p>
       </button>
-      <div className="mt-5 flex-1 space-y-2 overflow-y-auto pr-1">
+      <div className="mt-6 flex-1 space-y-2 overflow-y-auto pr-1">
         {artifacts.map((artifact) => {
           const isProcessing = isArtifactProcessing(artifact)
           const tone = typeTone[artifact.type] ?? DEFAULT_TONE
@@ -115,10 +115,10 @@ export function LeftSidebar() {
               key={artifact.id}
               type="button"
               onClick={() => setActiveArtifact(artifact.id)}
-              className={`w-full rounded-lg border px-3 py-3 text-left transition-colors ${
+              className={`w-full rounded-xl border px-3 py-3 text-left transition-colors ${
                 activeArtifactId === artifact.id
                   ? ACTIVE_ARTIFACT_CLASS
-                  : 'border-transparent bg-transparent text-zinc-300 hover:border-zinc-800 hover:bg-zinc-900/60'
+                  : 'border-transparent bg-transparent text-content-secondary hover:border-border hover:bg-white'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -138,7 +138,7 @@ export function LeftSidebar() {
                   </span>
                 ) : null}
               </div>
-              <p className="mt-1 text-sm font-medium text-zinc-100">
+              <p className="mt-1 text-sm font-medium text-content">
                 {getArtifactDisplayTitle(artifact.type, artifact.title)}
               </p>
             </button>

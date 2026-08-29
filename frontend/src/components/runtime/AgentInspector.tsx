@@ -1,0 +1,86 @@
+import type { RuntimeWorkflowViewModel, WorkflowAgent } from '@/api/runtimeWorkflowTypes'
+import { ActivityTimeline } from './ActivityTimeline'
+import { AgentEvidenceSummary } from './AgentEvidenceSummary'
+import { AgentOutput } from './AgentOutput'
+import { DisclosureSummary } from './DisclosureSummary'
+import { ToolCalls } from './ToolCalls'
+import { WorkflowStatusBadge } from './WorkflowStatusBadge'
+
+function durationLabel(seconds?: number): string {
+  if (seconds === undefined) return 'In progress'
+  if (seconds < 10) return `${seconds.toFixed(1)} seconds`
+  return `${Math.round(seconds)} seconds`
+}
+
+function summary(agent: WorkflowAgent, isRoot: boolean): string {
+  if (agent.status === 'pending') return 'The job is queued and waiting to begin.'
+  if (agent.status === 'running') return 'Execution is in progress. New activity will appear as it is reported.'
+  if (agent.status === 'failed') return 'Execution stopped before a summary was produced.'
+  if (isRoot) return 'The research workflow is complete. Review the final synthesis and the supporting execution record below.'
+  return `${agent.displayName} completed its assignment with ${agent.tools.length} tool ${agent.tools.length === 1 ? 'call' : 'calls'}. Review the analyst report and supporting evidence below.`
+}
+
+interface AgentInspectorProps {
+  workflow: RuntimeWorkflowViewModel
+  agent: WorkflowAgent
+}
+
+export function AgentInspector({ workflow, agent }: AgentInspectorProps) {
+  const isRoot = agent.id === workflow.rootAgentId
+  const output = isRoot ? workflow.result : agent.summary
+  const error = isRoot ? workflow.error : agent.status === 'failed' ? agent.summary : null
+
+  return (
+    <section className="h-full min-h-0 overflow-y-auto overscroll-contain bg-surface px-6 py-6 lg:px-8">
+      <div className="mx-auto max-w-4xl space-y-5">
+        <header className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-primary">
+              {agent.kind === 'orchestrator' ? 'Research workflow' : 'Analyst team'}
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-content">{agent.displayName}</h2>
+            <p className="mt-2 text-sm text-content-muted">
+              {agent.kind === 'orchestrator'
+                ? 'Coordinates the research request and delegates work to available analysts.'
+                : 'Observable execution details reported by the runtime.'}
+            </p>
+          </div>
+          <WorkflowStatusBadge status={agent.status} />
+        </header>
+
+        <details className="group overflow-hidden rounded-xl border border-border bg-surface-subtle/60">
+          <DisclosureSummary className="px-5 py-4">
+            <h3 className="text-sm font-semibold text-content">Run summary</h3>
+          </DisclosureSummary>
+          <div className="border-t border-border px-5 py-4">
+            <p className="whitespace-pre-wrap text-sm leading-6 text-content-secondary">{summary(agent, isRoot)}</p>
+            <dl className="mt-5 grid grid-cols-3 gap-4 border-t border-border pt-4">
+              <div>
+                <dt className="text-[10px] font-semibold uppercase tracking-wide text-content-muted">Kind</dt>
+                <dd className="mt-1 text-sm font-semibold text-content">{agent.kind}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-semibold uppercase tracking-wide text-content-muted">Duration</dt>
+                <dd className="mt-1 text-sm font-semibold text-content">{durationLabel(agent.durationSeconds)}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-semibold uppercase tracking-wide text-content-muted">Tool calls</dt>
+                <dd className="mt-1 text-sm font-semibold text-content">{agent.tools.length}</dd>
+              </div>
+            </dl>
+          </div>
+        </details>
+
+        <AgentOutput
+          title={isRoot ? 'Final synthesis' : 'Analyst report'}
+          output={output}
+          error={error}
+          running={agent.status === 'running' || agent.status === 'pending'}
+        />
+        <AgentEvidenceSummary tools={agent.tools} />
+        <ToolCalls tools={agent.tools} />
+        <ActivityTimeline activities={agent.activities} />
+      </div>
+    </section>
+  )
+}

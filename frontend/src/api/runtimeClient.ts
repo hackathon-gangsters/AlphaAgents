@@ -5,6 +5,26 @@ function base(): string {
   return env.runtimeApiBaseUrl.replace(/\/$/, '')
 }
 
+function runtimeUrl(path: string): string {
+  return `${base()}${path}`
+}
+
+async function responseError(response: Response, operation: string): Promise<Error> {
+  const fallback = `${operation} failed (${response.status})`
+  try {
+    const body = await response.json() as { detail?: unknown }
+    return new Error(typeof body.detail === 'string' ? body.detail : fallback)
+  } catch {
+    return new Error(fallback)
+  }
+}
+
+async function requestJson<T>(path: string, operation: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(runtimeUrl(path), init)
+  if (!response.ok) throw await responseError(response, operation)
+  return await response.json() as T
+}
+
 export interface SubmitJobInput {
   message: string
   session_id: string
@@ -13,7 +33,7 @@ export interface SubmitJobInput {
 }
 
 export async function submitJob(input: SubmitJobInput): Promise<RuntimeJob> {
-  const res = await fetch(`${base()}/jobs`, {
+  return requestJson<RuntimeJob>('/jobs', 'Submit job', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -23,20 +43,14 @@ export async function submitJob(input: SubmitJobInput): Promise<RuntimeJob> {
       skills: input.skills ?? [],
     }),
   })
-  if (!res.ok) throw new Error(`submit job failed (${res.status})`)
-  return (await res.json()) as RuntimeJob
 }
 
 export async function listJobs(limit = 50): Promise<RuntimeJob[]> {
-  const res = await fetch(`${base()}/jobs?limit=${limit}`)
-  if (!res.ok) throw new Error(`list jobs failed (${res.status})`)
-  return (await res.json()) as RuntimeJob[]
+  return requestJson<RuntimeJob[]>(`/jobs?limit=${limit}`, 'List jobs')
 }
 
 export async function getJob(id: string): Promise<RuntimeJob> {
-  const res = await fetch(`${base()}/jobs/${id}`)
-  if (!res.ok) throw new Error(`get job failed (${res.status})`)
-  return (await res.json()) as RuntimeJob
+  return requestJson<RuntimeJob>(`/jobs/${id}`, 'Get job')
 }
 
 /**
@@ -48,7 +62,7 @@ export function streamJobTrace(
   onEvent: (event: TraceEvent) => void,
   onDone?: () => void,
 ): () => void {
-  const source = new EventSource(`${base()}/jobs/${id}/stream`)
+  const source = new EventSource(runtimeUrl(`/jobs/${id}/stream`))
 
   source.onmessage = (message: MessageEvent<string>) => {
     try {

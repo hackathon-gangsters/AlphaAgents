@@ -1,0 +1,46 @@
+import type { WorkflowAgent } from '@/api/runtimeWorkflowTypes'
+import { WorkflowStatusBadge } from './WorkflowStatusBadge'
+
+interface WorkflowNodeProps {
+  agent: WorkflowAgent
+  selected: boolean
+  onSelect: (agentId: string) => void
+}
+
+function formatDuration(seconds?: number): string {
+  if (seconds === undefined) return '—'
+  if (seconds < 10) return `${seconds.toFixed(1)}s`
+  return `${Math.round(seconds)}s`
+}
+
+function summary(agent: WorkflowAgent): string {
+  if (agent.summary) return agent.summary.replace(/\s+/g, ' ').trim()
+  if (agent.status === 'running') return 'Activity in progress.'
+  if (agent.status === 'pending') return 'Waiting to start.'
+  return 'No summary was reported.'
+}
+
+export function WorkflowNode({ agent, selected, onSelect }: WorkflowNodeProps) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(agent.id)}
+      aria-pressed={selected}
+      className={`w-full rounded-xl border bg-surface p-3.5 text-left shadow-card transition-all duration-300 ease-out ${selected ? 'border-primary shadow-highlight ring-2 ring-primary-border' : 'border-border hover:-translate-y-0.5 hover:border-border-emphasis hover:bg-primary-soft/30 hover:shadow-md'}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-content-muted">
+          {agent.kind === 'orchestrator' ? 'Coordinator' : 'Agent'}
+        </p>
+        <WorkflowStatusBadge status={agent.status} />
+      </div>
+      <h3 className="mt-2 text-sm font-semibold text-content">{agent.displayName}</h3>
+      <p className="mt-1 line-clamp-2 min-h-10 text-xs leading-5 text-content-muted">{summary(agent)}</p>
+      <div className="mt-3 flex items-center gap-3 border-t border-border pt-2.5 text-[11px] text-content-muted">
+        <span>{agent.tools.length} {agent.tools.length === 1 ? 'tool' : 'tools'}</span>
+        <span aria-hidden="true">·</span>
+        <span>{formatDuration(agent.durationSeconds)}</span>
+      </div>
+    </button>
+  )
+}
