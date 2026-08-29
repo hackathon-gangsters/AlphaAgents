@@ -4,16 +4,67 @@ The documentation distinguishes implemented runtime behavior from the remaining
 target Analyst-team handoff. Code and tests are the source of truth for current
 behavior.
 
+## Research Flow at a Glance
+
+```mermaid
+flowchart TB
+    U[User Research Idea]
+
+    subgraph AT[Analyst Team — target architecture]
+        direction TB
+        RP[Research Planner<br/>Analyst Orchestration]
+        MA[Market Analyst]
+        SA[Sentiment Analyst]
+        NA[News Analyst]
+        MCA[Macro Analyst]
+        FA[Fundamental Analyst]
+        RP -->|Selects relevant analysts| MA & SA & NA & MCA & FA
+    end
+
+    ES[(Evidence Store<br/>target architecture)]
+
+    subgraph RT[Research Team — implemented]
+        direction TB
+        TR[Thesis Researcher]
+        SR[Strategy Researcher]
+        DB[Discovery Backtests]
+        SS[Strategy Selector]
+        TR --> SR --> DB --> SS
+    end
+
+    subgraph VT[Validation Team — implemented]
+        direction TB
+        VE[Validation Experiment]
+        PI[Performance Investigator]
+        RI[Risk Investigator]
+        RBI[Robustness Investigator]
+        VA[Validation Orchestrator<br/>Verdict Agent]
+        VE --> PI & RI & RBI
+        PI & RI & RBI --> VA
+    end
+
+    CG[Deterministic Campaign Gate]
+    RCR[Research Campaign Result]
+
+    U --> RP
+    MA & SA & NA & MCA & FA --> ES
+    ES -->|Target handoff| TR
+    SS --> VE
+    VA --> CG
+    CG --> RCR
+```
+
 ## Start Here
 
-| Question | Read |
-| --- | --- |
-| What is Alpha Agents and what can I do with it now? | [Product guide](product-guide.md) |
-| How does the current backend work? | [Backend architecture](backend/architecture.md) |
-| How are durable Antigravity jobs executed? | [Agent runtime](agent-runtime.md) |
-| How does the implemented Research-to-Validation campaign work? | [Research Team](design/research-team.md) |
-| How do the implemented and target teams fit together? | [Research organization architecture](design/README.md) |
-| How do I run and test the project? | [Operations](backend/operations.md) |
+| Question                                                       | Read                                                   |
+| -------------------------------------------------------------- | ------------------------------------------------------ |
+| What is Alpha Agents and what can I do with it now?            | [Product guide](product-guide.md)                      |
+| How does the current backend work?                             | [Backend architecture](backend/architecture.md)        |
+| How are durable Antigravity jobs executed?                     | [Agent runtime](agent-runtime.md)                      |
+| How does the implemented Research-to-Validation campaign work? | [Research Team](design/research-team.md)               |
+| How do the implemented and target teams fit together?          | [Research organization architecture](design/README.md) |
+| How does the competition frontend prototype work?              | [Frontend workflow prototype](design/frontend.md)      |
+| How do I run and test the project?                             | [Operations](backend/operations.md)                    |
 
 ## Current Implementation Reference
 

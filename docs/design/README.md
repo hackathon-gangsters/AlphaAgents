@@ -167,6 +167,7 @@ with incomplete results.
 | Analyst Team    | Partially implemented          | Retrieve, calculate, and structure source evidence                                                                                                                      | [Analyst Team](analyst-team.md)       |
 | Research Team   | Implemented in `agent_runtime` | Validate typed evidence; form and preflight theses and strategy families; run bounded discovery; select and validate up to two finalists; apply the final campaign gate | [Research Team](research-team.md)     |
 | Validation Team | Implemented in `agent_runtime` | Execute experiments and evaluate performance, risk, and robustness                                                                                                      | [Validation Team](validation-team.md) |
+| Frontend prototype | Competition UI target | Present a fixed, mock-driven workflow inspector before runtime wiring | [Frontend workflow prototype](frontend.md) |
 
 ## Shared Artifacts
 
