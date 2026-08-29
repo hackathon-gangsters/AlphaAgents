@@ -299,7 +299,6 @@ def _selection(candidate_id: str, family_id: str, evidence_ref: str) -> Strategy
             SelectedStrategy(
                 candidate_id=candidate_id,
                 family_id=family_id,
-                discovery_rank=1,
                 reasons=(
                     SelectionReason(
                         text="The candidate is stable and cost resilient.",
@@ -452,7 +451,7 @@ def test_selected_baseline_builds_frozen_hypothesis_and_executed_variants_only()
     )
 
 
-def test_two_eligible_families_require_two_ordered_selections():
+def test_two_eligible_families_require_two_family_ordered_selections():
     discovery, families, theses = _discovery(second_family_eligible=True)
     prepared = research_selection.add_selection_diagnostics(discovery)
     selection = StrategySelection(
@@ -465,7 +464,6 @@ def test_two_eligible_families_require_two_ordered_selections():
             SelectedStrategy(
                 candidate_id="volume-low",
                 family_id="volume",
-                discovery_rank=2,
                 reasons=(
                     SelectionReason(
                         text="The second family remains stable in discovery.",
@@ -486,3 +484,31 @@ def test_two_eligible_families_require_two_ordered_selections():
         "momentum-base",
         "volume-low",
     ]
+
+
+def test_two_eligible_families_reject_reordered_selections():
+    discovery, _, _ = _discovery(second_family_eligible=True)
+    selection = StrategySelection(
+        selections=(
+            SelectedStrategy(
+                candidate_id="volume-low",
+                family_id="volume",
+                reasons=(
+                    SelectionReason(
+                        text="The volume family remains stable in discovery.",
+                        evidence_refs=(
+                            "diagnostics.volume-low.positive_subperiod_count",
+                        ),
+                    ),
+                ),
+            ),
+            _selection(
+                "momentum-base",
+                "momentum",
+                "diagnostics.momentum-base.positive_subperiod_count",
+            ).selections[0],
+        )
+    )
+
+    with pytest.raises(ValueError, match="preserve discovery family order"):
+        research_selection.validate_strategy_selection(selection, discovery)

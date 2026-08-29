@@ -81,7 +81,7 @@ export function WorkflowPane({
   const validationTeamVisible = hasStartedAny(['validation_experiment', ...investigatorIds, 'verdict_agent'], states)
   const investigatorsVisible = hasStartedAny(investigatorIds, states)
   const verdictVisible = hasStartedAny(['verdict_agent'], states)
-  const campaignVisible = hasStartedAny(['campaign_gate', 'campaign_result'], states)
+  const campaignVisible = hasStartedAny(['campaign_summary', 'campaign_result'], states)
 
   return (
     <aside className="demo-workflow-pane" aria-label="Research workflow">
@@ -152,7 +152,7 @@ export function WorkflowPane({
         {campaignVisible && (
           <>
             <FlowConnector />
-            <NodeList ids={['campaign_gate', 'campaign_result']} states={states} selectedNodeId={selectedNodeId} onSelect={onSelect} className="demo-node-stack" />
+            <NodeList ids={['campaign_summary', 'campaign_result']} states={states} selectedNodeId={selectedNodeId} onSelect={onSelect} className="demo-node-stack" />
           </>
         )}
       </div>

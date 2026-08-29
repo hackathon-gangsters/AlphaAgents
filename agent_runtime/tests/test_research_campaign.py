@@ -13,15 +13,11 @@ from agent_runtime.workflow.research import results as research_results
 from agent_runtime.workflow.research.models import (
     CampaignOutcome,
     CampaignWindows,
-    FinalistValidationResult,
     SelectedStrategy,
     SelectionReason,
     StrategySelection,
 )
-from agent_runtime.workflow.research.results import (
-    apply_campaign_gate,
-    run_validation_campaign,
-)
+from agent_runtime.workflow.research.results import run_validation_campaign
 from agent_runtime.workflow.research.selection import (
     add_selection_diagnostics,
     build_validation_candidates,
@@ -58,7 +54,6 @@ def _inputs(*, two_finalists: bool = True):
             SelectedStrategy(
                 candidate_id="volume-low",
                 family_id="volume",
-                discovery_rank=2,
                 reasons=(
                     SelectionReason(
                         text="The second family also meets the fixed gates.",
@@ -75,11 +70,11 @@ def _inputs(*, two_finalists: bool = True):
 
 
 def _validation_result(hypothesis_id: str, outcome: str) -> ValidationRunResult:
-    """Return the tiny boundary projection needed by the campaign gate.
+    """Return the tiny boundary projection needed by campaign summary tests.
 
     Individual Validation Team behavior is covered by its own tests.  Construct
     the immutable final boundary directly here to keep campaign tests offline
-    and focused on rank/outcome policy.
+    and focused on preserving independent verdicts.
     """
     base = _base_review()
     spec_payload = base.experiment.frozen_spec.model_dump()
@@ -127,7 +122,7 @@ def _base_review():
     return _review()
 
 
-async def test_campaign_runs_two_finalists_sequentially_and_prefers_supported():
+async def test_campaign_runs_two_finalists_sequentially_and_preserves_verdicts():
     discovery, families, theses, selection, finalists = _inputs()
     calls: list[str] = []
     results = {
@@ -157,8 +152,11 @@ async def test_campaign_runs_two_finalists_sequentially_and_prefers_supported():
     )
 
     assert calls == [item.hypothesis.hypothesis_id for item in finalists]
-    assert campaign.outcome is CampaignOutcome.SUPPORTED
-    assert campaign.selected_hypothesis_id == finalists[1].hypothesis.hypothesis_id
+    assert campaign.outcome is CampaignOutcome.COMPLETED
+    assert [item.result.verdict.outcome for item in campaign.validations] == [
+        "MIXED",
+        "SUPPORTED",
+    ]
     assert (
         campaign.validations[0].result is results[finalists[0].hypothesis.hypothesis_id]
     )
@@ -167,7 +165,7 @@ async def test_campaign_runs_two_finalists_sequentially_and_prefers_supported():
     )
 
 
-async def test_campaign_keeps_going_after_insufficient_validation_and_uses_mixed_fallback():
+async def test_campaign_keeps_going_after_insufficient_validation():
     discovery, families, theses, selection, finalists = _inputs()
     calls: list[str] = []
 
@@ -190,11 +188,14 @@ async def test_campaign_keeps_going_after_insufficient_validation_and_uses_mixed
     )
 
     assert calls == [item.hypothesis.hypothesis_id for item in finalists]
-    assert campaign.outcome is CampaignOutcome.MIXED_FALLBACK
-    assert campaign.selected_hypothesis_id == finalists[1].hypothesis.hypothesis_id
+    assert campaign.outcome is CampaignOutcome.COMPLETED
+    assert [item.result.verdict.outcome for item in campaign.validations] == [
+        "INSUFFICIENT_EVIDENCE",
+        "MIXED",
+    ]
 
 
-async def test_campaign_with_one_finalist_and_all_vetoes_has_no_selection():
+async def test_campaign_completes_when_a_finalist_is_not_supported():
     discovery, families, theses, selection, finalists = _inputs(two_finalists=False)
 
     async def fake_validate(finalist, as_of_date):
@@ -213,9 +214,9 @@ async def test_campaign_with_one_finalist_and_all_vetoes_has_no_selection():
         validate_finalist=fake_validate,
     )
 
-    assert campaign.outcome is CampaignOutcome.NO_VALIDATED_STRATEGY
-    assert campaign.selected_hypothesis_id is None
+    assert campaign.outcome is CampaignOutcome.COMPLETED
     assert len(campaign.validations) == 1
+    assert campaign.validations[0].result.verdict.outcome == "NOT_SUPPORTED"
 
 
 async def test_no_finalist_short_circuits_before_validation():
@@ -287,29 +288,3 @@ async def test_campaign_rejects_an_as_of_date_with_different_windows():
             validate_finalist=should_not_run,
         )
 
-
-def test_campaign_gate_uses_discovery_rank_without_validation_metrics():
-    validations = (
-        FinalistValidationResult(
-            hypothesis_id="rank-one",
-            discovery_rank=1,
-            result=_validation_result("rank-one", "MIXED"),
-        ),
-        FinalistValidationResult(
-            hypothesis_id="rank-two",
-            discovery_rank=2,
-            result=_validation_result("rank-two", "MIXED"),
-        ),
-    )
-
-    assert apply_campaign_gate(validations) == (
-        CampaignOutcome.MIXED_FALLBACK,
-        "rank-one",
-    )
-    with pytest.raises(ValueError, match="consecutive"):
-        apply_campaign_gate(
-            (
-                validations[0],
-                validations[1].model_copy(update={"discovery_rank": 3}),
-            )
-        )

@@ -282,7 +282,6 @@ export interface SelectionReason {
 export interface SelectedStrategy {
   candidate_id: string
   family_id: string
-  discovery_rank: number
   reasons: SelectionReason[]
 }
 
@@ -310,17 +309,14 @@ export interface ValidationCandidate {
 
 export interface FinalistValidationResult {
   hypothesis_id: string
-  discovery_rank: number
   result: ValidationRunResult
 }
 
 export type CampaignOutcome =
-  | 'SUPPORTED'
-  | 'MIXED_FALLBACK'
+  | 'COMPLETED'
   | 'INSUFFICIENT_RESEARCH_EVIDENCE'
   | 'DISCOVERY_INSUFFICIENT_EVIDENCE'
   | 'NO_ELIGIBLE_FINALISTS'
-  | 'NO_VALIDATED_STRATEGY'
 
 export interface ResearchCampaignResult {
   outcome: CampaignOutcome
@@ -332,7 +328,6 @@ export interface ResearchCampaignResult {
   selection: StrategySelection | null
   finalists: ValidationCandidate[]
   validations: FinalistValidationResult[]
-  selected_hypothesis_id: string | null
   limitations: string[]
 }
 

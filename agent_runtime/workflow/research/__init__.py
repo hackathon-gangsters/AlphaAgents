@@ -86,7 +86,6 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "run_strategy_selector": ("selection", "run_strategy_selector"),
     "validate_strategy_selection": ("selection", "validate_strategy_selection"),
     # Validation handoff and runtime orchestration.
-    "apply_campaign_gate": ("results", "apply_campaign_gate"),
     "run_validation_campaign": ("results", "run_validation_campaign"),
     "build_discovery_experiment_spec": (
         "workflow",

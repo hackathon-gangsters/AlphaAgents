@@ -65,15 +65,15 @@ reports, and dated data for every cited evidence ID. The runtime then:
    cost, delay, benchmark, and subperiod experiments;
 5. computes deterministic eligibility and diagnostics, then lets a tool-free
    Strategy Selector choose at most one eligible configuration per family;
-6. validates the one or two frozen finalists sequentially, including completed
-   sibling configurations as preregistered sensitivity variants; and
-7. applies a deterministic final gate using validation verdict labels and the
-   original discovery order, never validation-period metric ranking.
+6. validates the one or two frozen family baselines sequentially, including
+   completed sibling configurations as preregistered sensitivity variants; and
+7. compiles a deterministic summary that preserves each independent validation
+   verdict without ranking or selecting a strategy.
 
 The returned `research_campaign` envelope preserves the windows, theses,
 families and hashes, compact discovery results, evidence-cited selection,
-finalist lineage and variants, complete per-finalist Validation results, the
-selected hypothesis, and one terminal campaign outcome. Evidence insufficiency
+family-baseline lineage and variants, complete per-baseline Validation results,
+and one terminal campaign outcome. Evidence insufficiency
 is represented as a successful typed campaign result; an exhausted agent
 response repair fails the runtime job.
 

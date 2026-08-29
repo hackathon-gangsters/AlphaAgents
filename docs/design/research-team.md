@@ -4,7 +4,8 @@
 implemented under `agent_runtime/workflow/research/` and routed by
 `agent_runtime.workflow.base.run_workflow()`. It covers typed input validation,
 Thesis and Strategy Researchers, strategy preflight, discovery, diagnostics,
-finalist selection, sequential Validation Team runs, the final campaign gate,
+family-baseline selection, sequential Validation Team runs, the final campaign
+summary,
 runtime transport, persistence, and lifecycle traces.
 
 This page is the maintained implementation and design guide. The browser exposes
@@ -14,7 +15,7 @@ workflow does not yet produce the typed input automatically.
 
 The Research Team converts typed analyst evidence into two explicit investment
 theses, two executable strategy families, and up to two frozen validation
-finalists. It uses deterministic discovery experiments to choose a representative
+baselines. It uses deterministic discovery experiments to choose a representative
 parameter configuration from each strategy without reusing discovery results as
 validation evidence.
 
@@ -97,7 +98,7 @@ agents and owns every retry, validation, date, calculation, and state transition
 | Discovery specification builder | Freezes dates, six candidates, costs, delay, subperiods, and canonical hashes |
 | Discovery runner | Executes all accepted configurations from one older-data snapshot |
 | Eligibility and diagnostics | Calculates fixed gates, stability, execution sensitivity, and evidence paths |
-| Campaign gate | Applies validation verdicts to discovery order without ranking holdout metrics |
+| Campaign summary | Preserves independent validation verdicts without ranking or selecting a strategy |
 
 ## Flow
 
@@ -122,7 +123,7 @@ sequenceDiagram
     PF->>DR: Frozen discovery specification (up to six candidates)
     DR->>DR: Backtest older window, costs, delay, and four subperiods
     DR-->>SS: Eligible candidates + compact diagnostics + evidence paths
-    SS->>VC: Up to two ordered ValidationCandidates
+    SS->>VC: Up to two ValidationCandidates in family order
     VC->>VT: Frozen baselines + preregistered family variants
 ```
 
@@ -133,8 +134,8 @@ sequenceDiagram
 | Deterministic preflight | Two strategy families | Valid frozen families, with one bounded pre-result repair if needed |
 | Discovery runner | Frozen candidates and older data window | Baseline, cost, delay, benchmark, and subperiod results for up to six candidates |
 | Eligibility and diagnostics | Complete discovery results | Fixed eligibility failures and citable selection evidence |
-| Strategy Selector | Compact eligible results and diagnostics | One ordered finalist per eligible family |
-| Validation campaign | Up to two `ValidationCandidate` records | Independent validation runs and a deterministic final selection |
+| Strategy Selector | Compact eligible results and diagnostics | One baseline per eligible family, in frozen family order |
+| Validation campaign | Up to two `ValidationCandidate` records | Independent validation runs and a deterministic campaign summary |
 
 ## Strategy Construction
 
@@ -185,9 +186,9 @@ family advances only when at least two of its three configurations are eligible.
 Deterministic diagnostics flag subperiod concentration, neighbor disagreement,
 cost and delay degradation, maximum drawdown, and insufficient activity. The
 Strategy Selector receives those compact metrics and evidence paths, not raw
-market or equity series. It chooses one representative per eligible family and
-orders the resulting finalists. It cannot alter a strategy, relax a gate, or
-select an ineligible configuration.
+market or equity series. It chooses one representative per eligible family in
+the frozen family order. It cannot alter a strategy, relax a gate, or select an
+ineligible configuration.
 
 Complete discovery backtest objects stay job-local while those metrics and
 evidence paths are calculated. The durable campaign stores compact run
@@ -197,7 +198,7 @@ identity resolves through the frozen discovery specification.
 
 ## Validation Handoff
 
-The campaign constructs up to two ordered `ValidationCandidate` records:
+The campaign constructs up to two `ValidationCandidate` records in frozen family order:
 
 ```python
 ValidationCandidate:
@@ -216,14 +217,12 @@ successfully executed settings from the same family become preregistered
 sensitivity variants. Validation may compare those variants but may never swap
 one into the baseline.
 
-Each finalist runs through the existing Validation Team independently on the
-untouched four-year window. The final deterministic gate selects the highest
-discovery-ranked `SUPPORTED` finalist, uses the highest-ranked `MIXED` finalist
-only as an explicitly labeled fallback, and vetoes `NOT_SUPPORTED` or
-`INSUFFICIENT_EVIDENCE`. It never ranks finalists by validation-period metrics.
-Each validation result carries its finalist hypothesis ID and discovery rank;
-the campaign has one terminal outcome rather than separate workflow and final
-selection statuses.
+Each baseline runs through the existing Validation Team independently on the
+untouched four-year window. The deterministic campaign summary preserves every
+per-strategy verdict—`SUPPORTED`, `MIXED`, `NOT_SUPPORTED`, or
+`INSUFFICIENT_EVIDENCE`—without ranking, selecting, or vetoing a strategy. A
+completed campaign means all selected baselines were evaluated; it is not an
+investment recommendation.
 
 ## Failure Rules
 
@@ -231,11 +230,11 @@ selection statuses.
 - A family that still fails preflight after one repair is rejected without a
   replacement; the other valid family may continue.
 - Candidate execution failures are recorded and do not erase successful trials.
-- Fewer than two eligible families yields fewer than two finalists; gates are
+- Fewer than two eligible families yields fewer than two validation baselines; gates are
   never relaxed to fill a quota.
 - No eligible family skips validation and sets outcome `NO_ELIGIBLE_FINALISTS`.
-- If every validation verdict is vetoed, the campaign sets outcome
-  `NO_VALIDATED_STRATEGY` rather than selecting a loser.
+- Validation verdicts, including `NOT_SUPPORTED` and `INSUFFICIENT_EVIDENCE`,
+  remain independent research conclusions and do not prevent campaign completion.
 
 ## Terminal Outcomes
 
@@ -243,12 +242,10 @@ selection statuses.
 
 | Outcome | Meaning |
 | --- | --- |
-| `SUPPORTED` | A supported finalist was selected in discovery-rank order |
-| `MIXED_FALLBACK` | No finalist was supported; the highest-ranked mixed finalist was selected explicitly as a fallback |
+| `COMPLETED` | Every selected baseline completed validation; inspect each independent verdict in the summary |
 | `INSUFFICIENT_RESEARCH_EVIDENCE` | Thesis research or deterministic strategy preflight could not produce a usable family |
 | `DISCOVERY_INSUFFICIENT_EVIDENCE` | The shared discovery snapshot or campaign-level execution could not complete |
 | `NO_ELIGIBLE_FINALISTS` | No family met the fixed discovery eligibility rules |
-| `NO_VALIDATED_STRATEGY` | Every finalist was not supported or had insufficient validation evidence |
 
 Candidate execution failures remain attached to their own trials. Invalid or
 exhausted model responses fail the runtime job; expected evidence boundaries
@@ -263,7 +260,7 @@ return one of the typed outcomes above.
 | Strategy safety and repair | `research/preflight.py` | `test_research_preflight.py` |
 | One-snapshot discovery | `research/experiment.py` | `test_research_experiment.py` |
 | Diagnostics, selection, handoff | `research/selection.py` | `test_research_selection.py` |
-| Validation campaign and final gate | `research/results.py`, `research/workflow.py` | `test_research_campaign.py` |
+| Validation campaign and summary | `research/results.py`, `research/workflow.py` | `test_research_campaign.py` |
 | Routing and transport | `agent_runtime/models.py`, `workflow/base.py`, sandbox and workflow runners | `test_runtime_research_routing.py` plus runtime API, store, sandbox, and runner tests |
 
 Run the offline runtime suite with:

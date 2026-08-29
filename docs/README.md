@@ -43,15 +43,15 @@ flowchart TB
         PI & RI & RBI --> VA
     end
 
-    CG[Deterministic Campaign Gate]
+    CS[Deterministic Campaign Summary]
     RCR[Research Campaign Result]
 
     U --> RP
     MA & SA & NA & MCA & FA --> ES
     ES -->|Target handoff| TR
     SS --> VE
-    VA --> CG
-    CG --> RCR
+    VA --> CS
+    CS --> RCR
 ```
 
 ## Start Here

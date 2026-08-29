@@ -1,9 +1,9 @@
-"""Sequential validation handoff and deterministic Research campaign gate.
+"""Sequential validation handoff and deterministic Research campaign summary.
 
-This is deliberately the final boundary after discovery selection.  It accepts
+This is deliberately the final boundary after discovery selection. It accepts
 only frozen :class:`ValidationCandidate` records, runs the existing Validation
-Team once for each in discovery order, and never uses holdout-period metrics to
-rank or replace a baseline.
+Team once for each in stable family order, and preserves every independent
+verdict without ranking, selecting, or replacing a baseline.
 """
 
 from __future__ import annotations
@@ -47,9 +47,9 @@ async def run_validation_campaign(
     as_of_date: date,
     validate_finalist: FinalistValidator | None = None,
 ) -> ResearchCampaignResult:
-    """Validate up to two selected candidates, then apply the campaign gate.
+    """Validate up to two selected candidates and return their summary payload.
 
-    Candidates are always invoked sequentially in their frozen discovery order.
+    Candidates are always invoked sequentially in their frozen family order.
     The optional ``validate_finalist`` seam keeps ordinary tests offline while
     the production default delegates to ``run_validation_pipeline`` and
     compiles its complete report into a ``ValidationRunResult``.
@@ -84,11 +84,7 @@ async def run_validation_campaign(
             **common,
         )
 
-    assert selection is not None
     validate = validate_finalist or _run_finalist_validation
-    rank_by_hypothesis_id = {
-        item.candidate_id: item.discovery_rank for item in selection.selections
-    }
     validations: list[FinalistValidationResult] = []
     for finalist in finalists:
         hypothesis_id = finalist.hypothesis.hypothesis_id
@@ -114,16 +110,13 @@ async def run_validation_campaign(
         validations.append(
             FinalistValidationResult(
                 hypothesis_id=hypothesis_id,
-                discovery_rank=rank_by_hypothesis_id[hypothesis_id],
                 result=result,
             )
         )
 
-    outcome, selected_hypothesis_id = apply_campaign_gate(tuple(validations))
     return ResearchCampaignResult(
-        outcome=outcome,
+        outcome=CampaignOutcome.COMPLETED,
         validations=tuple(validations),
-        selected_hypothesis_id=selected_hypothesis_id,
         **common,
     )
 
@@ -144,37 +137,6 @@ async def _run_finalist_validation(
         verdict=review.verdict,
         report=compile_validation_report(review),
     )
-
-
-def apply_campaign_gate(
-    validations: tuple[FinalistValidationResult, ...],
-) -> tuple[CampaignOutcome, str | None]:
-    """Return the one terminal outcome using verdict labels and discovery rank.
-
-    ``SUPPORTED`` always outranks ``MIXED``, even when the mixed finalist had a
-    better discovery rank.  ``NOT_SUPPORTED`` and ``INSUFFICIENT_EVIDENCE`` are
-    vetoes.  No validation-period metric participates in this decision.
-    """
-    if not validations:
-        raise ValueError("campaign gate requires at least one validation result")
-
-    ordered = tuple(sorted(validations, key=lambda item: item.discovery_rank))
-    _validate_consecutive_ranks(ordered)
-
-    supported = next(
-        (item for item in ordered if item.result.verdict.outcome == "SUPPORTED"),
-        None,
-    )
-    if supported is not None:
-        return CampaignOutcome.SUPPORTED, supported.hypothesis_id
-
-    mixed = next(
-        (item for item in ordered if item.result.verdict.outcome == "MIXED"),
-        None,
-    )
-    if mixed is not None:
-        return CampaignOutcome.MIXED_FALLBACK, mixed.hypothesis_id
-    return CampaignOutcome.NO_VALIDATED_STRATEGY, None
 
 
 def _validate_campaign_handoff(
@@ -216,18 +178,6 @@ def _validate_campaign_handoff(
             raise ValueError(
                 "validation finalist lineage must match its campaign and baseline"
             )
-
-
-def _validate_consecutive_ranks(
-    validations: tuple[FinalistValidationResult, ...],
-) -> None:
-    ranks = tuple(item.discovery_rank for item in validations)
-    if ranks != tuple(range(1, len(ranks) + 1)):
-        raise ValueError(
-            "validation discovery ranks must be consecutive starting at one"
-        )
-
-
 async def _emit_campaign_stage(
     stage: str,
     status: str,

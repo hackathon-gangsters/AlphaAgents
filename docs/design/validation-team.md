@@ -10,10 +10,11 @@ completed evidence, produces an evidence-referenced verdict, and compiles a
 renderer-ready report payload without adding calculations during rendering.
 
 The implemented [Research Team](research-team.md) can call this pipeline for up
-to two discovery-selected finalists. It freezes the selected configuration as
+to two discovery-selected family baselines. It freezes the selected configuration as
 the baseline, supplies other successfully executed family configurations as
 preregistered parameter variants, preserves each complete validation report,
-and applies a separate deterministic campaign gate after all finalist runs.
+and returns each complete report to the deterministic campaign summary after all
+baseline runs.
 
 ## Start Here
 
@@ -150,7 +151,7 @@ into one `ExperimentSpec` before any data is fetched.
 | Delay stress | One additional trading day |
 | Benchmark | The frozen hypothesis benchmark, run as buy-and-hold |
 | Data semantics | Daily, adjusted Yahoo Finance bars, explicit inclusive dates |
-| Parameter variants | Empty for direct Validation jobs; preregistered completed sibling configurations for Research finalists |
+| Parameter variants | Empty for direct Validation jobs; preregistered completed sibling configurations for Research family baselines |
 
 The standard builder defaults parameter variants to an empty tuple so direct
 Validation jobs and their hashes remain backward compatible. Research callers

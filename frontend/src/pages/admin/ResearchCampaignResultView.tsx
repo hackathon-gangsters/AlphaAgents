@@ -8,12 +8,10 @@ import { formatJson } from '@/pages/admin/formatJson'
 import { ValidationResultView } from '@/pages/admin/ValidationResultView'
 
 const OUTCOME_STYLE: Record<ResearchCampaignResult['outcome'], string> = {
-  SUPPORTED: 'border-emerald-700 bg-emerald-950/40 text-emerald-200',
-  MIXED_FALLBACK: 'border-amber-700 bg-amber-950/40 text-amber-200',
+  COMPLETED: 'border-emerald-700 bg-emerald-950/40 text-emerald-200',
   INSUFFICIENT_RESEARCH_EVIDENCE: 'border-amber-700 bg-amber-950/40 text-amber-200',
   DISCOVERY_INSUFFICIENT_EVIDENCE: 'border-rose-800 bg-rose-950/40 text-rose-200',
   NO_ELIGIBLE_FINALISTS: 'border-amber-700 bg-amber-950/40 text-amber-200',
-  NO_VALIDATED_STRATEGY: 'border-rose-800 bg-rose-950/40 text-rose-200',
 }
 
 function Metric({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
@@ -208,8 +206,12 @@ function DiscoveryView({ result }: { result: ResearchCampaignResult }) {
 }
 
 export function ResearchCampaignResultView({ result }: { result: ResearchCampaignResult }) {
-  const selected = result.selected_hypothesis_id
-  const validations = [...result.validations].sort((left, right) => left.discovery_rank - right.discovery_rank)
+  const validations = result.validations
+  const verdictCounts = validations.reduce<Record<string, number>>((counts, validation) => {
+    const outcome = validation.result.verdict.outcome
+    counts[outcome] = (counts[outcome] ?? 0) + 1
+    return counts
+  }, {})
 
   return (
     <div className="mt-3 space-y-5">
@@ -219,7 +221,6 @@ export function ResearchCampaignResultView({ result }: { result: ResearchCampaig
             <p className="text-sm">Research campaign outcome</p>
             <p className="mt-1 text-xl font-semibold">{result.outcome.replaceAll('_', ' ')}</p>
           </div>
-          {selected && <span className="rounded bg-zinc-950/50 px-2 py-1 font-mono text-xs">Selected: {selected}</span>}
         </div>
         <dl className="mt-4 grid gap-3 text-sm md:grid-cols-2 lg:grid-cols-3">
           <Metric label="Campaign" value={result.campaign_id} mono />
@@ -227,6 +228,17 @@ export function ResearchCampaignResultView({ result }: { result: ResearchCampaig
           <Metric label="Discovery" value={`${result.windows.discovery_start_date} to ${result.windows.discovery_end_date}`} />
           <Metric label="Validation" value={`${result.windows.validation_start_date} to ${result.windows.validation_end_date}`} />
         </dl>
+        {validations.length > 0 && (
+          <div className="mt-4 border-t border-current/20 pt-4">
+            <h2 className="text-sm font-medium">Validation summary</h2>
+            <p className="mt-1 text-sm">{validations.length} {validations.length === 1 ? 'strategy was' : 'strategies were'} evaluated independently. No automatic winner was chosen.</p>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs">
+              {Object.entries(verdictCounts).map(([outcome, count]) => (
+                <span key={outcome} className="rounded bg-zinc-950/50 px-2 py-1">{outcome.replaceAll('_', ' ')}: {count}</span>
+              ))}
+            </div>
+          </div>
+        )}
         {result.limitations.length > 0 && <div className="mt-4"><h2 className="text-sm font-medium">Limitations</h2><List items={result.limitations} /></div>}
       </section>
 
@@ -261,12 +273,11 @@ export function ResearchCampaignResultView({ result }: { result: ResearchCampaig
 
       {result.selection && (
         <section className="rounded border border-zinc-800 bg-zinc-900/50 p-4">
-          <h2 className="font-medium text-zinc-100">Selected finalists</h2>
+          <h2 className="font-medium text-zinc-100">Discovery-selected validation baselines</h2>
           <div className="mt-3 space-y-3">
             {result.selection.selections.map((selection) => (
               <article key={selection.candidate_id} className="rounded border border-zinc-800 bg-zinc-950/60 p-3">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="rounded bg-indigo-950 px-2 py-1 text-xs text-indigo-200">Discovery rank {selection.discovery_rank}</span>
                   <span className="font-mono text-sm text-zinc-200">{selection.candidate_id}</span>
                   <span className="font-mono text-xs text-zinc-500">{selection.family_id}</span>
                 </div>
@@ -284,7 +295,7 @@ export function ResearchCampaignResultView({ result }: { result: ResearchCampaig
 
       {result.finalists.length > 0 && (
         <section className="rounded border border-zinc-800 bg-zinc-900/50 p-4">
-          <h2 className="font-medium text-zinc-100">Frozen validation candidates</h2>
+          <h2 className="font-medium text-zinc-100">Frozen validation baselines</h2>
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
             {result.finalists.map((finalist) => (
               <article key={finalist.hypothesis.hypothesis_id} className="rounded border border-zinc-800 bg-zinc-950/60 p-3">
@@ -300,15 +311,15 @@ export function ResearchCampaignResultView({ result }: { result: ResearchCampaig
 
       {validations.length > 0 && (
         <section className="rounded border border-zinc-800 bg-zinc-900/50 p-4">
-          <h2 className="font-medium text-zinc-100">Finalist validations</h2>
+          <h2 className="font-medium text-zinc-100">Validated strategies</h2>
           <div className="mt-3 space-y-4">
             {validations.map((validation) => (
               <article key={validation.hypothesis_id} className="rounded border border-zinc-800 bg-zinc-950/40 p-4">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="rounded bg-indigo-950 px-2 py-1 text-xs text-indigo-200">Discovery rank {validation.discovery_rank}</span>
                   <h3 className="font-mono text-sm text-zinc-100">{validation.hypothesis_id}</h3>
-                  {validation.hypothesis_id === selected && <span className="rounded bg-emerald-900/60 px-2 py-1 text-xs text-emerald-200">Selected</span>}
+                  <span className="rounded bg-violet-950 px-2 py-1 text-xs text-violet-200">{validation.result.verdict.outcome}</span>
                 </div>
+                <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-300">{validation.result.verdict.reasoning}</p>
                 <ValidationResultView result={validation.result} />
               </article>
             ))}

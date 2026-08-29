@@ -7,8 +7,9 @@ target architecture. Each team page states its own exact boundary.
 
 The Research Team implementation accepts a direct typed evidence bundle, runs
 one Thesis Researcher and one Strategy Researcher, freezes up to six discovery
-configurations, selects up to two finalists, and sends them through the existing
-Validation Team. A deterministic campaign gate emits one terminal outcome. The
+configurations, selects up to two family baselines, and sends them through the
+existing Validation Team. A deterministic campaign summary preserves every
+independent verdict. The
 Validation Team also remains directly callable with a `FrozenHypothesis`.
 
 The durable Analyst workflow currently registers market, news/sentiment, and
@@ -68,9 +69,9 @@ flowchart TB
         TR --> SR --> PF --> DR --> SS
     end
 
-    VC[Up to 2 frozen ValidationCandidates]
+    VC[Up to 2 frozen family baselines]
 
-    subgraph VT[Validation Team — implemented per finalist]
+    subgraph VT[Validation Team — implemented per family baseline]
         direction TB
         VO[Validation Orchestrator]
         SB[[build standard experiment spec]]
@@ -87,13 +88,13 @@ flowchart TB
         VV --> VRC
     end
 
-    CG[[deterministic campaign gate]]
+    CS[[deterministic campaign summary]]
     FR[Research Campaign Result]
 
     U --> RP
     AO --> RTI --> TR
     SS --> VC --> VO
-    VRC --> CG --> FR
+    VRC --> CS --> FR
 ```
 
 The diagram is intentionally mostly linear and shows durable artifacts moving
@@ -126,13 +127,13 @@ Preflight can return deterministic errors to the same Strategy Researcher once,
 but only before discovery data is acquired. That bounded repair is described in
 the [Research Team guide](research-team.md) instead of drawn as a backward arrow.
 
-For each finalist, ordinary Python builds the standard frozen experiment and
+For each family baseline, ordinary Python builds the standard frozen experiment and
 runs it before any investigator is invoked. The Validation Orchestrator then
 runs the performance, risk, and robustness investigators concurrently. Their
 three reports join at the Validation Verdict. The campaign runs no more than two
-finalists, sequentially in discovery order. The final gate uses that stored
-order and each verdict label to emit one outcome; it never ranks finalists by
-validation-period performance.
+family baselines sequentially in their frozen family order. The final summary
+preserves every independent verdict and never ranks, selects, or replaces a
+strategy using validation-period performance.
 
 The experiment tool produces one typed `ValidationEvidence` object with
 `performance`, `risk`, and `robustness` sections. Each investigator receives a
@@ -165,7 +166,7 @@ with incomplete results.
 | Team            | Status                         | Responsibility                                                                                                                                                          | Documentation                         |
 | --------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | Analyst Team    | Partially implemented          | Retrieve, calculate, and structure source evidence                                                                                                                      | [Analyst Team](analyst-team.md)       |
-| Research Team   | Implemented in `agent_runtime` | Validate typed evidence; form and preflight theses and strategy families; run bounded discovery; select and validate up to two finalists; apply the final campaign gate | [Research Team](research-team.md)     |
+| Research Team   | Implemented in `agent_runtime` | Validate typed evidence; form and preflight theses and strategy families; run bounded discovery; select and validate up to two family baselines; compile the final campaign summary | [Research Team](research-team.md)     |
 | Validation Team | Implemented in `agent_runtime` | Execute experiments and evaluate performance, risk, and robustness                                                                                                      | [Validation Team](validation-team.md) |
 | Frontend prototype | Competition UI target | Present a fixed, mock-driven workflow inspector before runtime wiring | [Frontend workflow prototype](frontend.md) |
 
@@ -200,7 +201,7 @@ findings, and limitations; a finding contains only an `evidence_id` and claim.
 The current Research API caller must already provide the decision-relevant data
 for every referenced ID alongside the unchanged reports. The Research Team
 cites those evidence IDs when forming theses and hypotheses. Its campaign
-result contains up to two ordered validation candidates: each selected
+result contains up to two validation candidates: each selected
 baseline, its preregistered family variants, and the discovery lineage needed
 to reproduce the handoff.
 
@@ -263,7 +264,8 @@ Both strategy families and all six parameter configurations are frozen before
 discovery begins. Discovery results may choose a representative configuration
 but may not create or edit one. The selected baseline is then frozen before the
 untouched validation experiment and can never be replaced by a better-looking
-validation variant.
+validation variant. Distinct strategy families remain independent conclusions;
+the campaign does not choose a winner between them.
 
 ### Structured handoffs
 

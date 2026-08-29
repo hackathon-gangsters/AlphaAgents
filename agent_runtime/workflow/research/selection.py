@@ -3,8 +3,8 @@
 The selector receives only metrics already persisted in ``DiscoveryResult``.
 It cannot acquire data, see raw backtest series, run an experiment, or mutate
 the frozen discovery specification.  Ordinary code computes eligibility and
-all citable diagnostics before one direct typed agent orders a representative
-configuration for each eligible family.
+    all citable diagnostics before one direct typed agent chooses a representative
+    configuration for each eligible family.
 """
 
 from __future__ import annotations
@@ -129,7 +129,7 @@ def build_strategy_selector_context(
 async def run_strategy_selector(
     discovery: DiscoveryResult,
 ) -> StrategySelection | None:
-    """Ask one tool-free agent to order one finalist per eligible family.
+    """Ask one tool-free agent to choose one baseline per eligible family.
 
     ``None`` is the explicit no-finalist result.  It is returned before an
     agent is created when no family has at least two eligible configurations;
@@ -185,16 +185,23 @@ def validate_strategy_selection(
         for candidate in prepared.specification.candidates
     }
     eligible_by_family = _eligible_candidates_by_family(prepared)
-    expected_family_ids = set(eligible_by_family)
-    received_family_ids = {item.family_id for item in selection.selections}
+    expected_family_ids = tuple(eligible_by_family)
+    received_family_ids = tuple(item.family_id for item in selection.selections)
     if received_family_ids != expected_family_ids:
-        missing = sorted(expected_family_ids - received_family_ids)
-        unexpected = sorted(received_family_ids - expected_family_ids)
+        expected_family_id_set = set(expected_family_ids)
+        received_family_id_set = set(received_family_ids)
+        missing = sorted(expected_family_id_set - received_family_id_set)
+        unexpected = sorted(received_family_id_set - expected_family_id_set)
         details: list[str] = []
         if missing:
             details.append("missing eligible families: " + ", ".join(missing))
         if unexpected:
             details.append("ineligible families: " + ", ".join(unexpected))
+        if not missing and not unexpected:
+            details.append(
+                "eligible families must preserve discovery family order: "
+                + ", ".join(expected_family_ids)
+            )
         raise ValueError(
             "selector must choose exactly one candidate per eligible family"
             + (" (" + "; ".join(details) + ")" if details else "")

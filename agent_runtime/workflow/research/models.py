@@ -883,11 +883,10 @@ class SelectionReason(FrozenResearchModel):
 
 
 class SelectedStrategy(FrozenResearchModel):
-    """One ordered candidate chosen as its family's validation baseline."""
+    """One candidate chosen as its family's validation baseline."""
 
     candidate_id: str = Field(min_length=1)
     family_id: str = Field(min_length=1)
-    discovery_rank: int = Field(ge=1)
     reasons: tuple[SelectionReason, ...] = Field(min_length=1)
 
     @field_validator("candidate_id", "family_id")
@@ -897,21 +896,18 @@ class SelectedStrategy(FrozenResearchModel):
 
 
 class StrategySelection(FrozenResearchModel):
-    """The selector's ordered, evidence-cited choices (at most one per family)."""
+    """Evidence-cited baseline choices, at most one per eligible family."""
 
     selections: tuple[SelectedStrategy, ...] = Field(min_length=1, max_length=2)
 
     @model_validator(mode="after")
-    def selections_must_have_unique_families_and_ranks(self) -> StrategySelection:
+    def selections_must_have_unique_families(self) -> StrategySelection:
         candidate_ids = [item.candidate_id for item in self.selections]
         family_ids = [item.family_id for item in self.selections]
-        ranks = [item.discovery_rank for item in self.selections]
         if len(candidate_ids) != len(set(candidate_ids)):
             raise ValueError("selected candidate IDs must be unique")
         if len(family_ids) != len(set(family_ids)):
             raise ValueError("a selector may choose at most one candidate per family")
-        if tuple(ranks) != tuple(range(1, len(ranks) + 1)):
-            raise ValueError("discovery ranks must be consecutive starting at one")
         return self
 
 
@@ -1020,21 +1016,18 @@ class ValidationCandidate(FrozenResearchModel):
 
 
 class CampaignOutcome(str, Enum):
-    """The single terminal campaign state, including all no-result boundaries."""
+    """The terminal campaign state, independent of individual verdicts."""
 
-    SUPPORTED = "SUPPORTED"
-    MIXED_FALLBACK = "MIXED_FALLBACK"
+    COMPLETED = "COMPLETED"
     INSUFFICIENT_RESEARCH_EVIDENCE = "INSUFFICIENT_RESEARCH_EVIDENCE"
     DISCOVERY_INSUFFICIENT_EVIDENCE = "DISCOVERY_INSUFFICIENT_EVIDENCE"
     NO_ELIGIBLE_FINALISTS = "NO_ELIGIBLE_FINALISTS"
-    NO_VALIDATED_STRATEGY = "NO_VALIDATED_STRATEGY"
 
 
 class FinalistValidationResult(FrozenResearchModel):
-    """One complete Validation Team result tied to discovery order."""
+    """One complete Validation Team result tied to a frozen baseline."""
 
     hypothesis_id: str = Field(min_length=1)
-    discovery_rank: int = Field(ge=1)
     result: ValidationRunResult
 
     @field_validator("hypothesis_id")
@@ -1055,20 +1048,12 @@ class ResearchCampaignResult(FrozenResearchModel):
     selection: StrategySelection | None = None
     finalists: tuple[ValidationCandidate, ...] = Field(max_length=2, default=())
     validations: tuple[FinalistValidationResult, ...] = Field(max_length=2, default=())
-    selected_hypothesis_id: str | None = None
     limitations: tuple[str, ...] = ()
 
     @field_validator("campaign_id")
     @classmethod
     def campaign_id_must_not_be_blank(cls, value: str) -> str:
         return _validate_nonblank(value, field_name="campaign_id")
-
-    @field_validator("selected_hypothesis_id")
-    @classmethod
-    def selected_hypothesis_id_must_not_be_blank(cls, value: str | None) -> str | None:
-        if value is not None:
-            return _validate_nonblank(value, field_name="selected_hypothesis_id")
-        return value
 
     @field_validator("limitations")
     @classmethod
@@ -1089,12 +1074,6 @@ class ResearchCampaignResult(FrozenResearchModel):
             raise ValueError("validation hypothesis IDs must be unique")
         if set(validation_ids) - set(finalist_ids):
             raise ValueError("every validation result must belong to a finalist")
-        validation_ranks = [
-            validation.discovery_rank for validation in self.validations
-        ]
-        if len(validation_ranks) != len(set(validation_ranks)):
-            raise ValueError("validation discovery ranks must be unique")
-
         finalists_by_id = {
             finalist.hypothesis.hypothesis_id: finalist for finalist in self.finalists
         }
@@ -1124,14 +1103,6 @@ class ResearchCampaignResult(FrozenResearchModel):
                 raise ValueError(
                     "every ordered finalist requires one validation result"
                 )
-            expected_ranks = tuple(
-                item.discovery_rank for item in self.selection.selections
-            )
-            if tuple(validation_ranks) != expected_ranks:
-                raise ValueError(
-                    "validation ranks must preserve the strategy selection order"
-                )
-
             for hypothesis_id, finalist in finalists_by_id.items():
                 if (
                     finalist.discovery_lineage.selected_candidate_id != hypothesis_id
@@ -1141,61 +1112,11 @@ class ResearchCampaignResult(FrozenResearchModel):
                         "finalist lineage must match its campaign and baseline"
                     )
 
-        selected_outcomes = {
-            CampaignOutcome.SUPPORTED,
-            CampaignOutcome.MIXED_FALLBACK,
-        }
-        if self.outcome in selected_outcomes:
-            if self.selected_hypothesis_id is None:
-                raise ValueError(
-                    "selected campaign outcomes require selected_hypothesis_id"
-                )
-            if self.selected_hypothesis_id not in finalist_ids:
-                raise ValueError("selected_hypothesis_id must identify a finalist")
-            selected_validation = validations_by_id.get(self.selected_hypothesis_id)
-            if selected_validation is None:
-                raise ValueError("selected hypothesis requires a validation result")
-            expected_verdict = (
-                "SUPPORTED" if self.outcome is CampaignOutcome.SUPPORTED else "MIXED"
-            )
-            if selected_validation.result.verdict.outcome != expected_verdict:
-                raise ValueError(
-                    "selected campaign outcome must match its validation verdict"
-                )
-            ordered_validations = tuple(
-                sorted(self.validations, key=lambda item: item.discovery_rank)
-            )
-            if self.outcome is CampaignOutcome.MIXED_FALLBACK and any(
-                item.result.verdict.outcome == "SUPPORTED"
-                for item in ordered_validations
-            ):
-                raise ValueError(
-                    "mixed fallback is invalid when a finalist is supported"
-                )
-            same_outcome = [
-                item
-                for item in ordered_validations
-                if item.result.verdict.outcome == expected_verdict
-            ]
-            if (
-                same_outcome
-                and self.selected_hypothesis_id != same_outcome[0].hypothesis_id
-            ):
-                raise ValueError(
-                    "selected hypothesis must be the highest discovery-ranked verdict"
-                )
-        elif self.selected_hypothesis_id is not None:
-            raise ValueError("no-result campaign outcomes cannot select a hypothesis")
-        elif self.outcome is CampaignOutcome.NO_VALIDATED_STRATEGY:
+        if self.outcome is CampaignOutcome.COMPLETED:
             if not self.validations:
-                raise ValueError("no validated strategy requires finalist validations")
-            if any(
-                validation.result.verdict.outcome in {"SUPPORTED", "MIXED"}
-                for validation in self.validations
-            ):
-                raise ValueError(
-                    "no validated strategy is invalid when a finalist is supported or mixed"
-                )
+                raise ValueError("a completed campaign requires finalist validations")
+            if self.selection is None:
+                raise ValueError("a completed campaign requires a strategy selection")
         return self
 
 

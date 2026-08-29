@@ -217,7 +217,7 @@ export function ResearchSubmission() {
         <Link to="/admin" className="text-sm text-indigo-400 hover:underline">← All jobs</Link>
         <h1 className="mt-2 text-2xl font-semibold">New Research campaign</h1>
         <p className="mt-2 max-w-3xl text-sm text-zinc-400">
-          Submit dated, evidence-backed analyst input. The runtime forms theses, freezes strategy families, runs discovery, and independently validates up to two finalists.
+          Submit dated, evidence-backed analyst input. The runtime forms theses, freezes strategy families, runs discovery, and independently validates up to two family baselines.
         </p>
       </header>
 

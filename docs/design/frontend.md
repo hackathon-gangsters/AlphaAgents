@@ -59,13 +59,13 @@ flowchart TB
 
     E --> T
 
-    subgraph VT[Validation Team — one finalist in the fixture]
+    subgraph VT[Validation Team — one family baseline in the fixture]
         direction TB
         V[[Validation Experiment]] --> PI[Performance Investigator] & RI[Risk Investigator] & RBI[Robustness Investigator]
         PI & RI & RBI --> VA[Verdict Agent]
     end
 
-    SS --> V --> CG[[Deterministic campaign gate]] --> CR[Research campaign result]
+    SS --> V --> CS[[Deterministic campaign summary]] --> CR[Research campaign result]
 ```
 
 The fixture advances through this workflow in roughly twelve seconds. Analyst
