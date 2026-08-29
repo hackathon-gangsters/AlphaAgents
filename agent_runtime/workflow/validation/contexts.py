@@ -8,7 +8,7 @@ from typing import Literal, TypeVar
 
 from pydantic import Field
 
-from agent_runtime.backtest.models import DrawdownPoint
+from agent_runtime.backtest.models import DrawdownPoint, LiquidityModelSpec
 from agent_runtime.workflow.validation.models import (
     AnalysisParameter,
     AttributionEntry,
@@ -18,6 +18,7 @@ from agent_runtime.workflow.validation.models import (
     ExecutionComparisonPoint,
     ExperimentSummary,
     FrozenValidationModel,
+    LiquidityCostEntry,
     PerformanceMetrics,
     ReturnComparisonPoint,
     RiskMetrics,
@@ -156,6 +157,16 @@ class CompactExecutionComparison(CompactDerivedAnalysis):
     preview: tuple[ExecutionComparisonPoint, ...] = Field(max_length=_PREVIEW_SIZE)
 
 
+class CompactLiquidityCostAnalysis(CompactDerivedAnalysis):
+    total_spread_cost_amount: float = Field(ge=0)
+    total_impact_cost_amount: float = Field(ge=0)
+    total_slippage_cost_amount: float = Field(ge=0)
+    weighted_average_slippage_bps: float = Field(ge=0)
+    maximum_participation_rate: float = Field(ge=0, le=1)
+    fill_count: int = Field(ge=0)
+    preview: tuple[LiquidityCostEntry, ...] = Field(max_length=_PREVIEW_SIZE)
+
+
 class CompactPerformanceEvidence(FrozenValidationModel):
     """All reportable performance scalars plus bounded long-series summaries."""
 
@@ -181,10 +192,12 @@ class CompactRobustnessEvidence(FrozenValidationModel):
 
     variants: tuple[VariantResult, ...] = ()
     subperiods: tuple[SubperiodResult, ...] = ()
+    baseline_liquidity_model: LiquidityModelSpec | None = None
     execution_assumptions: tuple[ExecutionAssumptionResult, ...] = ()
     parameter_comparisons: tuple[CompactVariantComparison, ...] = ()
     subperiod_comparisons: tuple[CompactSubperiodComparison, ...] = ()
     execution_comparisons: tuple[CompactExecutionComparison, ...] = ()
+    liquidity_cost_analyses: tuple[CompactLiquidityCostAnalysis, ...] = ()
 
 
 class PerformanceInvestigatorContext(FrozenValidationModel):
@@ -303,6 +316,7 @@ def build_robustness_context(
         robustness=CompactRobustnessEvidence(
             variants=robustness.variants,
             subperiods=robustness.subperiods,
+            baseline_liquidity_model=robustness.baseline_liquidity_model,
             execution_assumptions=robustness.execution_assumptions,
             parameter_comparisons=tuple(
                 _compact_variant_comparison(analysis)
@@ -315,6 +329,10 @@ def build_robustness_context(
             execution_comparisons=tuple(
                 _compact_execution_comparison(analysis)
                 for analysis in robustness.execution_comparisons
+            ),
+            liquidity_cost_analyses=tuple(
+                _compact_liquidity_costs(analysis)
+                for analysis in robustness.liquidity_cost_analyses
             ),
         ),
         allowed_evidence_refs=tuple(
@@ -419,6 +437,22 @@ def _compact_concentration(analysis) -> CompactConcentrationAnalysis:
         total_absolute_pnl_amount=analysis.total_absolute_pnl_amount,
         top_n_absolute_pnl_share_pct=analysis.top_n_absolute_pnl_share_pct,
         entry_count=len(analysis.entries),
+        preview=_preview(analysis.entries),
+    )
+
+
+def _compact_liquidity_costs(analysis) -> CompactLiquidityCostAnalysis:
+    return CompactLiquidityCostAnalysis(
+        evidence_path="robustness.liquidity_costs.by_symbol",
+        analysis_id=analysis.analysis_id,
+        parameters=analysis.parameters,
+        source_evidence_paths=analysis.source_evidence_paths,
+        total_spread_cost_amount=analysis.total_spread_cost_amount,
+        total_impact_cost_amount=analysis.total_impact_cost_amount,
+        total_slippage_cost_amount=analysis.total_slippage_cost_amount,
+        weighted_average_slippage_bps=analysis.weighted_average_slippage_bps,
+        maximum_participation_rate=analysis.maximum_participation_rate,
+        fill_count=analysis.fill_count,
         preview=_preview(analysis.entries),
     )
 

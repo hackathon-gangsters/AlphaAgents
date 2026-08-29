@@ -6,7 +6,9 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
+import math
 
+import numpy as np
 import pandas as pd
 
 from agent_runtime.backtest.data import HistoricalDataProvider, MarketDataSnapshot
@@ -18,8 +20,10 @@ from agent_runtime.backtest.metrics import (
 from agent_runtime.backtest.models import (
     BacktestResult,
     EquityPoint,
+    FillExecution,
     FillTiming,
     FrozenBacktestConfig,
+    LiquidityModelSpec,
     OpenPosition,
     PortfolioValuePoint,
     PositionSizing,
@@ -35,6 +39,43 @@ class _Order:
     symbol: str
     signal: Signal
     signal_date: date
+
+
+@dataclass(frozen=True)
+class _LiquidityEstimate:
+    """Internal estimate that becomes a typed fill diagnostic after sizing."""
+
+    spread_rate: float
+    impact_rate: float
+    lagged_adv_dollars: float
+    daily_volatility: float
+    participation_rate: float
+
+    @property
+    def total_adverse_rate(self) -> float:
+        return self.spread_rate + self.impact_rate
+
+    def fill_execution(
+        self, *, reference_price: float, executed_price: float, shares: float
+    ) -> FillExecution:
+        reference_notional = reference_price * shares
+        return FillExecution(
+            reference_price=reference_price,
+            executed_price=executed_price,
+            spread_rate=self.spread_rate,
+            impact_rate=self.impact_rate,
+            total_adverse_rate=self.total_adverse_rate,
+            reference_notional=reference_notional,
+            spread_cost_amount=reference_notional * self.spread_rate,
+            impact_cost_amount=reference_notional * self.impact_rate,
+            lagged_adv_dollars=self.lagged_adv_dollars,
+            daily_volatility=self.daily_volatility,
+            participation_rate=self.participation_rate,
+        )
+
+
+class LiquidityModelError(ValueError):
+    """The frozen daily-bar liquidity model cannot support a requested fill."""
 
 
 class BacktestEngine:
@@ -53,7 +94,7 @@ class BacktestEngine:
         """Run one strategy against a supplied or provider-acquired snapshot."""
         if config.position_sizing != PositionSizing.EQUAL_WEIGHT:
             raise NotImplementedError(
-                "Only equal_weight position sizing is implemented by validation-engine-v1."
+                "Only equal_weight position sizing is implemented by validation-engine-v2."
             )
         active_snapshot = snapshot or self._fetch_snapshot(config)
         self._validate_snapshot(config, active_snapshot)
@@ -200,13 +241,35 @@ class BacktestEngine:
                 row = today.get(order.symbol)
                 if row is None:
                     continue
-                fill = float(
+                reference_price = float(
                     row.close
                     if config.fill_timing == FillTiming.SAME_DAY_CLOSE
                     else row.open
                 )
+                estimate = _liquidity_estimate(
+                    config,
+                    symbol_bars[order.symbol],
+                    fill_date=current_date,
+                    reference_price=reference_price,
+                    order_notional=position.shares * reference_price,
+                )
+                fill = _adverse_fill_price(reference_price, order.signal, estimate)
+                exit_execution = (
+                    estimate.fill_execution(
+                        reference_price=reference_price,
+                        executed_price=fill,
+                        shares=position.shares,
+                    )
+                    if estimate is not None
+                    else None
+                )
                 cash, trade = _close_position(
-                    cash, position, fill, current_date, config.fee_per_fill_rate
+                    cash,
+                    position,
+                    fill,
+                    current_date,
+                    config.fee_per_fill_rate,
+                    exit_execution=exit_execution,
                 )
                 positions.pop(order.symbol)
                 trades.append(trade)
@@ -219,23 +282,53 @@ class BacktestEngine:
                 row = today.get(order.symbol)
                 if row is None:
                     continue
-                fill = float(
+                reference_price = float(
                     row.close
                     if config.fill_timing == FillTiming.SAME_DAY_CLOSE
                     else row.open
                 )
+                side = Side.LONG if order.signal == Signal.BUY else Side.SHORT
+                target_notional = _entry_target_notional(
+                    cash=cash,
+                    positions=positions,
+                    last_prices=last_prices,
+                    side=side,
+                    max_positions=config.max_positions,
+                    fee_rate=config.fee_per_fill_rate,
+                )
+                if target_notional <= 0:
+                    continue
+                estimate = _liquidity_estimate(
+                    config,
+                    symbol_bars[order.symbol],
+                    fill_date=current_date,
+                    reference_price=reference_price,
+                    order_notional=target_notional,
+                )
+                fill = _adverse_fill_price(reference_price, order.signal, estimate)
                 cash, position = _open_position(
                     cash=cash,
                     positions=positions,
                     last_prices=last_prices,
                     symbol=order.symbol,
-                    side=Side.LONG if order.signal == Signal.BUY else Side.SHORT,
+                    side=side,
                     fill_price=fill,
                     fill_date=current_date,
                     max_positions=config.max_positions,
                     fee_rate=config.fee_per_fill_rate,
+                    target_notional=target_notional,
                 )
                 if position is not None:
+                    if estimate is not None:
+                        position = position.model_copy(
+                            update={
+                                "entry_execution": estimate.fill_execution(
+                                    reference_price=reference_price,
+                                    executed_price=fill,
+                                    shares=position.shares,
+                                )
+                            }
+                        )
                     positions[order.symbol] = position
 
             # Closing prices become observable only after the open fills.
@@ -255,8 +348,31 @@ class BacktestEngine:
                     warnings.append(
                         f"Forced liquidation for {symbol} used its entry price because no close was available."
                     )
+                estimate = _liquidity_estimate(
+                    config,
+                    symbol_bars[symbol],
+                    fill_date=final_date,
+                    reference_price=price,
+                    order_notional=position.shares * price,
+                )
+                signal = Signal.SELL if position.side == Side.LONG else Signal.COVER
+                fill = _adverse_fill_price(price, signal, estimate)
+                exit_execution = (
+                    estimate.fill_execution(
+                        reference_price=price,
+                        executed_price=fill,
+                        shares=position.shares,
+                    )
+                    if estimate is not None
+                    else None
+                )
                 cash, trade = _close_position(
-                    cash, position, price, final_date, config.fee_per_fill_rate
+                    cash,
+                    position,
+                    fill,
+                    final_date,
+                    config.fee_per_fill_rate,
+                    exit_execution=exit_execution,
                 )
                 positions.pop(symbol)
                 trades.append(trade)
@@ -352,25 +468,32 @@ def _open_position(
     fill_date: date,
     max_positions: int,
     fee_rate: float,
+    target_notional: float | None = None,
 ) -> tuple[float, OpenPosition | None]:
     if fill_price <= 0:
         return cash, None
-    equity = (
-        cash
-        + _long_value(positions, last_prices)
-        - _short_liability(positions, last_prices)
+    planned_notional = (
+        _entry_target_notional(
+            cash=cash,
+            positions=positions,
+            last_prices=last_prices,
+            side=side,
+            max_positions=max_positions,
+            fee_rate=fee_rate,
+        )
+        if target_notional is None
+        else target_notional
     )
-    target_notional = max(equity, 0.0) / max_positions
-    if target_notional <= 0:
+    if planned_notional <= 0:
         return cash, None
     if side == Side.LONG:
-        notional = min(target_notional, cash / (1 + fee_rate))
+        notional = min(planned_notional, cash / (1 + fee_rate))
         if notional <= 0:
             return cash, None
         fee = notional * fee_rate
         cash -= notional + fee
     else:
-        notional = target_notional
+        notional = planned_notional
         fee = notional * fee_rate
         cash += notional - fee
     shares = notional / fill_price
@@ -391,6 +514,8 @@ def _close_position(
     fill_price: float,
     exit_date: date,
     fee_rate: float,
+    *,
+    exit_execution: FillExecution | None = None,
 ) -> tuple[float, Trade]:
     notional = position.shares * fill_price
     exit_fee = notional * fee_rate
@@ -410,10 +535,164 @@ def _close_position(
         shares=position.shares,
         entry_fee=position.entry_fee,
         exit_fee=exit_fee,
+        entry_execution=position.entry_execution,
+        exit_execution=exit_execution,
         pnl_amount=pnl,
         pnl_pct=(pnl / position.entry_notional * 100),
         holding_days=(exit_date - position.entry_date).days,
     )
+
+
+def _entry_target_notional(
+    *,
+    cash: float,
+    positions: Mapping[str, OpenPosition],
+    last_prices: Mapping[str, float],
+    side: Side,
+    max_positions: int,
+    fee_rate: float,
+) -> float:
+    """Return the intended pre-slippage notional for one new position."""
+    equity = cash + _long_value(positions, last_prices) - _short_liability(
+        positions, last_prices
+    )
+    target_notional = max(equity, 0.0) / max_positions
+    if side == Side.LONG:
+        return min(target_notional, cash / (1 + fee_rate))
+    return target_notional
+
+
+def _adverse_fill_price(
+    reference_price: float, signal: Signal, estimate: _LiquidityEstimate | None
+) -> float:
+    if estimate is None:
+        return reference_price
+    if signal in (Signal.BUY, Signal.COVER):
+        fill = reference_price * (1 + estimate.total_adverse_rate)
+    else:
+        fill = reference_price * (1 - estimate.total_adverse_rate)
+    if not math.isfinite(fill) or fill <= 0:
+        raise LiquidityModelError("liquidity-adjusted fill price must be positive")
+    return fill
+
+
+def _liquidity_estimate(
+    config: FrozenBacktestConfig,
+    symbol_bars: pd.DataFrame,
+    *,
+    fill_date: date,
+    reference_price: float,
+    order_notional: float,
+) -> _LiquidityEstimate | None:
+    """Estimate daily-bar execution drag using only bars completed before a fill."""
+    model = config.liquidity_model
+    if model is None:
+        return None
+    if not math.isfinite(reference_price) or reference_price <= 0:
+        raise LiquidityModelError("reference fill price must be positive and finite")
+    if not math.isfinite(order_notional) or order_notional <= 0:
+        raise LiquidityModelError("order notional must be positive and finite")
+
+    history = symbol_bars[symbol_bars["date"] < fill_date].tail(
+        model.lookback_trading_days + 1
+    )
+    required_bars = model.lookback_trading_days + 1
+    if len(history) != required_bars:
+        raise LiquidityModelError(
+            "liquidity model requires "
+            f"{required_bars} completed bars before the fill date for "
+            f"{symbol_bars.iloc[0]['symbol']}"
+        )
+    return _estimate_daily_ohlcv_liquidity(history, model, order_notional)
+
+
+def _estimate_daily_ohlcv_liquidity(
+    history: pd.DataFrame,
+    model: LiquidityModelSpec,
+    order_notional: float,
+) -> _LiquidityEstimate:
+    """Calculate one Corwin-Schultz spread and square-root impact estimate."""
+    lookback = model.lookback_trading_days
+    closes = history["adj_close"].to_numpy(dtype=float)
+    highs = history["high"].to_numpy(dtype=float)
+    lows = history["low"].to_numpy(dtype=float)
+    volumes = history["volume"].to_numpy(dtype=float)
+    if not (
+        np.isfinite(closes).all()
+        and np.isfinite(highs).all()
+        and np.isfinite(lows).all()
+        and np.isfinite(volumes).all()
+    ):
+        raise LiquidityModelError("liquidity model history must be finite")
+    if (closes <= 0).any() or (highs <= 0).any() or (lows <= 0).any():
+        raise LiquidityModelError("liquidity model prices must be positive")
+    recent_volumes = volumes[-lookback:]
+    if (recent_volumes <= 0).any():
+        raise LiquidityModelError(
+            "liquidity model requires positive volume for every lagged observation"
+        )
+
+    dollar_volumes = closes[-lookback:] * recent_volumes
+    if not np.isfinite(dollar_volumes).all() or (dollar_volumes <= 0).any():
+        raise LiquidityModelError("lagged dollar volume must be positive and finite")
+    lagged_adv_dollars = float(np.median(dollar_volumes))
+    log_returns = np.log(closes[1:] / closes[:-1])
+    daily_volatility = float(np.std(log_returns, ddof=1))
+    if not math.isfinite(daily_volatility) or daily_volatility < 0:
+        raise LiquidityModelError("lagged daily volatility must be finite")
+
+    full_spreads = [
+        _corwin_schultz_full_spread(
+            high_one=highs[index - 1],
+            low_one=lows[index - 1],
+            high_two=highs[index],
+            low_two=lows[index],
+        )
+        for index in range(1, lookback + 1)
+    ]
+    median_full_spread = float(np.median(full_spreads))
+    participation_rate = order_notional / lagged_adv_dollars
+    if participation_rate > model.max_participation_rate:
+        raise LiquidityModelError(
+            "order participation exceeds the frozen liquidity-model limit: "
+            f"{participation_rate:.8f} > {model.max_participation_rate:.8f}"
+        )
+    spread_rate = model.spread_multiplier * median_full_spread / 2
+    impact_rate = (
+        model.impact_coefficient
+        * daily_volatility
+        * math.sqrt(participation_rate)
+    )
+    total_adverse_rate = spread_rate + impact_rate
+    if not math.isfinite(total_adverse_rate) or total_adverse_rate < 0:
+        raise LiquidityModelError("liquidity model produced an invalid adverse rate")
+    if total_adverse_rate >= 1:
+        raise LiquidityModelError("liquidity model produced a non-positive sell fill")
+    return _LiquidityEstimate(
+        spread_rate=spread_rate,
+        impact_rate=impact_rate,
+        lagged_adv_dollars=lagged_adv_dollars,
+        daily_volatility=daily_volatility,
+        participation_rate=participation_rate,
+    )
+
+
+def _corwin_schultz_full_spread(
+    *, high_one: float, low_one: float, high_two: float, low_two: float
+) -> float:
+    """Return the non-negative two-day Corwin-Schultz full-spread estimate."""
+    denominator = 3 - 2 * math.sqrt(2)
+    beta = math.log(high_one / low_one) ** 2 + math.log(high_two / low_two) ** 2
+    gamma = math.log(max(high_one, high_two) / min(low_one, low_two)) ** 2
+    alpha = (
+        (math.sqrt(2 * beta) - math.sqrt(beta)) / denominator
+        - math.sqrt(gamma / denominator)
+    )
+    if not math.isfinite(alpha):
+        raise LiquidityModelError("Corwin-Schultz spread estimate must be finite")
+    if alpha <= 0:
+        return 0.0
+    return 2 * math.tanh(alpha / 2)
 
 
 def _accounting(

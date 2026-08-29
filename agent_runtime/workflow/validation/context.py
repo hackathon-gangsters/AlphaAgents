@@ -14,6 +14,7 @@ from agent_runtime.workflow.validation.models import (
     DerivedAnalysis,
     DrawdownEpisodeAnalysis,
     ExecutionComparison,
+    LiquidityCostAnalysis,
     RollingPerformanceAnalysis,
     SubperiodComparison,
     TailAnalysis,
@@ -58,6 +59,7 @@ class ValidationRunContext:
         self._parameter_comparisons = result.evidence.robustness.parameter_comparisons
         self._subperiod_comparisons = result.evidence.robustness.subperiod_comparisons
         self._execution_comparisons = result.evidence.robustness.execution_comparisons
+        self._liquidity_cost_analyses = result.evidence.robustness.liquidity_cost_analyses
         self._analyses_by_id: dict[str, DerivedAnalysis] = {}
         self._lock = RLock()
 
@@ -71,6 +73,7 @@ class ValidationRunContext:
             ("parameter_variants", self._parameter_comparisons),
             ("subperiods", self._subperiod_comparisons),
             ("execution_assumptions", self._execution_comparisons),
+            ("liquidity_costs", self._liquidity_cost_analyses),
         ):
             for analysis in analyses:
                 self._validate_analysis_identity(name, analysis)
@@ -110,6 +113,7 @@ class ValidationRunContext:
                 parameter_comparisons=self._parameter_comparisons,
                 subperiod_comparisons=self._subperiod_comparisons,
                 execution_comparisons=self._execution_comparisons,
+                liquidity_cost_analyses=self._liquidity_cost_analyses,
             )
 
     @property
@@ -213,6 +217,23 @@ class ValidationRunContext:
                 )
             if appended:
                 self._execution_comparisons = (*self._execution_comparisons, analysis)
+            return existing
+
+    def append_liquidity_cost_analysis(
+        self, analysis: LiquidityCostAnalysis
+    ) -> LiquidityCostAnalysis:
+        """Append or reuse a baseline modeled-liquidity cost analysis."""
+        with self._lock:
+            existing, appended = self._append("liquidity_costs", analysis)
+            if not isinstance(existing, LiquidityCostAnalysis):
+                raise ValidationRunContextError(
+                    "analysis ID belongs to another analysis type"
+                )
+            if appended:
+                self._liquidity_cost_analyses = (
+                    *self._liquidity_cost_analyses,
+                    analysis,
+                )
             return existing
 
     def append_tail_analysis(self, analysis: TailAnalysis) -> TailAnalysis:
@@ -368,6 +389,7 @@ def _core_only_evidence(evidence: ValidationEvidence) -> ValidationEvidence:
             "parameter_comparisons": (),
             "subperiod_comparisons": (),
             "execution_comparisons": (),
+            "liquidity_cost_analyses": (),
         }
     )
     return evidence.model_copy(
@@ -391,6 +413,7 @@ def _evidence_with_derived(
     parameter_comparisons: tuple[VariantComparison, ...],
     subperiod_comparisons: tuple[SubperiodComparison, ...],
     execution_comparisons: tuple[ExecutionComparison, ...],
+    liquidity_cost_analyses: tuple[LiquidityCostAnalysis, ...],
 ) -> ValidationEvidence:
     performance = core_evidence.performance.model_copy(
         update={
@@ -411,6 +434,7 @@ def _evidence_with_derived(
             "parameter_comparisons": parameter_comparisons,
             "subperiod_comparisons": subperiod_comparisons,
             "execution_comparisons": execution_comparisons,
+            "liquidity_cost_analyses": liquidity_cost_analyses,
         }
     )
     return core_evidence.model_copy(

@@ -31,6 +31,8 @@ from agent_runtime.workflow.validation.models import (
     ExecutionComparison,
     ExecutionComparisonMetric,
     ExecutionComparisonPoint,
+    LiquidityCostAnalysis,
+    LiquidityCostEntry,
     ParameterComparisonMetric,
     RollingPerformanceAnalysis,
     RollingPerformancePoint,
@@ -140,6 +142,93 @@ def compute_attribution(
         source_evidence_paths=source_evidence_paths,
         dimension="symbol",
         total_net_pnl_amount=_rounded(total_net_pnl_amount),
+        entries=entries,
+    )
+
+
+def compute_liquidity_costs(
+    trades: Sequence[Trade],
+    *,
+    analysis_id: str,
+    source_evidence_paths: tuple[str, ...],
+) -> LiquidityCostAnalysis:
+    """Summarize modeled baseline spread and impact costs by symbol.
+
+    The engine records fill diagnostics only when the frozen liquidity model is
+    enabled.  This function deliberately ignores legacy/no-model fills so it
+    remains safe on a completed experiment with no such diagnostics.
+    """
+    by_symbol: dict[str, dict[str, float | int]] = {}
+    total_spread = 0.0
+    total_impact = 0.0
+    total_reference_notional = 0.0
+    maximum_participation = 0.0
+    fill_count = 0
+
+    for trade in trades:
+        for execution in (trade.entry_execution, trade.exit_execution):
+            if execution is None:
+                continue
+            entry = by_symbol.setdefault(
+                trade.symbol,
+                {
+                    "spread_cost_amount": 0.0,
+                    "impact_cost_amount": 0.0,
+                    "fill_count": 0,
+                },
+            )
+            entry["spread_cost_amount"] = float(entry["spread_cost_amount"]) + (
+                execution.spread_cost_amount
+            )
+            entry["impact_cost_amount"] = float(entry["impact_cost_amount"]) + (
+                execution.impact_cost_amount
+            )
+            entry["fill_count"] = int(entry["fill_count"]) + 1
+            total_spread += execution.spread_cost_amount
+            total_impact += execution.impact_cost_amount
+            total_reference_notional += execution.reference_notional
+            maximum_participation = max(
+                maximum_participation, execution.participation_rate
+            )
+            fill_count += 1
+
+    entries = tuple(
+        LiquidityCostEntry(
+            symbol=symbol,
+            spread_cost_amount=_rounded(float(values["spread_cost_amount"])),
+            impact_cost_amount=_rounded(float(values["impact_cost_amount"])),
+            total_slippage_cost_amount=_rounded(
+                float(values["spread_cost_amount"])
+                + float(values["impact_cost_amount"])
+            ),
+            fill_count=int(values["fill_count"]),
+        )
+        for symbol, values in sorted(
+            by_symbol.items(),
+            key=lambda item: (
+                -(
+                    float(item[1]["spread_cost_amount"])
+                    + float(item[1]["impact_cost_amount"])
+                ),
+                item[0],
+            ),
+        )
+    )
+    total_slippage = total_spread + total_impact
+    return LiquidityCostAnalysis(
+        analysis_id=analysis_id,
+        parameters=(AnalysisParameter(name="dimension", value="symbol"),),
+        source_evidence_paths=source_evidence_paths,
+        total_spread_cost_amount=_rounded(total_spread),
+        total_impact_cost_amount=_rounded(total_impact),
+        total_slippage_cost_amount=_rounded(total_slippage),
+        weighted_average_slippage_bps=_rounded(
+            total_slippage / total_reference_notional * 10_000
+            if total_reference_notional
+            else 0.0
+        ),
+        maximum_participation_rate=_rounded(maximum_participation),
+        fill_count=fill_count,
         entries=entries,
     )
 
@@ -358,6 +447,7 @@ def compare_execution_assumptions(
             run_id=variant.run_id,
             assumption=variant.assumption,
             value=variant.value,
+            parameters=variant.parameters,
             baseline_metric_value=baseline_metric_value,
             variant_metric_value=_metric_value(variant.metrics, metric),
             delta_from_baseline=_rounded(

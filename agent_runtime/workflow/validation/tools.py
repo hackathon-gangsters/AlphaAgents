@@ -17,6 +17,7 @@ from agent_runtime.workflow.validation.calculations import (
     compute_attribution,
     compute_concentration,
     compute_drawdown_episodes,
+    compute_liquidity_costs,
     compute_rolling_performance,
     compute_tail_metrics,
     compute_worst_periods,
@@ -26,6 +27,7 @@ from agent_runtime.workflow.validation.models import (
     AttributionAnalysis,
     ConcentrationAnalysis,
     ExecutionComparisonMetric,
+    LiquidityCostAnalysis,
     SubperiodComparison,
     TailAnalysis,
     ToolEvidenceResult,
@@ -49,7 +51,7 @@ _EXECUTION_COMPARISON_METRICS = {
 
 
 class ValidationInvestigatorTools:
-    """The nine Phase 3 tools bound to exactly one completed experiment.
+    """The ten Phase 3 tools bound to exactly one completed experiment.
 
     These wrappers deliberately expose no provider, backtest engine, raw input
     series, arbitrary code, or mutable result object to an investigator.
@@ -310,7 +312,7 @@ class ValidationInvestigatorTools:
         experiment_id: str,
         metric: ExecutionComparisonMetric = "total_return_pct",
     ) -> ToolEvidenceResult:
-        """Compare only preregistered cost and delay reruns with the baseline."""
+        """Compare only preregistered execution reruns with the baseline."""
         _validate_comparison_metric(metric)
         result = self._context.get_completed_experiment(experiment_id)
         assert result.completed_runs is not None
@@ -338,6 +340,29 @@ class ValidationInvestigatorTools:
             parameters=analysis.parameters,
             summary=_execution_summary(analysis),
             preview=analysis.comparisons[:5],
+        )
+
+    def summarize_liquidity_costs(self, experiment_id: str) -> ToolEvidenceResult:
+        """Append or reuse modeled baseline spread and impact costs by symbol."""
+        result = self._context.get_completed_experiment(experiment_id)
+        assert result.completed_runs is not None
+        source_paths = ("completed_runs.baseline.trades",)
+        analysis_id = self._context.derive_analysis_id(
+            "liquidity_costs", {"dimension": "symbol"}, source_paths
+        )
+        analysis = self._context.append_liquidity_cost_analysis(
+            compute_liquidity_costs(
+                result.completed_runs.baseline.trades,
+                analysis_id=analysis_id,
+                source_evidence_paths=source_paths,
+            )
+        )
+        return _tool_result(
+            experiment_id,
+            analysis,
+            evidence_ref="robustness.liquidity_costs.by_symbol",
+            summary=_liquidity_cost_summary(analysis),
+            preview=analysis.entries[:5],
         )
 
 
@@ -469,4 +494,14 @@ def _execution_summary(analysis) -> str:
     return (
         f"Compared {len(analysis.comparisons)} preregistered execution rerun(s) "
         f"against the baseline {analysis.metric}."
+    )
+
+
+def _liquidity_cost_summary(analysis: LiquidityCostAnalysis) -> str:
+    if not analysis.fill_count:
+        return "No modeled liquidity fills were available in the completed baseline."
+    return (
+        f"Modeled ${analysis.total_slippage_cost_amount:.2f} of spread and impact "
+        f"across {analysis.fill_count} fill(s); weighted average execution drag was "
+        f"{analysis.weighted_average_slippage_bps:.2f} bps."
     )

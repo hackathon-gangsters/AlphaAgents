@@ -9,7 +9,12 @@ import pytest
 
 from agent_runtime.backtest import InMemoryHistoricalDataProvider
 from agent_runtime.backtest.models import DrawdownPoint, ReturnPoint
-from agent_runtime.tests.test_validation_experiment import _bars, _spec
+from agent_runtime.tests.test_validation_experiment import (
+    _bars,
+    _liquidity_bars,
+    _liquidity_spec,
+    _spec,
+)
 from agent_runtime.workflow.validation.calculations import (
     compute_drawdown_episodes,
     compute_rolling_performance,
@@ -29,6 +34,12 @@ def _completed_result():
     return ValidationExperimentRunner(
         provider=InMemoryHistoricalDataProvider(_bars())
     ).run(_spec(experiment_id="phase-3-synthetic"))
+
+
+def _completed_liquidity_result():
+    return ValidationExperimentRunner(
+        provider=InMemoryHistoricalDataProvider(_liquidity_bars())
+    ).run(_liquidity_spec())
 
 
 def test_rolling_performance_uses_sample_volatility_and_252_day_annualization():
@@ -161,6 +172,36 @@ def test_context_reuses_identical_tool_calls_without_mutating_core_evidence():
     ) == (context.result)
 
 
+def test_liquidity_cost_tool_attributes_baseline_fills_and_reuses_its_analysis():
+    completed = _completed_liquidity_result()
+    context = ValidationRunContext(completed)
+    tools = ValidationInvestigatorTools(context)
+
+    first = tools.summarize_liquidity_costs(context.experiment_id)
+    second = tools.summarize_liquidity_costs(context.experiment_id)
+    comparison = tools.compare_execution_assumptions(context.experiment_id)
+
+    assert first.analysis_id == second.analysis_id
+    assert first.evidence_ref == "robustness.liquidity_costs.by_symbol"
+    analysis = context.evidence.robustness.liquidity_cost_analyses[0]
+    assert analysis.source_evidence_paths == ("completed_runs.baseline.trades",)
+    assert analysis.fill_count == 4
+    assert analysis.total_slippage_cost_amount == pytest.approx(
+        analysis.total_spread_cost_amount + analysis.total_impact_cost_amount
+    )
+    assert analysis.weighted_average_slippage_bps > 0
+    assert analysis.maximum_participation_rate > 0
+    assert len(analysis.entries) == 2
+    liquidity_comparison = next(
+        point
+        for point in context.evidence.robustness.execution_comparisons[0].comparisons
+        if point.assumption == "daily_ohlcv_liquidity"
+    )
+    assert liquidity_comparison.variant_id == "liquidity_2x"
+    assert liquidity_comparison.parameters[-2].value == 2.0
+    assert comparison.evidence_ref == "robustness.execution_comparison.total_return_pct"
+
+
 def test_context_rejects_unknown_experiment_and_incomplete_result():
     completed = _completed_result()
     context = ValidationRunContext(completed)
@@ -215,6 +256,7 @@ def test_wrappers_expose_only_constrained_parameters():
     ).parameters
     subperiod_comparison_parameters = signature(tools.compare_subperiods).parameters
     execution_parameters = signature(tools.compare_execution_assumptions).parameters
+    liquidity_cost_parameters = signature(tools.summarize_liquidity_costs).parameters
 
     assert tuple(attribution_parameters) == ("experiment_id", "dimension")
     assert tuple(rolling_parameters) == ("experiment_id", "window_days")
@@ -225,6 +267,7 @@ def test_wrappers_expose_only_constrained_parameters():
     assert tuple(parameter_comparison_parameters) == ("experiment_id", "metric")
     assert tuple(subperiod_comparison_parameters) == ("experiment_id", "metric")
     assert tuple(execution_parameters) == ("experiment_id", "metric")
+    assert tuple(liquidity_cost_parameters) == ("experiment_id",)
     with pytest.raises(ValueError, match="dimension"):
         tools.calculate_attribution("phase-3-synthetic", "sector")
     with pytest.raises(ValueError, match="window_days"):

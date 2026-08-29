@@ -105,10 +105,11 @@ def test_validation_subagents_have_only_their_job_bound_capabilities():
     }
     assert {
         tool.__name__ for tool in subagents["robustness_investigator"].custom_tools
-    } == {
-        "compare_subperiods",
-        "compare_execution_assumptions",
-    }
+        } == {
+            "compare_subperiods",
+            "compare_execution_assumptions",
+            "summarize_liquidity_costs",
+        }
 
 
 def test_research_variants_enable_only_the_robustness_comparison_tool():
@@ -125,15 +126,17 @@ def test_research_variants_enable_only_the_robustness_comparison_tool():
     }.isdisjoint({"compare_parameter_variants"})
     assert {
         tool.__name__ for tool in subagents["robustness_investigator"].custom_tools
-    } == {
-        "compare_parameter_variants",
-        "compare_subperiods",
-        "compare_execution_assumptions",
-    }
+        } == {
+            "compare_parameter_variants",
+            "compare_subperiods",
+            "compare_execution_assumptions",
+            "summarize_liquidity_costs",
+        }
     assert {tool.__name__ for tool in review_tools} == {
         "compare_parameter_variants",
         "compare_subperiods",
         "compare_execution_assumptions",
+        "summarize_liquidity_costs",
     }
 
     comparison = context.compare_parameter_variants(context.experiment.experiment_id)

@@ -82,7 +82,10 @@ def _reports() -> tuple[InvestigatorReport, ...]:
                 {
                     "conclusion_id": "robustness_comparison",
                     "text": "Robustness conclusion two.",
-                    "evidence_refs": ("robustness.parameter_comparison.sharpe_ratio",),
+                    "evidence_refs": (
+                        "robustness.parameter_comparison.sharpe_ratio",
+                        "robustness.liquidity_costs.by_symbol",
+                    ),
                 },
             ),
         ),
@@ -95,6 +98,7 @@ def _review() -> ValidationReviewResult:
     tools.calculate_attribution(context.experiment_id)
     tools.calculate_tail_metrics(context.experiment_id, confidence=0.95)
     tools.compare_parameter_variants(context.experiment_id, metric="sharpe_ratio")
+    tools.summarize_liquidity_costs(context.experiment_id)
     reports = _reports()
     return ValidationReviewResult(
         experiment=context.result,
@@ -178,6 +182,14 @@ def test_compiler_resolves_fixed_views_and_deduplicates_citations():
         next(
             view
             for view in report.views
+            if view.evidence_ref == "robustness.liquidity_costs.by_symbol"
+        ).view_type
+        == "bar_chart"
+    )
+    assert (
+        next(
+            view
+            for view in report.views
             if view.evidence_ref == "robustness.execution_assumptions"
         ).view_type
         == "bar_chart"
@@ -213,6 +225,7 @@ def test_resolver_supports_every_registered_derived_analysis_path():
         tools.compare_parameter_variants(context.experiment_id).evidence_ref,
         tools.compare_subperiods(context.experiment_id).evidence_ref,
         tools.compare_execution_assumptions(context.experiment_id).evidence_ref,
+        tools.summarize_liquidity_costs(context.experiment_id).evidence_ref,
     )
 
     resolved = [

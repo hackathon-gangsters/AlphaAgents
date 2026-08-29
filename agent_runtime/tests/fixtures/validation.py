@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from datetime import date
 
+from agent_runtime.backtest.models import LiquidityModelSpec
 from agent_runtime.workflow.validation.models import (
     CostVariantSpec,
     DelayVariantSpec,
     ExperimentSpec,
     FrozenHypothesis,
+    LiquidityVariantSpec,
     MarketDataRequest,
     PortfolioSpec,
     ScalarParameter,
@@ -27,7 +29,7 @@ def generate_signals(data, parameters):
 EXPECTED_STRATEGY_CODE_HASH = (
     "67f6505de385cbb3fd1ffcd3eb585b3b1bad0535a070413bd1424588e1417694"
 )
-EXPECTED_SPEC_HASH = "2b17a41c30cfaa468acc5aed130c2ffe09c871646bf8a55e821cf2260e5cb745"
+EXPECTED_SPEC_HASH = "832c9440d20602f741f78679029abf06b27f1c40649db8a56e365f929456621c"
 
 FROZEN_HYPOTHESIS = FrozenHypothesis(
     hypothesis_id="momentum-sp500-v1",
@@ -93,6 +95,21 @@ EXPECTED_EXPERIMENT_SPEC = ExperimentSpec(
             rationale="Standard competition one-trading-day execution delay.",
         ),
     ),
+    liquidity_variants=(
+        LiquidityVariantSpec(
+            variant_id="liquidity_2x",
+            liquidity_model=LiquidityModelSpec(
+                lookback_trading_days=20,
+                spread_multiplier=2.0,
+                impact_coefficient=2.0,
+                max_participation_rate=0.10,
+            ),
+            rationale=(
+                "Standard competition stress with twice the modeled daily-OHLCV "
+                "spread and market-impact assumptions."
+            ),
+        ),
+    ),
     subperiods=(
         SubperiodSpec(
             subperiod_id="2021_2022",
@@ -113,8 +130,14 @@ EXPECTED_EXPERIMENT_SPEC = ExperimentSpec(
         max_positions=3,
         fill_timing="next_day_open",
         transaction_cost_bps=10,
+        liquidity_model=LiquidityModelSpec(
+            lookback_trading_days=20,
+            spread_multiplier=1.0,
+            impact_coefficient=1.0,
+            max_participation_rate=0.10,
+        ),
     ),
-    engine_version="validation-engine-v1",
+    engine_version="validation-engine-v2",
 )
 
 assert strategy_code_digest(MOMENTUM_STRATEGY_CODE) == EXPECTED_STRATEGY_CODE_HASH

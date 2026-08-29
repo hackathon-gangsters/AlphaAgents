@@ -67,6 +67,7 @@ _ROBUSTNESS_CORE_PATHS = frozenset(
     {
         "robustness.variants",
         "robustness.subperiods",
+        "robustness.baseline_liquidity_model",
         "robustness.execution_assumptions",
     }
 )
@@ -328,6 +329,10 @@ def _robustness_derived_paths(evidence: ValidationEvidence) -> frozenset[str]:
             *(
                 f"robustness.execution_comparison.{analysis.metric}"
                 for analysis in evidence.robustness.execution_comparisons
+            ),
+            *(
+                "robustness.liquidity_costs.by_symbol"
+                for analysis in evidence.robustness.liquidity_cost_analyses
             ),
         ]
     )

@@ -5,11 +5,13 @@ from __future__ import annotations
 from datetime import date
 
 from agent_runtime.backtest import ENGINE_VERSION
+from agent_runtime.backtest.models import LiquidityModelSpec
 from agent_runtime.workflow.validation.models import (
     CostVariantSpec,
     DelayVariantSpec,
     ExperimentSpec,
     FrozenHypothesis,
+    LiquidityVariantSpec,
     MarketDataRequest,
     ParameterVariantSpec,
     PortfolioSpec,
@@ -22,6 +24,9 @@ _INITIAL_CAPITAL = 100_000
 _BASELINE_TRANSACTION_COST_BPS = 10
 _STRESS_TRANSACTION_COST_BPS = 20
 _EXECUTION_DELAY_TRADING_DAYS = 1
+_LIQUIDITY_LOOKBACK_TRADING_DAYS = 20
+_LIQUIDITY_REQUIRED_WARMUP_TRADING_DAYS = 30
+_LIQUIDITY_MAX_PARTICIPATION_RATE = 0.10
 
 
 def build_standard_experiment_spec(
@@ -64,7 +69,10 @@ def build_standard_experiment_spec(
                 "Standard competition policy: four complete calendar years "
                 "preceding the validation job's as_of_date."
             ),
-            warmup_trading_days=hypothesis.warmup_trading_days,
+            warmup_trading_days=max(
+                hypothesis.warmup_trading_days,
+                _LIQUIDITY_REQUIRED_WARMUP_TRADING_DAYS,
+            ),
             auto_adjust=True,
             actions=False,
             repair=False,
@@ -88,6 +96,19 @@ def build_standard_experiment_spec(
                 rationale="Standard competition one-trading-day execution delay.",
             ),
         ),
+        liquidity_variants=(
+            LiquidityVariantSpec(
+                variant_id="liquidity_2x",
+                liquidity_model=_liquidity_model(
+                    spread_multiplier=2.0,
+                    impact_coefficient=2.0,
+                ),
+                rationale=(
+                    "Standard competition stress with twice the modeled "
+                    "daily-OHLCV spread and market-impact assumptions."
+                ),
+            ),
+        ),
         subperiods=(
             SubperiodSpec(
                 subperiod_id=f"{start_year}_{first_subperiod_end_year}",
@@ -108,7 +129,23 @@ def build_standard_experiment_spec(
             max_positions=hypothesis.max_positions,
             fill_timing="next_day_open",
             transaction_cost_bps=_BASELINE_TRANSACTION_COST_BPS,
+            liquidity_model=_liquidity_model(
+                spread_multiplier=1.0,
+                impact_coefficient=1.0,
+            ),
             allow_short=False,
         ),
         engine_version=ENGINE_VERSION,
+    )
+
+
+def _liquidity_model(
+    *, spread_multiplier: float, impact_coefficient: float
+) -> LiquidityModelSpec:
+    """Return the fixed competition daily-OHLCV execution model."""
+    return LiquidityModelSpec(
+        lookback_trading_days=_LIQUIDITY_LOOKBACK_TRADING_DAYS,
+        spread_multiplier=spread_multiplier,
+        impact_coefficient=impact_coefficient,
+        max_participation_rate=_LIQUIDITY_MAX_PARTICIPATION_RATE,
     )

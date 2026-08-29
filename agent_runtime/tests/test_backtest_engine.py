@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from datetime import date
+import math
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -11,10 +13,12 @@ from agent_runtime.backtest import (
     BacktestEngine,
     FrozenBacktestConfig,
     InMemoryHistoricalDataProvider,
+    LiquidityModelSpec,
     MarketBar,
     MarketDataRequest,
     MarketDataSnapshot,
     Side,
+    Signal,
 )
 from agent_runtime.backtest.data import (
     YFinanceDataProvider,
@@ -24,6 +28,12 @@ from agent_runtime.backtest.sandbox import (
     StrategyExecutionError,
     execute_signal_function,
     validate_code,
+)
+from agent_runtime.backtest.engine import (
+    LiquidityModelError,
+    _adverse_fill_price,
+    _corwin_schultz_full_spread,
+    _estimate_daily_ohlcv_liquidity,
 )
 
 
@@ -65,6 +75,78 @@ def _config(*symbols: str, allow_short: bool = False) -> FrozenBacktestConfig:
     )
 
 
+def _liquidity_model(
+    *, spread_multiplier: float = 1.0, impact_coefficient: float = 1.0
+) -> LiquidityModelSpec:
+    return LiquidityModelSpec(
+        lookback_trading_days=20,
+        spread_multiplier=spread_multiplier,
+        impact_coefficient=impact_coefficient,
+        max_participation_rate=0.10,
+    )
+
+
+def _liquidity_history() -> pd.DataFrame:
+    closes = np.asarray(
+        [100.0 + (index % 5) * 0.75 for index in range(21)], dtype=float
+    )
+    return pd.DataFrame(
+        {
+            "adj_close": closes,
+            "high": closes * 1.01,
+            "low": closes * 0.99,
+            "volume": np.asarray(
+                [100_000 + index * 1_000 for index in range(21)], dtype=float
+            ),
+        }
+    )
+
+
+def _liquidity_bars() -> tuple[list[MarketBar], tuple[date, ...]]:
+    days = tuple(day.date() for day in pd.bdate_range("2024-01-02", periods=24))
+    bars = [
+        MarketBar(
+            symbol="AAA",
+            date=day,
+            open=100.0,
+                high=103.0,
+            low=99.0,
+            close=100.0 + (index % 3),
+            adj_close=100.0 + (index % 3),
+            volume=1_000_000,
+        )
+        for index, day in enumerate(days)
+    ]
+    return bars, days
+
+
+def _liquidity_request(days: tuple[date, ...]) -> MarketDataRequest:
+    return MarketDataRequest(
+        test_start_date=days[21],
+        test_end_date=days[-1],
+        date_selection_rationale="Synthetic liquidity-model window.",
+        warmup_trading_days=30,
+        auto_adjust=True,
+        actions=False,
+        repair=False,
+        prepost=False,
+    )
+
+
+def _liquidity_config(
+    days: tuple[date, ...], *, model: LiquidityModelSpec
+) -> FrozenBacktestConfig:
+    return FrozenBacktestConfig(
+        run_id="synthetic-liquidity",
+        universe=("AAA",),
+        market_data=_liquidity_request(days),
+        initial_capital=1_000,
+        max_positions=1,
+        transaction_cost_bps=10,
+        liquidity_model=model,
+    )
+
+
 def _single_symbol_yahoo_response(
     *,
     open_price: float,
@@ -92,6 +174,14 @@ BUY_FIRST_DAY = """\
 def generate_signals(data, parameters):
     signals = pd.Series(["HOLD"] * len(data), index=data.index)
     signals.iloc[0] = "BUY"
+    return signals
+"""
+
+BUY_AFTER_LIQUIDITY_WARMUP = """\
+def generate_signals(data, parameters):
+    signals = pd.Series(["HOLD"] * len(data), index=data.index)
+    if len(signals) >= 22:
+        signals.iloc[21] = "BUY"
     return signals
 """
 
@@ -194,6 +284,165 @@ def generate_signals(data, parameters):
         assert trade.exit_date == date(2024, 1, 4)
         assert trade.pnl_amount == pytest.approx(99.05)
         assert result.equity_curve[-1].value == pytest.approx(1_099.05)
+
+
+class TestDailyOhlcvLiquidityModel:
+    def test_corwin_schultz_adv_volatility_participation_and_impact_match_hand_calculation(
+        self,
+    ):
+        history = _liquidity_history()
+        model = _liquidity_model()
+        order_notional = 10_000.0
+
+        estimate = _estimate_daily_ohlcv_liquidity(history, model, order_notional)
+
+        highs = history["high"].to_numpy(dtype=float)
+        lows = history["low"].to_numpy(dtype=float)
+        closes = history["adj_close"].to_numpy(dtype=float)
+        denominator = 3 - 2 * math.sqrt(2)
+        full_spreads = []
+        for index in range(1, 21):
+            beta = math.log(highs[index - 1] / lows[index - 1]) ** 2 + math.log(
+                highs[index] / lows[index]
+            ) ** 2
+            gamma = math.log(
+                max(highs[index - 1], highs[index])
+                / min(lows[index - 1], lows[index])
+            ) ** 2
+            alpha = (
+                (math.sqrt(2 * beta) - math.sqrt(beta)) / denominator
+                - math.sqrt(gamma / denominator)
+            )
+            full_spreads.append(max(0.0, 2 * math.tanh(alpha / 2)))
+        expected_adv = float(np.median(closes[-20:] * history["volume"].to_numpy()[-20:]))
+        expected_volatility = float(np.std(np.log(closes[1:] / closes[:-1]), ddof=1))
+        expected_participation = order_notional / expected_adv
+        expected_spread_rate = float(np.median(full_spreads)) / 2
+        expected_impact_rate = expected_volatility * math.sqrt(expected_participation)
+
+        assert estimate.lagged_adv_dollars == pytest.approx(expected_adv)
+        assert estimate.daily_volatility == pytest.approx(expected_volatility)
+        assert estimate.participation_rate == pytest.approx(expected_participation)
+        assert estimate.spread_rate == pytest.approx(expected_spread_rate)
+        assert estimate.impact_rate == pytest.approx(expected_impact_rate)
+        assert estimate.total_adverse_rate == pytest.approx(
+            expected_spread_rate + expected_impact_rate
+        )
+        assert _corwin_schultz_full_spread(
+            high_one=101.0, low_one=99.0, high_two=150.0, low_two=149.0
+        ) == 0.0
+
+    def test_estimate_is_strictly_lagged_and_adverse_prices_follow_direction(self):
+        bars, days = _liquidity_bars()
+        config = _liquidity_config(days, model=_liquidity_model())
+        snapshot = MarketDataSnapshot.from_bars(
+            request=_liquidity_request(days), bars=bars
+        )
+        original = BacktestEngine().run(
+            config, BUY_AFTER_LIQUIDITY_WARMUP, snapshot=snapshot
+        )
+
+        changed_bars = [
+            bar.model_copy(
+                update={
+                    "high": 200.0,
+                    "low": 80.0,
+                    "close": 150.0,
+                    "adj_close": 150.0,
+                    "volume": 2_000_000,
+                }
+            )
+            if bar.date in {days[22], days[23]}
+            else bar
+            for bar in bars
+        ]
+        changed = BacktestEngine().run(
+            config,
+            BUY_AFTER_LIQUIDITY_WARMUP,
+            snapshot=MarketDataSnapshot.from_bars(
+                request=_liquidity_request(days), bars=changed_bars
+            ),
+        )
+
+        entry = original.trades[0].entry_execution
+        assert entry is not None
+        assert entry == changed.trades[0].entry_execution
+        assert original.trades[0].entry_price == pytest.approx(entry.executed_price)
+        direction_estimate = _estimate_daily_ohlcv_liquidity(
+            _liquidity_history(), _liquidity_model(), order_notional=10_000.0
+        )
+        assert _adverse_fill_price(100.0, Signal.BUY, direction_estimate) > 100.0
+        assert _adverse_fill_price(100.0, Signal.COVER, direction_estimate) > 100.0
+        assert _adverse_fill_price(100.0, Signal.SELL, direction_estimate) < 100.0
+        assert _adverse_fill_price(100.0, Signal.SHORT, direction_estimate) < 100.0
+        exit_execution = original.trades[0].exit_execution
+        assert exit_execution is not None
+        assert exit_execution.executed_price < exit_execution.reference_price
+
+    def test_double_liquidity_stress_increases_drag_and_keeps_fees_separate(self):
+        bars, days = _liquidity_bars()
+        snapshot = MarketDataSnapshot.from_bars(
+            request=_liquidity_request(days), bars=bars
+        )
+        baseline_config = _liquidity_config(days, model=_liquidity_model())
+        stress_config = baseline_config.model_copy(
+            update={
+                "run_id": "synthetic-liquidity-stress",
+                "liquidity_model": _liquidity_model(
+                    spread_multiplier=2.0, impact_coefficient=2.0
+                ),
+            }
+        )
+
+        baseline = BacktestEngine().run(
+            baseline_config, BUY_AFTER_LIQUIDITY_WARMUP, snapshot=snapshot
+        )
+        stress = BacktestEngine().run(
+            stress_config, BUY_AFTER_LIQUIDITY_WARMUP, snapshot=snapshot
+        )
+        repeated = BacktestEngine().run(
+            baseline_config, BUY_AFTER_LIQUIDITY_WARMUP, snapshot=snapshot
+        )
+
+        baseline_trade = baseline.trades[0]
+        stress_trade = stress.trades[0]
+        assert baseline == repeated
+        assert stress.metrics.total_return_pct < baseline.metrics.total_return_pct
+        assert stress_trade.entry_execution is not None
+        assert baseline_trade.entry_execution is not None
+        assert stress_trade.entry_execution.spread_rate == pytest.approx(
+            baseline_trade.entry_execution.spread_rate * 2
+        )
+        assert stress_trade.entry_execution.impact_rate == pytest.approx(
+            baseline_trade.entry_execution.impact_rate * 2
+        )
+        assert baseline_trade.entry_fee == pytest.approx(
+            baseline_trade.entry_price
+            * baseline_trade.shares
+            * baseline_config.fee_per_fill_rate
+        )
+        assert baseline_trade.exit_fee == pytest.approx(
+            baseline_trade.exit_price
+            * baseline_trade.shares
+            * baseline_config.fee_per_fill_rate
+        )
+
+    def test_invalid_liquidity_inputs_fail_without_a_fill_fallback(self):
+        history = _liquidity_history()
+        model = _liquidity_model()
+
+        with pytest.raises(LiquidityModelError, match="positive volume"):
+            _estimate_daily_ohlcv_liquidity(
+                history.assign(volume=0.0), model, order_notional=10_000.0
+            )
+        with pytest.raises(LiquidityModelError, match="participation"):
+            _estimate_daily_ohlcv_liquidity(history, model, order_notional=1e12)
+        with pytest.raises(LiquidityModelError, match="non-positive sell fill"):
+            _estimate_daily_ohlcv_liquidity(
+                history.assign(high=10_000.0, low=1.0),
+                _liquidity_model(spread_multiplier=10.0),
+                order_notional=10_000.0,
+            )
 
 
 class TestStrategySafety:

@@ -22,6 +22,7 @@ from agent_runtime.backtest.models import (
     BacktestMetrics,
     BacktestResult,
     DrawdownPoint,
+    LiquidityModelSpec,
     RunKind,
 )
 from agent_runtime.backtest.sandbox import validate_code
@@ -133,6 +134,14 @@ class DelayVariantSpec(FrozenValidationModel):
     rationale: str = Field(min_length=1)
 
 
+class LiquidityVariantSpec(FrozenValidationModel):
+    """A preregistered rerun with stricter daily-OHLCV execution assumptions."""
+
+    variant_id: str = Field(min_length=1)
+    liquidity_model: LiquidityModelSpec
+    rationale: str = Field(min_length=1)
+
+
 class SubperiodSpec(FrozenValidationModel):
     """A preregistered in-sample slice for time-stability evaluation."""
 
@@ -156,6 +165,7 @@ class PortfolioSpec(FrozenValidationModel):
     max_positions: int = Field(gt=0)
     fill_timing: Literal["next_day_open"]
     transaction_cost_bps: float = Field(ge=0, le=10_000)
+    liquidity_model: LiquidityModelSpec | None = None
     allow_short: bool = False
 
 
@@ -174,6 +184,7 @@ class ExperimentSpec(FrozenValidationModel):
     parameter_variants: tuple[ParameterVariantSpec, ...] = ()
     transaction_cost_variants: tuple[CostVariantSpec, ...] = ()
     execution_delay_variants: tuple[DelayVariantSpec, ...] = ()
+    liquidity_variants: tuple[LiquidityVariantSpec, ...] = ()
     subperiods: tuple[SubperiodSpec, ...] = ()
     portfolio: PortfolioSpec
     engine_version: str = Field(min_length=1)
@@ -234,6 +245,7 @@ class ExperimentSpec(FrozenValidationModel):
         _validate_unique_ids(
             self.execution_delay_variants, "variant_id", "delay variant"
         )
+        _validate_unique_ids(self.liquidity_variants, "variant_id", "liquidity variant")
         _validate_unique_ids(self.subperiods, "subperiod_id", "subperiod")
 
         for subperiod in self.subperiods:
@@ -534,12 +546,17 @@ class SubperiodResult(FrozenValidationModel):
 
 
 class ExecutionAssumptionResult(FrozenValidationModel):
-    """Metrics from a frozen transaction-cost or execution-delay rerun."""
+    """Metrics from a frozen execution-assumption rerun."""
 
     variant_id: str = Field(min_length=1)
     run_id: str = Field(min_length=1)
-    assumption: Literal["transaction_cost_bps", "execution_delay_trading_days"]
+    assumption: Literal[
+        "transaction_cost_bps",
+        "execution_delay_trading_days",
+        "daily_ohlcv_liquidity",
+    ]
     value: float | int
+    parameters: tuple[AnalysisParameter, ...] = ()
     metrics: BacktestMetrics
 
 
@@ -560,8 +577,13 @@ class ExecutionComparisonPoint(FrozenValidationModel):
 
     variant_id: str = Field(min_length=1)
     run_id: str = Field(min_length=1)
-    assumption: Literal["transaction_cost_bps", "execution_delay_trading_days"]
+    assumption: Literal[
+        "transaction_cost_bps",
+        "execution_delay_trading_days",
+        "daily_ohlcv_liquidity",
+    ]
     value: float | int
+    parameters: tuple[AnalysisParameter, ...] = ()
     baseline_metric_value: float
     variant_metric_value: float
     delta_from_baseline: float
@@ -620,15 +642,39 @@ class SubperiodComparison(DerivedAnalysis):
     comparisons: tuple[SubperiodComparisonPoint, ...] = ()
 
 
+class LiquidityCostEntry(FrozenValidationModel):
+    """Modeled baseline liquidity cost accumulated for one traded symbol."""
+
+    symbol: str = Field(min_length=1)
+    spread_cost_amount: float = Field(ge=0)
+    impact_cost_amount: float = Field(ge=0)
+    total_slippage_cost_amount: float = Field(ge=0)
+    fill_count: int = Field(ge=0)
+
+
+class LiquidityCostAnalysis(DerivedAnalysis):
+    """Baseline spread and impact totals, including symbol-level attribution."""
+
+    total_spread_cost_amount: float = Field(ge=0)
+    total_impact_cost_amount: float = Field(ge=0)
+    total_slippage_cost_amount: float = Field(ge=0)
+    weighted_average_slippage_bps: float = Field(ge=0)
+    maximum_participation_rate: float = Field(ge=0, le=1)
+    fill_count: int = Field(ge=0)
+    entries: tuple[LiquidityCostEntry, ...] = ()
+
+
 class RobustnessEvidence(FrozenValidationModel):
     """Mandatory preregistered sensitivity and subperiod outcomes."""
 
     variants: tuple[VariantResult, ...] = ()
     subperiods: tuple[SubperiodResult, ...] = ()
+    baseline_liquidity_model: LiquidityModelSpec | None = None
     execution_assumptions: tuple[ExecutionAssumptionResult, ...] = ()
     parameter_comparisons: tuple[VariantComparison, ...] = ()
     subperiod_comparisons: tuple[SubperiodComparison, ...] = ()
     execution_comparisons: tuple[ExecutionComparison, ...] = ()
+    liquidity_cost_analyses: tuple[LiquidityCostAnalysis, ...] = ()
 
 
 class ToolEvidenceResult(FrozenValidationModel):
@@ -648,7 +694,8 @@ class ToolEvidenceResult(FrozenValidationModel):
         | WorstPeriod
         | VariantComparisonPoint
         | SubperiodComparisonPoint
-        | ExecutionComparisonPoint,
+        | ExecutionComparisonPoint
+        | LiquidityCostEntry,
         ...,
     ] = ()
 
@@ -677,6 +724,7 @@ class CompletedRuns(FrozenValidationModel):
     parameter_variants: tuple[CompletedVariantRun, ...] = ()
     transaction_cost_variants: tuple[CompletedVariantRun, ...] = ()
     execution_delay_variants: tuple[CompletedVariantRun, ...] = ()
+    liquidity_variants: tuple[CompletedVariantRun, ...] = ()
     subperiods: tuple[CompletedVariantRun, ...] = ()
 
     @model_validator(mode="after")
@@ -689,6 +737,7 @@ class CompletedRuns(FrozenValidationModel):
             (self.parameter_variants, RunKind.PARAMETER, "parameter"),
             (self.transaction_cost_variants, RunKind.COST, "cost"),
             (self.execution_delay_variants, RunKind.DELAY, "delay"),
+            (self.liquidity_variants, RunKind.LIQUIDITY, "liquidity"),
             (self.subperiods, RunKind.SUBPERIOD, "subperiod"),
         )
         run_ids = [self.baseline.run_id, self.benchmark.run_id]

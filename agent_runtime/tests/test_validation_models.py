@@ -67,13 +67,25 @@ def test_standard_competition_spec_is_deterministic_and_compact():
         "cost_20bps"
     ]
     assert [item.variant_id for item in spec.execution_delay_variants] == ["delay_1d"]
+    assert [item.variant_id for item in spec.liquidity_variants] == ["liquidity_2x"]
     assert [item.subperiod_id for item in spec.subperiods] == ["2021_2022", "2023_2024"]
     assert (
         2
         + len(spec.transaction_cost_variants)
         + len(spec.execution_delay_variants)
+        + len(spec.liquidity_variants)
         + len(spec.subperiods)
-    ) == 6
+    ) == 7
+
+
+def test_standard_spec_automatically_requests_liquidity_warmup_history():
+    short_warmup_hypothesis = FROZEN_HYPOTHESIS.model_copy(
+        update={"warmup_trading_days": 0}
+    )
+
+    spec = build_standard_experiment_spec(short_warmup_hypothesis, date(2025, 1, 1))
+
+    assert spec.market_data.warmup_trading_days == 30
 
 
 def test_standard_spec_freezes_research_parameter_variants_without_changing_default():

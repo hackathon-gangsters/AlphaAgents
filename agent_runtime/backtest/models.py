@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from agent_runtime.backtest.contracts import MarketDataRequest
 
-ENGINE_VERSION = "validation-engine-v1"
+ENGINE_VERSION = "validation-engine-v2"
 
 
 class FrozenBacktestModel(BaseModel):
@@ -49,7 +49,23 @@ class RunKind(str, Enum):
     PARAMETER = "parameter"
     COST = "cost"
     DELAY = "delay"
+    LIQUIDITY = "liquidity"
     SUBPERIOD = "subperiod"
+
+
+class LiquidityModelSpec(FrozenBacktestModel):
+    """Frozen daily-bar proxy for spread crossing and market impact.
+
+    The model is deliberately restricted to inputs available from the already
+    acquired OHLCV snapshot.  Its parameters are included in every backtest
+    configuration so the exact execution assumptions are reproducible.
+    """
+
+    model: Literal["daily_ohlcv_v1"] = "daily_ohlcv_v1"
+    lookback_trading_days: int = Field(ge=20, le=252)
+    spread_multiplier: float = Field(gt=0, le=10)
+    impact_coefficient: float = Field(gt=0, le=10)
+    max_participation_rate: float = Field(gt=0, le=1)
 
 
 class FrozenBacktestConfig(FrozenBacktestModel):
@@ -68,6 +84,7 @@ class FrozenBacktestConfig(FrozenBacktestModel):
     max_positions: int = Field(gt=0)
     fill_timing: FillTiming = FillTiming.NEXT_DAY_OPEN
     transaction_cost_bps: float = Field(default=0, ge=0, le=10_000)
+    liquidity_model: LiquidityModelSpec | None = None
     allow_short: bool = False
     execution_delay_trading_days: int = Field(default=0, ge=0, le=20)
     strategy_parameters: dict[str, str | bool | int | float] = Field(
@@ -173,6 +190,23 @@ class OpenPosition(FrozenBacktestModel):
     shares: float = Field(gt=0)
     entry_notional: float = Field(gt=0)
     entry_fee: float = Field(ge=0)
+    entry_execution: FillExecution | None = None
+
+
+class FillExecution(FrozenBacktestModel):
+    """Deterministic liquidity inputs and costs for one completed fill."""
+
+    reference_price: float = Field(gt=0)
+    executed_price: float = Field(gt=0)
+    spread_rate: float = Field(ge=0, lt=1)
+    impact_rate: float = Field(ge=0, lt=1)
+    total_adverse_rate: float = Field(ge=0, lt=1)
+    reference_notional: float = Field(gt=0)
+    spread_cost_amount: float = Field(ge=0)
+    impact_cost_amount: float = Field(ge=0)
+    lagged_adv_dollars: float = Field(gt=0)
+    daily_volatility: float = Field(ge=0)
+    participation_rate: float = Field(ge=0, le=1)
 
 
 class Trade(FrozenBacktestModel):
@@ -185,6 +219,8 @@ class Trade(FrozenBacktestModel):
     shares: float = Field(gt=0)
     entry_fee: float = Field(ge=0)
     exit_fee: float = Field(ge=0)
+    entry_execution: FillExecution | None = None
+    exit_execution: FillExecution | None = None
     pnl_amount: float
     pnl_pct: float
     holding_days: int = Field(ge=0)

@@ -20,6 +20,7 @@ from agent_runtime.workflow.validation.models import (
     ExecutionComparison,
     FrozenValidationModel,
     InvestigatorReport,
+    LiquidityCostAnalysis,
     RollingPerformanceAnalysis,
     SubperiodComparison,
     TailAnalysis,
@@ -238,7 +239,11 @@ def view_type_for_evidence_reference(evidence_ref: str) -> ReportViewType:
         return "bar_chart"
     if evidence_ref == "robustness.subperiods":
         return "table"
+    if evidence_ref == "robustness.baseline_liquidity_model":
+        return "table"
     if evidence_ref == "robustness.execution_assumptions":
+        return "bar_chart"
+    if evidence_ref == "robustness.liquidity_costs.by_symbol":
         return "bar_chart"
     if evidence_ref.startswith("robustness.parameter_comparison."):
         return "bar_chart"
@@ -351,8 +356,12 @@ def _resolve_validated_reference(
         return evidence.robustness.variants
     if evidence_ref == "robustness.subperiods":
         return evidence.robustness.subperiods
+    if evidence_ref == "robustness.baseline_liquidity_model":
+        return evidence.robustness.baseline_liquidity_model
     if evidence_ref == "robustness.execution_assumptions":
         return evidence.robustness.execution_assumptions
+    if evidence_ref == "robustness.liquidity_costs.by_symbol":
+        return _single_liquidity_cost_analysis(evidence)
     if evidence_ref.startswith("robustness.parameter_comparison."):
         return _one_matching_analysis(
             evidence.robustness.parameter_comparisons,
@@ -393,6 +402,17 @@ def _resolve_worst_period_analysis(
         ) from exc
 
 
+def _single_liquidity_cost_analysis(
+    evidence: ValidationEvidence,
+) -> LiquidityCostAnalysis:
+    analyses = evidence.robustness.liquidity_cost_analyses
+    if len(analyses) != 1:
+        raise ReportCompilationError(
+            "liquidity-cost evidence requires exactly one registered analysis"
+        )
+    return analyses[0]
+
+
 def _one_matching_analysis(
     analyses: Sequence[
         AttributionAnalysis
@@ -400,6 +420,7 @@ def _one_matching_analysis(
         | DrawdownEpisodeAnalysis
         | ExecutionComparison
         | RollingPerformanceAnalysis
+        | LiquidityCostAnalysis
         | SubperiodComparison
         | TailAnalysis
         | VariantComparison

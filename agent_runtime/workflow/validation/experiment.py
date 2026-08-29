@@ -30,6 +30,7 @@ from agent_runtime.config import VALIDATION_ACQUISITION_MAX_ATTEMPTS
 from agent_runtime.workflow.validation.models import (
     CompletedRuns,
     CompletedVariantRun,
+    AnalysisParameter,
     CostVariantSpec,
     DelayVariantSpec,
     ExecutionAssumptionResult,
@@ -37,6 +38,7 @@ from agent_runtime.workflow.validation.models import (
     ExperimentFailure,
     ExperimentSpec,
     ExperimentSummary,
+    LiquidityVariantSpec,
     MarketDataSnapshotMetadata,
     ParameterVariantSpec,
     PerformanceEvidence,
@@ -56,19 +58,18 @@ MAX_EXECUTION_ATTEMPTS = 3
 
 _BENCHMARK_STRATEGY_CODE = """\
 def generate_signals(data, parameters):
-    signals = pd.Series(False, index=data.index)
-    if len(signals):
-        signals.iloc[0] = True
+    signals = pd.Series(["HOLD"] * len(data), index=data.index)
+    entry_date = pd.Timestamp(parameters["benchmark_entry_date"]).date()
+    matching = data.index[data["date"].eq(entry_date)]
+    if len(matching):
+        signals.loc[matching[0]] = "BUY"
     return signals
 """
 
 _KNOWN_LIMITATIONS = (
-    "Does not model slippage or market impact.",
-    "Does not model borrow availability or borrow costs.",
-    "Does not model dividends or corporate actions beyond the selected adjusted-price semantics.",
-    "Does not model liquidity or volume constraints.",
-    "Does not model leverage or margin rules.",
-    "Does not control survivorship bias for a present-day universe.",
+    "Daily OHLCV proxies cannot reproduce intraday quotes, order-book depth, queue position, partial fills, or multi-day execution.",
+    "Orders above 10% of lagged ADV are outside the supported model.",
+    "Short selling is disabled, so borrow availability and costs are not applicable.",
 )
 
 
@@ -281,6 +282,9 @@ def _execute_completed_runs(
             kind=RunKind.BENCHMARK,
             universe=(spec.benchmark,),
             max_positions=1,
+            parameters={
+                "benchmark_entry_date": spec.market_data.test_start_date.isoformat()
+            },
         ),
         _BENCHMARK_STRATEGY_CODE,
         snapshot,
@@ -333,6 +337,22 @@ def _execute_completed_runs(
         )
         for variant in spec.execution_delay_variants
     )
+    liquidity_variants = tuple(
+        CompletedVariantRun(
+            variant_id=variant.variant_id,
+            result=engine.run_from_snapshot(
+                _backtest_config(
+                    spec,
+                    run_id=_run_id(spec, "liquidity", variant.variant_id),
+                    kind=RunKind.LIQUIDITY,
+                    liquidity_model=variant.liquidity_model,
+                ),
+                spec.strategy_code,
+                snapshot,
+            ),
+        )
+        for variant in spec.liquidity_variants
+    )
     subperiods = tuple(
         CompletedVariantRun(
             variant_id=subperiod.subperiod_id,
@@ -361,6 +381,7 @@ def _execute_completed_runs(
         parameter_variants=parameter_variants,
         transaction_cost_variants=cost_variants,
         execution_delay_variants=delay_variants,
+        liquidity_variants=liquidity_variants,
         subperiods=subperiods,
     )
 
@@ -375,6 +396,7 @@ def _backtest_config(
     market_data=None,
     parameters: dict[str, str | bool | int | float] | None = None,
     transaction_cost_bps: float | None = None,
+    liquidity_model=None,
     execution_delay_trading_days: int = 0,
 ) -> FrozenBacktestConfig:
     """Translate immutable specification fields into one engine config."""
@@ -391,6 +413,11 @@ def _backtest_config(
             spec.portfolio.transaction_cost_bps
             if transaction_cost_bps is None
             else transaction_cost_bps
+        ),
+        liquidity_model=(
+            spec.portfolio.liquidity_model
+            if liquidity_model is None
+            else liquidity_model
         ),
         allow_short=spec.portfolio.allow_short,
         execution_delay_trading_days=execution_delay_trading_days,
@@ -467,13 +494,20 @@ def _build_core_evidence(
                 _subperiod_evidence(item, spec.subperiods)
                 for item in completed_runs.subperiods
             ),
-            execution_assumptions=tuple(
-                _cost_evidence(item, spec.transaction_cost_variants)
-                for item in completed_runs.transaction_cost_variants
-            )
-            + tuple(
-                _delay_evidence(item, spec.execution_delay_variants)
-                for item in completed_runs.execution_delay_variants
+            baseline_liquidity_model=spec.portfolio.liquidity_model,
+            execution_assumptions=(
+                tuple(
+                    _cost_evidence(item, spec.transaction_cost_variants)
+                    for item in completed_runs.transaction_cost_variants
+                )
+                + tuple(
+                    _delay_evidence(item, spec.execution_delay_variants)
+                    for item in completed_runs.execution_delay_variants
+                )
+                + tuple(
+                    _liquidity_evidence(item, spec.liquidity_variants)
+                    for item in completed_runs.liquidity_variants
+                )
             ),
         ),
     )
@@ -540,6 +574,31 @@ def _delay_evidence(
     )
 
 
+def _liquidity_evidence(
+    item: CompletedVariantRun, specs: Sequence[LiquidityVariantSpec]
+) -> ExecutionAssumptionResult:
+    matching = next(spec for spec in specs if spec.variant_id == item.variant_id)
+    model = matching.liquidity_model
+    return ExecutionAssumptionResult(
+        variant_id=item.variant_id,
+        run_id=item.result.run_id,
+        assumption="daily_ohlcv_liquidity",
+        value=model.impact_coefficient,
+        parameters=(
+            AnalysisParameter(name="model", value=model.model),
+            AnalysisParameter(
+                name="lookback_trading_days", value=model.lookback_trading_days
+            ),
+            AnalysisParameter(name="spread_multiplier", value=model.spread_multiplier),
+            AnalysisParameter(name="impact_coefficient", value=model.impact_coefficient),
+            AnalysisParameter(
+                name="max_participation_rate", value=model.max_participation_rate
+            ),
+        ),
+        metrics=item.result.metrics,
+    )
+
+
 def _requested_symbols(spec: ExperimentSpec) -> tuple[str, ...]:
     return tuple(dict.fromkeys((*spec.universe, spec.benchmark)))
 
@@ -583,6 +642,7 @@ def _all_runs(completed_runs: CompletedRuns):
         completed_runs.parameter_variants,
         completed_runs.transaction_cost_variants,
         completed_runs.execution_delay_variants,
+        completed_runs.liquidity_variants,
         completed_runs.subperiods,
     ):
         yield from (item.result for item in group)

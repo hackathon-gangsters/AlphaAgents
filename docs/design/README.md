@@ -160,8 +160,12 @@ summary. The core evidence is frozen, while narrow investigator tools may append
 typed derived analyses such as attribution, rolling performance, drawdown
 episodes, or variant comparisons. The complete evidence stays in workflow
 memory for validation and report rendering. The standard specification fixes
-the baseline, benchmark, cost and delay stresses, and subperiods before data is
-acquired; investigators cannot execute or alter a backtest.
+the baseline, benchmark, 10/20-bps fee assumptions, lagged daily-OHLCV
+spread/impact model, 2× liquidity stress, delay stress, and subperiods before
+data is acquired; investigators cannot execute or alter a backtest. The model
+is a reproducible daily-bar proxy: it rejects orders above 10% of lagged ADV
+and does not model borrow availability or borrow costs because Validation is
+long only.
 
 Investigators return a small set of conclusions backed by exact field paths
 such as `performance.metrics.total_return_pct` or

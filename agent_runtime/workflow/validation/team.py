@@ -229,6 +229,10 @@ class ValidationTeamContext:
             experiment_id, metric
         )
 
+    def summarize_liquidity_costs(self, experiment_id: str) -> ToolEvidenceResult:
+        """Summarize completed baseline spread and impact costs by symbol."""
+        return self._investigator_tools().summarize_liquidity_costs(experiment_id)
+
     @property
     def has_parameter_variants(self) -> bool:
         """Whether this completed job has preregistered parameter variants."""
@@ -586,6 +590,7 @@ def _robustness_tools(context: ValidationTeamContext):
     tools = [
         context.compare_subperiods,
         context.compare_execution_assumptions,
+        context.summarize_liquidity_costs,
     ]
     if context.has_parameter_variants:
         tools.insert(0, context.compare_parameter_variants)

@@ -149,15 +149,31 @@ into one `ExperimentSpec` before any data is fetched.
 | Baseline round-trip cost | 10 bps, split between entry and exit |
 | Cost stress | 20 bps round trip |
 | Delay stress | One additional trading day |
+| Baseline liquidity model | `daily_ohlcv_v1`: lagged daily-OHLCV spread and impact at 1× multipliers |
+| Liquidity stress | One preregistered `liquidity_2x` run with both multipliers at 2× |
+| Liquidity guardrail | Reject a fill above 10% of its lagged `ADV20`; no skipped-order fallback |
+| Liquidity warmup | At least 30 business days, in addition to any longer strategy warmup |
 | Benchmark | The frozen hypothesis benchmark, run as buy-and-hold |
 | Data semantics | Daily, adjusted Yahoo Finance bars, explicit inclusive dates |
 | Parameter variants | Empty for direct Validation jobs; preregistered completed sibling configurations for Research family baselines |
 
-The standard builder defaults parameter variants to an empty tuple so direct
-Validation jobs and their hashes remain backward compatible. Research callers
-may pass variants that were frozen before validation data acquisition. Adding
-any other verdict-affecting variant belongs at the specification boundary;
-investigators must never create one after seeing results.
+The standard builder defaults parameter variants to an empty tuple for direct
+Validation jobs. Research callers may pass variants that were frozen before
+validation data acquisition. Adding any other verdict-affecting variant belongs
+at the specification boundary; investigators must never create one after seeing
+results.
+
+For each fill, the frozen liquidity model uses exactly the 21 completed bars
+strictly before it. It takes the median of the latest 20 two-day
+Corwin–Schultz full-spread estimates (floored at zero), `ADV20` as median
+adjusted-close times volume, and sample daily volatility from 20 log returns.
+A buy or cover pays the reference price multiplied by
+`1 + spread_leg + impact_leg`; a sell or short receives the reference price
+multiplied by `1 - spread_leg - impact_leg`. The 10/20-bps transaction fees
+remain separate from this adverse-fill adjustment. Missing lagged history,
+insufficient positive volume, invalid values, excessive participation, or a
+non-positive adjusted fill yields `INSUFFICIENT_EVIDENCE`, never a fallback
+fill.
 
 ## Data and Backtest Boundary
 
@@ -183,19 +199,21 @@ The adapter:
 - rejects a snapshot that does not cover every strategy and benchmark symbol
   in the test window.
 
-Every baseline, benchmark, cost stress, delay stress, subperiod, parameter
-variant, and execution retry uses that same in-memory snapshot. The persisted
-result contains snapshot metadata and the data hash, not the raw bars. It can
-therefore detect provider revisions but cannot replay a completed job exactly
-after Yahoo changes its history.
+Every baseline, benchmark, cost stress, delay stress, liquidity stress,
+subperiod, parameter variant, and execution retry uses that same in-memory
+snapshot. The persisted result contains snapshot metadata and the data hash,
+not the raw bars. It can therefore detect provider revisions but cannot replay
+a completed job exactly after Yahoo changes its history.
 
 The runtime-owned engine lives in `agent_runtime/backtest/` and imports nothing
 from `alpha_agents`. The strategy sandbox applies static look-ahead checks,
 executes `generate_signals(data, parameters)` under time and process-memory
 limits, and checks prefix invariance. The engine simulates orders on each
-symbol's own next trading date, includes terminal liquidation fees, and returns
-explicit equity, return, drawdown, portfolio-value, trade, warning, and metric
-contracts.
+symbol's own next trading date, applies the fixed daily-OHLCV spread/impact
+adjustment only from lagged bars, includes terminal liquidation fees, and
+returns explicit equity, return, drawdown, portfolio-value, trade, warning, and
+metric contracts. Trades retain entry/exit reference and executed prices,
+spread and impact costs, lagged ADV, volatility, and participation diagnostics.
 
 ## Evidence and Investigator Boundaries
 
@@ -206,7 +224,7 @@ ValidationEvidence
 ├── experiment   identity, dates, hashes, warnings, and limitations
 ├── performance  metrics, cumulative returns, and derived analyses
 ├── risk         metrics, drawdown series, and derived analyses
-└── robustness   variants, subperiods, execution assumptions, and comparisons
+└── robustness   variants, subperiods, liquidity assumptions/costs, and comparisons
 ```
 
 `ValidationRunContext` copies the completed result into job-local state, keeps
@@ -224,7 +242,7 @@ in the workflow result for calculations and report compilation.
 | --- | --- |
 | Performance | Attribution by symbol, rolling performance for 21/63/126 days, concentration by `top_n` |
 | Risk | Drawdown episodes, tail metrics at 90/95/99%, worst 5/21/63-day periods |
-| Robustness | Compare the frozen subperiods and execution assumptions |
+| Robustness | Compare frozen subperiods and execution assumptions, including 2× liquidity stress; summarize baseline spread/impact costs by symbol |
 
 When preregistered parameter variants exist, the Robustness Investigator also
 receives a constrained parameter-comparison tool. Direct Validation jobs with
@@ -274,8 +292,8 @@ renderer mapping:
 | Scalar experiment, performance, and risk fields | Metric card |
 | Cumulative or rolling returns | Line chart |
 | Drawdown series | Area chart |
-| Attribution, concentration, worst periods, and robustness comparisons | Bar chart |
-| Drawdown episodes, subperiod data, warnings, and limitations | Table |
+| Attribution, concentration, worst periods, robustness comparisons, and liquidity costs by symbol | Bar chart |
+| Drawdown episodes, subperiod data, frozen liquidity model, warnings, and limitations | Table |
 | Tail analysis | Metric card |
 
 The compiler never calculates a missing value, rewrites conclusions, ranks
@@ -397,9 +415,9 @@ expectations in the same change.
 | Concern | Primary tests |
 | --- | --- |
 | Frozen models, canonical hashes, standard spec, and Antigravity tool schema | `agent_runtime/tests/test_validation_models.py` |
-| Market normalization, strategy safety, fills, accounting, and metrics | `agent_runtime/tests/test_backtest_engine.py` |
-| One-snapshot experiment execution, variants, retries, and idempotency | `agent_runtime/tests/test_validation_experiment.py` |
-| Derived calculations, append-only state, and deterministic reuse IDs | `agent_runtime/tests/test_validation_context.py` |
+| Market normalization, strategy safety, lagged liquidity fills, accounting, and metrics | `agent_runtime/tests/test_backtest_engine.py` |
+| One-snapshot experiment execution, liquidity stress, variants, retries, and idempotency | `agent_runtime/tests/test_validation_experiment.py` |
+| Derived calculations, liquidity-cost attribution, append-only state, and deterministic reuse IDs | `agent_runtime/tests/test_validation_context.py` |
 | Compact prompts and role-specific evidence paths | `agent_runtime/tests/test_validation_contexts.py` |
 | Concurrent investigators, tool isolation, repairs, verdicts, and traces | `agent_runtime/tests/test_validation_team.py` |
 | Evidence resolution and deterministic report views | `agent_runtime/tests/test_validation_report.py` |
@@ -444,6 +462,10 @@ runtime stack/network, valid model credentials, and available model quota.
   Validation reports.
 - Raw normalized bars are job-local and are not persisted for exact historical
   replay.
+- Daily OHLCV proxies cannot reproduce intraday quotes, order-book depth, queue
+  position, partial fills, or multi-day execution. Orders above 10% of lagged
+  ADV are outside the supported model. Short selling is disabled, so borrow
+  availability and costs are not applicable.
 - There is no generic evidence database or artifact registry; canonical
   evidence is stored inside `ValidationRunResult`.
 - Investigators cannot run exploratory variants, arbitrary Python, external
