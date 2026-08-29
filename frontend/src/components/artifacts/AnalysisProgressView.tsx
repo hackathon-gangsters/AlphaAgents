@@ -21,15 +21,15 @@ const STAGE_DISPLAY_LABELS: Record<string, string> = {
 
 const SECTION_STYLES = {
   thinking: {
-    container: 'border-zinc-800/60 bg-zinc-900/30',
+    container: 'border-border/60 bg-surface/30',
     label: 'text-violet-300/85',
-    preview: 'text-zinc-500',
+    preview: 'text-content-muted',
     icon: 'text-violet-300/80',
   },
   output: {
-    container: 'border-zinc-800/60 bg-zinc-900/30',
+    container: 'border-border/60 bg-surface/30',
     label: 'text-emerald-300/85',
-    preview: 'text-zinc-500',
+    preview: 'text-content-muted',
     icon: 'text-emerald-300/80',
   },
 } as const
@@ -41,7 +41,7 @@ function renderInlineMarkdown(text: string) {
   return parts.map((part, index) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={`${part}-${index}`} className="font-semibold text-zinc-100">
+        <strong key={`${part}-${index}`} className="font-semibold text-content">
           {part.slice(2, -2)}
         </strong>
       )
@@ -53,7 +53,7 @@ function renderInlineMarkdown(text: string) {
 function StageIcon({ status }: { status: AnalysisStage['status'] }) {
   if (status === 'running') {
     return (
-      <span className="inline-block size-4 animate-spin rounded-full border-2 border-zinc-600 border-t-emerald-400" />
+      <span className="inline-block size-4 animate-spin rounded-full border-2 border-border-emphasis border-t-emerald-400" />
     )
   }
   if (status === 'complete') {
@@ -83,7 +83,7 @@ function StageIcon({ status }: { status: AnalysisStage['status'] }) {
       </span>
     )
   }
-  return <span className="inline-block size-4 rounded-full border-2 border-zinc-700" />
+  return <span className="inline-block size-4 rounded-full border-2 border-border-strong" />
 }
 
 function ToolCallRow({ call }: { call: AnalysisToolCall }) {
@@ -94,24 +94,24 @@ function ToolCallRow({ call }: { call: AnalysisToolCall }) {
     : null
 
   return (
-    <div className="rounded-md border border-zinc-800/60 bg-zinc-900/30">
+    <div className="rounded-md border border-border/60 bg-surface/30">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-xs transition hover:bg-zinc-800/40"
+        className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-xs transition hover:bg-surface-subtle/40"
       >
         {call.status === 'running' ? (
-          <span className="inline-block size-3 animate-spin rounded-full border-[1.5px] border-zinc-600 border-t-emerald-400" />
+          <span className="inline-block size-3 animate-spin rounded-full border-[1.5px] border-border-emphasis border-t-emerald-400" />
         ) : (
           <span className="text-sky-300/70">&#9654;</span>
         )}
-        <span className="font-medium text-zinc-200">{label}</span>
+        <span className="font-medium text-content-strong">{label}</span>
         {call.status === 'running' && (
-          <span className="text-zinc-500">running...</span>
+          <span className="text-content-muted">running...</span>
         )}
         <span
           aria-hidden="true"
-          className={`ml-auto inline-flex size-3 shrink-0 items-center justify-center text-zinc-500 transition-transform duration-150 ${expanded ? 'rotate-90' : ''}`}
+          className={`ml-auto inline-flex size-3 shrink-0 items-center justify-center text-content-muted transition-transform duration-150 ${expanded ? 'rotate-90' : ''}`}
         >
           <svg viewBox="0 0 12 12" className="size-3" fill="none">
             <path d="M4 2.5L8 6L4 9.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -120,19 +120,19 @@ function ToolCallRow({ call }: { call: AnalysisToolCall }) {
       </button>
 
       {expanded && (
-        <div className="space-y-2 border-t border-zinc-800/40 px-3 py-2">
+        <div className="space-y-2 border-t border-border/40 px-3 py-2">
           {argsPreview && (
             <div>
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Arguments</p>
-              <pre className="max-h-32 overflow-auto whitespace-pre-wrap rounded bg-zinc-950/60 px-2 py-1.5 text-[11px] leading-relaxed text-zinc-400">
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-content-muted">Arguments</p>
+              <pre className="max-h-32 overflow-auto whitespace-pre-wrap rounded bg-canvas/60 px-2 py-1.5 text-[11px] leading-relaxed text-content-tertiary">
                 {argsPreview}
               </pre>
             </div>
           )}
           {call.result && (
             <div>
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Result</p>
-              <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-zinc-950/60 px-2 py-1.5 text-[11px] leading-relaxed text-zinc-400">
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-content-muted">Result</p>
+              <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-canvas/60 px-2 py-1.5 text-[11px] leading-relaxed text-content-tertiary">
                 {formatResult(call.result)}
               </pre>
             </div>
@@ -236,21 +236,21 @@ function StageCard({ stage }: { stage: AnalysisStage }) {
     <div
       className={`animate-fade-in-up rounded-lg border transition-colors duration-300 ${
         isActive
-          ? 'border-emerald-500/30 bg-zinc-900/60'
+          ? 'border-emerald-500/30 bg-surface/60'
           : stage.status === 'failed'
-            ? 'border-rose-500/20 bg-zinc-900/30'
-            : 'border-zinc-800/50 bg-zinc-900/20'
+            ? 'border-rose-500/20 bg-surface/30'
+            : 'border-border/50 bg-surface/20'
       }`}
     >
       <button
         type="button"
         onClick={() => setIsExpanded((prev) => !prev)}
-        className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-zinc-800/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+        className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-surface-subtle/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
       >
         <StageIcon status={stage.status} />
         <div className="min-w-0 flex-1">
-          <span className="text-sm font-medium text-zinc-200">{displayLabel}</span>
-          <span className="ml-2 text-xs text-zinc-500">
+          <span className="text-sm font-medium text-content-strong">{displayLabel}</span>
+          <span className="ml-2 text-xs text-content-muted">
             {stage.index + 1} of {stage.total}
           </span>
         </div>
@@ -272,7 +272,7 @@ function StageCard({ stage }: { stage: AnalysisStage }) {
         {hasDetails ? (
           <span
             aria-hidden="true"
-            className={`inline-flex size-3 shrink-0 items-center justify-center text-zinc-500 transition-transform duration-150 ${
+            className={`inline-flex size-3 shrink-0 items-center justify-center text-content-muted transition-transform duration-150 ${
               isExpanded ? 'rotate-90' : ''
             }`}
           >
@@ -284,7 +284,7 @@ function StageCard({ stage }: { stage: AnalysisStage }) {
       </button>
 
       {hasDetails && isExpanded && (
-        <div className="space-y-2 border-t border-zinc-800/40 px-4 py-3">
+        <div className="space-y-2 border-t border-border/40 px-4 py-3">
           {stage.thinking && (
             <ExpandableSection
               label="LLM Thinking"
@@ -300,15 +300,15 @@ function StageCard({ stage }: { stage: AnalysisStage }) {
             >
               <div
                 ref={thinkingContentRef}
-                className="max-h-64 overflow-x-hidden overflow-y-auto rounded-md border border-zinc-800/50 bg-zinc-950/50 px-3 py-2"
+                className="max-h-64 overflow-x-hidden overflow-y-auto rounded-md border border-border/50 bg-canvas/50 px-3 py-2"
               >
                 {isActive ? (
-                  <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-zinc-400">
+                  <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-content-tertiary">
                     {renderInlineMarkdown(stage.thinking)}
-                    <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-zinc-400" />
+                    <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-content-tertiary" />
                   </div>
                 ) : (
-                  <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-zinc-400">
+                  <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-content-tertiary">
                     {stage.thinking}
                   </p>
                 )}
@@ -317,7 +317,7 @@ function StageCard({ stage }: { stage: AnalysisStage }) {
           )}
 
           {stage.toolCalls.length > 0 && (
-            <div className="space-y-1.5 rounded-md border border-zinc-800/60 bg-zinc-900/30 px-2.5 py-2">
+            <div className="space-y-1.5 rounded-md border border-border/60 bg-surface/30 px-2.5 py-2">
               <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300/85">
                 <svg viewBox="0 0 12 12" className="size-2.5" fill="none">
                   <path d="M3 4L6 1L9 4M3 8L6 11L9 8" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -342,8 +342,8 @@ function StageCard({ stage }: { stage: AnalysisStage }) {
                 </svg>
               }
             >
-              <div className="max-h-64 overflow-auto rounded-md border border-zinc-800/50 bg-zinc-950/50 px-3 py-2">
-                <pre className="whitespace-pre-wrap text-xs leading-relaxed text-zinc-300">
+              <div className="max-h-64 overflow-auto rounded-md border border-border/50 bg-canvas/50 px-3 py-2">
+                <pre className="whitespace-pre-wrap text-xs leading-relaxed text-content-secondary">
                   {stage.output}
                 </pre>
               </div>
@@ -382,11 +382,11 @@ function ProgressBar({ stages }: { stages: AnalysisStage[] }) {
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-xs text-zinc-500">
+      <div className="flex items-center justify-between text-xs text-content-muted">
         <span>Analysis Progress</span>
         <span>{progressLabel}</span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
+      <div className="h-1.5 overflow-hidden rounded-full bg-surface-subtle">
         <div
           className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all duration-500 ease-out"
           style={{ width: `${progress}%` }}
@@ -425,7 +425,7 @@ export function AnalysisProgressView({
     <div className="mx-auto flex max-w-2xl flex-col gap-5 py-10">
       <div className="flex items-center gap-3">
         {isRunning ? (
-          <span className="inline-block size-4 animate-spin rounded-full border-2 border-zinc-600 border-t-emerald-400" />
+          <span className="inline-block size-4 animate-spin rounded-full border-2 border-border-emphasis border-t-emerald-400" />
         ) : status === 'failed' ? (
           <span className="inline-flex size-4 items-center justify-center rounded-full bg-rose-500/20 text-rose-400">
             <svg viewBox="0 0 12 12" className="size-2.5" fill="none">
@@ -439,7 +439,7 @@ export function AnalysisProgressView({
             </svg>
           </span>
         )}
-        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-[#ffd0bd]">
+        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-primary">
           {isRunning
             ? 'Analyzing backtest results...'
             : status === 'failed'
@@ -460,9 +460,9 @@ export function AnalysisProgressView({
       </div>
 
       {analysisStages.length === 0 && (
-        <div className="flex items-center gap-2 text-sm text-zinc-500">
+        <div className="flex items-center gap-2 text-sm text-content-muted">
           {isRunning ? (
-            <span className="inline-block size-3 animate-spin rounded-full border-[1.5px] border-zinc-600 border-t-emerald-400" />
+            <span className="inline-block size-3 animate-spin rounded-full border-[1.5px] border-border-emphasis border-t-emerald-400" />
           ) : null}
           {isRunning ? 'Preparing analysis pipeline...' : 'No analysis stages recorded.'}
         </div>

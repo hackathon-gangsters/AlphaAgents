@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 
 import { getJob, streamJobTrace } from '@/api/runtimeClient'
+import { runtimeQueryKeys } from '@/api/runtimeQueryKeys'
 import type { TraceEvent, TraceKind } from '@/api/runtimeTypes'
 
 const KIND_STYLE: Record<TraceKind, { label: string; color: string }> = {
@@ -19,14 +20,10 @@ function TraceRow({ event }: { event: TraceEvent }) {
   const style = KIND_STYLE[event.kind]
   return (
     <div className="flex gap-3 border-b border-zinc-900 py-1.5">
-      <span className={`w-24 shrink-0 font-mono text-xs ${style.color}`}>
-        {style.label}
-      </span>
+      <span className={`w-24 shrink-0 font-mono text-xs ${style.color}`}>{style.label}</span>
       <div className="min-w-0 flex-1">
         {event.name && <span className="mr-2 font-medium text-zinc-200">{event.name}</span>}
-        {event.text && (
-          <span className="whitespace-pre-wrap break-words text-zinc-300">{event.text}</span>
-        )}
+        {event.text && <span className="whitespace-pre-wrap break-words text-zinc-300">{event.text}</span>}
       </div>
     </div>
   )
@@ -34,7 +31,6 @@ function TraceRow({ event }: { event: TraceEvent }) {
 
 export function AdminJobDetail() {
   const { id = '' } = useParams()
-  // Key by id so state (events) resets cleanly when navigating between jobs.
   return <JobDetailView key={id} id={id} />
 }
 
@@ -43,19 +39,15 @@ function JobDetailView({ id }: { id: string }) {
   const bottomRef = useRef<HTMLDivElement | null>(null)
 
   const { data: job } = useQuery({
-    queryKey: ['runtime-job', id],
+    queryKey: runtimeQueryKeys.job(id),
     queryFn: () => getJob(id),
     refetchInterval: 3000,
     enabled: Boolean(id),
   })
 
-  useEffect(() => {
-    const stop = streamJobTrace(id, (event) => {
-      if (event.kind === 'done') return
-      setEvents((prev) => [...prev, event])
-    })
-    return stop
-  }, [id])
+  useEffect(() => streamJobTrace(id, (event) => {
+    if (event.kind !== 'done') setEvents((previous) => [...previous, event])
+  }), [id])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -63,18 +55,12 @@ function JobDetailView({ id }: { id: string }) {
 
   return (
     <main className="min-h-screen bg-zinc-950 p-6 text-zinc-100">
-      <header className="mb-4 flex items-center justify-between">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link to="/admin" className="text-sm text-indigo-400 hover:underline">
-            ← All jobs
-          </Link>
+          <Link to="/admin" className="text-sm text-indigo-400 hover:underline">← All jobs</Link>
           <h1 className="mt-1 font-mono text-lg">{id}</h1>
         </div>
-        {job && (
-          <span className="text-sm text-zinc-400">
-            {job.status} · {job.spec.session_id}
-          </span>
-        )}
+        {job && <span className="text-sm text-zinc-400">{job.status} · {job.spec.session_id}</span>}
       </header>
 
       {job && (
@@ -92,16 +78,10 @@ function JobDetailView({ id }: { id: string }) {
       )}
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold text-zinc-300">
-          Live activity ({events.length})
-        </h2>
+        <h2 className="mb-2 text-sm font-semibold text-zinc-300">Live activity ({events.length})</h2>
         <div className="rounded border border-zinc-800 bg-black/40 p-3">
-          {events.length === 0 && (
-            <p className="text-zinc-500">Waiting for agent activity…</p>
-          )}
-          {events.map((event, i) => (
-            <TraceRow key={`${event.ts}-${i}`} event={event} />
-          ))}
+          {events.length === 0 && <p className="text-zinc-500">Waiting for agent activity…</p>}
+          {events.map((event, index) => <TraceRow key={`${event.ts}-${index}`} event={event} />)}
           <div ref={bottomRef} />
         </div>
       </section>

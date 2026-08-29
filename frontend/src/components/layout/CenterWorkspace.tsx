@@ -28,7 +28,7 @@ export function CenterWorkspace() {
 
   if (showProcessProgress && showAnalysisProgress) {
     return (
-      <section className="h-full min-h-0 overflow-y-auto bg-gradient-to-br from-zinc-950 via-zinc-900 to-emerald-950/25 p-6">
+      <section className="h-full min-h-0 overflow-y-auto bg-canvas p-6 lg:p-8">
         <AnalysisProgressView
           analysisStages={activeProcessPayload.analysisStages}
           status={activeProcessPayload.status}
@@ -40,7 +40,7 @@ export function CenterWorkspace() {
 
   if (showProcessProgress) {
     return (
-      <section className="h-full min-h-0 overflow-y-auto bg-gradient-to-br from-zinc-950 via-zinc-900 to-emerald-950/25 p-6">
+      <section className="h-full min-h-0 overflow-y-auto bg-canvas p-6 lg:p-8">
         <StreamingProgressView
           streamingText={activeProcessPayload?.streamingText}
           streamingTimeline={activeProcessPayload?.streamingTimeline}
@@ -54,10 +54,10 @@ export function CenterWorkspace() {
 
   if (!activeArtifact) {
     return (
-      <section className="flex h-full min-h-0 flex-col items-center justify-center bg-gradient-to-br from-zinc-950 via-zinc-900 to-emerald-950/25 p-6">
+      <section className="flex h-full min-h-0 flex-col items-center justify-center bg-canvas p-6">
         <div className="text-center">
-          <h3 className="text-lg font-medium text-zinc-400">Alpha Agents</h3>
-          <p className="mt-2 text-sm text-zinc-500">
+          <h3 className="text-lg font-medium text-content-tertiary">Alpha Agents</h3>
+          <p className="mt-2 text-sm text-content-muted">
             Explore data, plan strategies, or run backtests to see results here.
           </p>
         </div>
@@ -66,11 +66,11 @@ export function CenterWorkspace() {
   }
 
   return (
-    <section className="h-full min-h-0 overflow-y-auto bg-gradient-to-br from-zinc-950 via-zinc-900 to-emerald-950/25 p-6">
+    <section className="h-full min-h-0 overflow-y-auto bg-canvas p-6 lg:p-8">
       <header className="mb-5 space-y-2">
-        <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-[#ffd0bd]">{activeArtifact.title}</h3>
+        <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-primary">{activeArtifact.title}</h3>
         {activeArtifact.inputsSummary ? (
-          <p className="text-sm text-zinc-300">{activeArtifact.inputsSummary}</p>
+          <p className="text-sm text-content-secondary">{activeArtifact.inputsSummary}</p>
         ) : null}
         {pendingRunId ? (
           <p className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-200">

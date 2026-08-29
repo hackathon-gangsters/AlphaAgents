@@ -1,0 +1,23 @@
+interface DisclosureChevronProps {
+  expanded?: boolean
+  flush?: boolean
+}
+
+export function DisclosureChevron({ expanded = false, flush = false }: DisclosureChevronProps) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-flex shrink-0 items-center justify-center text-content-muted transition duration-200 group-hover:text-content-secondary group-open:rotate-180 ${flush ? 'size-4' : 'size-7 rounded-full border border-border bg-surface shadow-sm group-hover:border-border-strong group-hover:bg-surface-subtle'} ${expanded ? 'rotate-180' : ''}`}
+    >
+      <svg viewBox="0 0 20 20" fill="none" className={flush ? 'size-3.5' : 'size-4'} aria-hidden="true">
+        <path
+          d="m6.25 8 3.75 3.75L13.75 8"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  )
+}

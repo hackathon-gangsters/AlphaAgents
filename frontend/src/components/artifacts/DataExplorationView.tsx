@@ -1,15 +1,16 @@
 import { useMemo } from 'react'
 import type { EChartsOption } from 'echarts'
 import ReactECharts from 'echarts-for-react'
+import { CHART_THEME } from '@/styles/chartTheme'
 import type { DataExplorationPayload } from '@/types/artifact'
 
 interface Props {
   payload: DataExplorationPayload
 }
 
-const CHART_AXIS_STROKE = '#52525b'
-const CHART_TICK_STYLE = { fill: '#d4d4d8', fontSize: 12 }
-const CHART_TOOLTIP_BG = '#18181b'
+const CHART_AXIS_STROKE = CHART_THEME.axis
+const CHART_TICK_STYLE = { fill: CHART_THEME.label, fontSize: 12 }
+const CHART_TOOLTIP_BG = CHART_THEME.tooltipBackground
 
 export function DataExplorationView({ payload }: Props) {
   const shouldShowTopMovers = payload.topMovers.length > 1
@@ -23,13 +24,13 @@ export function DataExplorationView({ payload }: Props) {
         trigger: 'axis',
         axisPointer: {
           type: 'line',
-          lineStyle: { color: '#a1a1aa', width: 1, type: 'dashed' },
+          lineStyle: { color: CHART_THEME.muted, width: 1, type: 'dashed' },
         },
         backgroundColor: CHART_TOOLTIP_BG,
-        borderColor: '#52525b',
+        borderColor: CHART_THEME.axis,
         borderWidth: 1,
         extraCssText: 'border-radius: 12px;',
-        textStyle: { color: '#f4f4f5', fontSize: 12 },
+        textStyle: { color: CHART_THEME.content, fontSize: 12 },
         valueFormatter: (value) => String(value),
       },
       xAxis: {
@@ -42,7 +43,7 @@ export function DataExplorationView({ payload }: Props) {
       },
       yAxis: {
         type: 'value',
-        splitLine: { lineStyle: { color: '#3f3f46', type: 'dashed' } },
+        splitLine: { lineStyle: { color: CHART_THEME.grid, type: 'dashed' } },
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: { color: CHART_TICK_STYLE.fill, fontSize: CHART_TICK_STYLE.fontSize },
@@ -52,7 +53,7 @@ export function DataExplorationView({ payload }: Props) {
           type: 'line',
           smooth: true,
           showSymbol: false,
-          lineStyle: { color: '#ff6800', width: 2.5 },
+          lineStyle: { color: CHART_THEME.primary, width: 2.5 },
           areaStyle: {
             color: {
               type: 'linear',
@@ -61,8 +62,8 @@ export function DataExplorationView({ payload }: Props) {
               x2: 0,
               y2: 1,
               colorStops: [
-                { offset: 0, color: 'rgba(255,104,0,0.35)' },
-                { offset: 1, color: 'rgba(255,104,0,0.03)' },
+                { offset: 0, color: CHART_THEME.primaryArea },
+                { offset: 1, color: CHART_THEME.primaryAreaFade },
               ],
             },
           },
@@ -82,13 +83,13 @@ export function DataExplorationView({ payload }: Props) {
         trigger: 'axis',
         axisPointer: {
           type: 'shadow',
-          shadowStyle: { color: 'rgba(63,63,70,0.25)' },
+          shadowStyle: { color: CHART_THEME.overlaySubtle },
         },
         backgroundColor: CHART_TOOLTIP_BG,
-        borderColor: '#52525b',
+        borderColor: CHART_THEME.axis,
         borderWidth: 1,
         extraCssText: 'border-radius: 12px;',
-        textStyle: { color: '#f4f4f5', fontSize: 12 },
+        textStyle: { color: CHART_THEME.content, fontSize: 12 },
         valueFormatter: (value) => String(value),
       },
       xAxis: {
@@ -100,7 +101,7 @@ export function DataExplorationView({ payload }: Props) {
       },
       yAxis: {
         type: 'value',
-        splitLine: { lineStyle: { color: '#3f3f46', type: 'dashed' } },
+        splitLine: { lineStyle: { color: CHART_THEME.grid, type: 'dashed' } },
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: { color: CHART_TICK_STYLE.fill, fontSize: CHART_TICK_STYLE.fontSize },
@@ -117,8 +118,8 @@ export function DataExplorationView({ payload }: Props) {
               x2: 0,
               y2: 1,
               colorStops: [
-                { offset: 0, color: '#ff6800' },
-                { offset: 1, color: '#ef5d28' },
+                { offset: 0, color: CHART_THEME.primary },
+                { offset: 1, color: CHART_THEME.primaryBar },
               ],
             },
             borderRadius: [6, 6, 0, 0],
@@ -135,21 +136,21 @@ export function DataExplorationView({ payload }: Props) {
       <div className="grid grid-cols-2 gap-x-3 gap-y-5">
         {payload.metrics.map((metric) => (
           <div key={metric.label} className="p-1">
-            <p className="text-xs text-zinc-400">{metric.label}</p>
-            <p className="text-lg font-semibold text-zinc-100">{metric.value}</p>
+            <p className="text-xs text-content-tertiary">{metric.label}</p>
+            <p className="text-lg font-semibold text-content">{metric.value}</p>
           </div>
         ))}
       </div>
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-zinc-100">Price Trend</h3>
+        <h3 className="mb-2 text-sm font-semibold text-content">Price Trend</h3>
         <div className="h-56">
           <ReactECharts option={priceTrendOptions} style={{ height: '100%', width: '100%' }} notMerge lazyUpdate />
         </div>
       </div>
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-zinc-100">Returns Distribution</h3>
+        <h3 className="mb-2 text-sm font-semibold text-content">Returns Distribution</h3>
         <div className="h-48">
           <ReactECharts
             option={returnsDistributionOptions}
@@ -162,11 +163,11 @@ export function DataExplorationView({ payload }: Props) {
 
       {shouldShowTopMovers ? (
         <div>
-          <h3 className="mb-2 text-sm font-semibold text-zinc-100">Top Movers</h3>
+          <h3 className="mb-2 text-sm font-semibold text-content">Top Movers</h3>
           <div className="space-y-3 text-sm">
             {payload.topMovers.map((mover) => (
               <div key={mover.symbol} className="flex items-center justify-between px-1 py-2">
-                <span className="font-medium text-zinc-100">{mover.symbol}</span>
+                <span className="font-medium text-content">{mover.symbol}</span>
                 <span className={mover.returnPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
                   {mover.returnPct.toFixed(1)}%
                 </span>

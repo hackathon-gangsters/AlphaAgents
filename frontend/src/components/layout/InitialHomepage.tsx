@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
+import { Button } from '@/components/ui'
 import { usePromptSubmission } from '@/hooks/usePromptSubmission'
 
 interface SuggestionPrompt {
@@ -298,19 +299,19 @@ export function InitialHomepage() {
   const placeholder = shouldShowPreviewPlaceholder ? '' : DEFAULT_PLACEHOLDER
 
   return (
-    <section className="relative h-screen overflow-y-auto bg-gradient-to-br from-zinc-950 via-zinc-900 to-emerald-950/25 px-6 text-zinc-100">
+    <section className="relative h-screen overflow-y-auto bg-canvas px-6 text-content">
       <div className="mx-auto flex h-full w-full max-w-5xl -translate-y-20 flex-col items-center justify-center" ref={containerRef}>
         <div className="w-full max-w-3xl text-center">
-          <h1 className="text-4xl font-semibold tracking-tight text-zinc-100 sm:text-5xl">
-            Welcome to <span className="text-[#ff6800]">Alpha Agents</span>
+          <h1 className="text-4xl font-semibold tracking-tight text-content sm:text-5xl">
+            Welcome to <span className="text-primary">Alpha Agents</span>
           </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-sm text-zinc-300 sm:text-base">
+          <p className="mx-auto mt-4 max-w-2xl text-sm text-content-secondary sm:text-base">
             Turn plain-English ideas into structured quant workflows, backtests, and insights.
           </p>
         </div>
 
         <form onSubmit={onSubmit} className="mt-8 w-full max-w-2xl">
-          <div className="rounded-2xl border border-zinc-700 bg-zinc-900/85 p-3 shadow-lg shadow-black/20">
+          <div className="rounded-2xl border border-border-strong bg-surface/90 p-3 shadow-popover">
             <div className="relative">
               <textarea
                 value={prompt}
@@ -326,11 +327,11 @@ export function InitialHomepage() {
                 onKeyDown={onTextareaKeyDown}
                 rows={2}
                 placeholder={placeholder}
-                className="relative z-10 w-full resize-none bg-transparent px-2 py-1 text-base text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+                className="relative z-10 w-full resize-none bg-transparent px-2 py-1 text-base text-content placeholder:text-content-muted focus:outline-none"
               />
               <p
                 aria-hidden="true"
-                className={`pointer-events-none absolute left-2 top-1 z-0 text-base text-zinc-500 transition-opacity duration-200 ${
+                className={`pointer-events-none absolute left-2 top-1 z-0 text-base text-content-muted transition-opacity duration-200 ${
                   shouldShowPreviewPlaceholder && isPreviewVisible ? 'opacity-100' : 'opacity-0'
                 }`}
               >
@@ -338,14 +339,13 @@ export function InitialHomepage() {
               </p>
             </div>
             <div className="mt-2 flex justify-end px-1 pb-1">
-              <button
+              <Button
                 type="submit"
                 disabled={isBusy || !prompt.trim()}
                 aria-label="Submit request"
-                className="inline-flex h-9 items-center justify-center rounded-full bg-zinc-100 px-4 text-sm font-semibold text-zinc-900 transition hover:bg-zinc-200 disabled:bg-zinc-700 disabled:text-zinc-400"
               >
                 Send
-              </button>
+              </Button>
             </div>
           </div>
         </form>
@@ -366,11 +366,11 @@ export function InitialHomepage() {
                   aria-controls={`${group.id}-menu`}
                   className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition ${
                     isOpen
-                      ? 'border-emerald-500/55 bg-emerald-500/10 text-emerald-100'
-                      : 'border-zinc-700 bg-zinc-900/70 text-zinc-200 hover:border-zinc-600 hover:bg-zinc-900'
+                      ? 'border-primary-border bg-primary-soft text-primary-hover'
+                      : 'border-border-strong bg-surface/70 text-content-strong hover:border-primary-border hover:bg-primary-soft'
                   }`}
                 >
-                  <span className="text-zinc-400">{renderGroupIcon(group.icon)}</span>
+                  <span className="text-content-tertiary">{renderGroupIcon(group.icon)}</span>
                   <span>{group.label}</span>
                 </button>
               )
@@ -387,7 +387,7 @@ export function InitialHomepage() {
                 setHoveredPromptIndex(null)
                 if (!prompt.trim()) schedulePreview(null)
               }}
-              className={`absolute left-1/2 top-0 z-20 w-[80%] -translate-x-1/2 rounded-2xl border border-zinc-700 bg-zinc-900 p-4 shadow-2xl shadow-black/40 transition-all duration-200 ease-out ${
+              className={`absolute left-1/2 top-0 z-20 w-[80%] -translate-x-1/2 rounded-2xl border border-border-strong bg-surface p-4 shadow-popover transition-all duration-200 ease-out ${
                 isDropdownVisible
                   ? 'translate-y-0 scale-100 opacity-100'
                   : 'pointer-events-none -translate-y-1 scale-[0.98] opacity-0'
@@ -398,16 +398,16 @@ export function InitialHomepage() {
                   type="button"
                   onClick={closeDropdown}
                   aria-label={`Close ${renderedGroup.label} suggestions`}
-                  className="flex w-full cursor-pointer items-center gap-2 rounded-md py-1 text-left text-sm font-semibold text-zinc-200"
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-md py-1 text-left text-sm font-semibold text-content-strong"
                 >
-                  <span className="text-zinc-400">{renderGroupIcon(renderedGroup.icon)}</span>
+                  <span className="text-content-tertiary">{renderGroupIcon(renderedGroup.icon)}</span>
                   <span>{renderedGroup.label}</span>
                 </button>
                 <button
                   type="button"
                   onClick={closeDropdown}
                   aria-label="Close suggestions"
-                  className="cursor-pointer rounded-md p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                  className="cursor-pointer rounded-md p-1.5 text-content-tertiary transition hover:bg-surface-subtle hover:text-content"
                 >
                   <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 stroke-current">
                     <path d="M6 6l8 8M14 6l-8 8" strokeWidth="1.8" strokeLinecap="round" />
@@ -419,7 +419,7 @@ export function InitialHomepage() {
                   <div key={`${renderedGroup.id}-${item.label}`}>
                     {index > 0 ? (
                       <div
-                        className={`mx-2 h-px bg-zinc-700 transition-opacity ${
+                        className={`mx-2 h-px bg-border-strong transition-opacity ${
                           hoveredPromptIndex === index || hoveredPromptIndex === index - 1 ? 'opacity-0' : 'opacity-100'
                         }`}
                       />
@@ -448,8 +448,8 @@ export function InitialHomepage() {
                       }}
                       className={`w-full cursor-pointer rounded-lg px-2 py-2.5 text-left text-sm transition ${
                         focusedPromptIndex === index || hoveredPromptIndex === index
-                          ? 'bg-zinc-800/80 text-zinc-100'
-                          : 'text-zinc-300 hover:bg-zinc-800/60 hover:text-zinc-100'
+                          ? 'bg-surface-subtle/80 text-content'
+                          : 'text-content-secondary hover:bg-surface-subtle/60 hover:text-content'
                       }`}
                     >
                       {item.label}
