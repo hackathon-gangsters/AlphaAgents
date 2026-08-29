@@ -11,6 +11,7 @@ from typing import Any
 import docker
 
 from agent_runtime.config import (
+    AGENT_BACKEND,
     GCP_CREDENTIALS_FILE,
     SANDBOX_TIMEOUT_SECONDS,
     TRACE_COLLECTOR_URL,
@@ -18,6 +19,7 @@ from agent_runtime.config import (
     WORKFLOW_NETWORK,
 )
 from agent_runtime.constants import (
+    ENV_AGENT_BACKEND,
     ENV_GOOGLE_APP_CREDS,
     ENV_JOB_ID,
     ENV_JOB_INPUT,
@@ -48,6 +50,8 @@ def run_in_sandbox(
         # Let the child stream agent/subagent activity back to the collector.
         ENV_JOB_ID: job_id,
         ENV_TRACE_COLLECTOR_URL: TRACE_COLLECTOR_URL,
+        # Select which agent SDK the child runs (antigravity | openai).
+        ENV_AGENT_BACKEND: AGENT_BACKEND.value,
     }
     run_kwargs: dict[str, Any] = {
         "image": WORKFLOW_IMAGE,
