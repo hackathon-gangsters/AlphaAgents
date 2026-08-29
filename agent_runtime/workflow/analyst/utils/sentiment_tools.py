@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 _STOCKTWITS_API = "https://api.stocktwits.com/api/2/streams/symbol/{ticker}.json"
-_USER_AGENT = "tradingagents/0.2 (+https://github.com/TauricResearch/TradingAgents)"
+_USER_AGENT = "alphaagents/0.1 (+https://github.com/hackathon-gangsters/AlphaAgents)"
 
 
 def _stocktwits_symbol(ticker: str) -> str:

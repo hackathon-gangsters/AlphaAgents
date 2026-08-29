@@ -37,6 +37,7 @@ SECRET_KEYS: tuple[str, ...] = (
     "AGENT_BASE_URL",
     "AGENT_MODEL",
     "GEMINI_API_KEY",  # Google Antigravity SDK auth (Gemini Developer API mode)
+    "FRED_API_KEY",  # FRED API auth for the Macro Analyst subagent
     ENV_USE_VERTEX,  # Vertex AI backend toggle
     ENV_GCP_PROJECT,  # Vertex AI project id
     ENV_GCP_LOCATION,  # Vertex AI region

@@ -33,3 +33,10 @@ class AnalystTeamBundle(pydantic.BaseModel):
     research_question: str
     analyst_reports: list[AnalystReport]
     evidence: list[EvidenceRecord]
+
+
+class AnalystSelection(pydantic.BaseModel):
+    """Which analyst subagents one research question needs."""
+
+    selected_analysts: list[str] = pydantic.Field(min_length=1)
+    rationale: str = pydantic.Field(default="")

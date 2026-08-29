@@ -1,5 +1,3 @@
-"""Constrained system instructions for the analyst sub-team agents."""
-
 from __future__ import annotations
 
 NEWS_INSTRUCTIONS = (
