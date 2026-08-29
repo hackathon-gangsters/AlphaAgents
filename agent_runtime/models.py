@@ -139,14 +139,24 @@ class AnalystTextResult(BaseModel):
     text: str
 
 
+class AnalystBundleResult(BaseModel):
+    """Structured analyst team output for the typed job result envelope."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    research_question: str
+    analyst_reports: list[dict]
+    evidence: list[dict]
+
+
 class JobResultEnvelope(BaseModel):
     """Versioned, discriminated transport result for every workflow kind."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_version: Literal["1"] = "1"
-    kind: Literal["analyst_text", "validation_run", "research_campaign"]
-    payload: AnalystTextResult | ValidationRunResult | ResearchCampaignResult
+    kind: Literal["analyst_text", "analyst_bundle", "validation_run", "research_campaign"]
+    payload: AnalystTextResult | AnalystBundleResult | ValidationRunResult | ResearchCampaignResult
 
     _PAYLOAD_TYPES: ClassVar[dict[str, type[BaseModel]]]
 
@@ -197,6 +207,7 @@ from agent_runtime.workflow.validation.results import ValidationRunResult  # noq
 
 JobResultEnvelope._PAYLOAD_TYPES = {
     "analyst_text": AnalystTextResult,
+    "analyst_bundle": AnalystBundleResult,
     "validation_run": ValidationRunResult,
     "research_campaign": ResearchCampaignResult,
 }

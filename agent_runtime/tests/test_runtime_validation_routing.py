@@ -23,7 +23,7 @@ def test_run_workflow_routes_validation_request_and_preserves_report(monkeypatch
     monkeypatch.setattr(base, "run_validation_pipeline", fake_pipeline)
     monkeypatch.setattr(
         base,
-        "run_team",
+        "run_analysis_team",
         lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("wrong route")),
     )
     spec = JobSpec(

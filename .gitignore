@@ -26,6 +26,7 @@ frontend/dist/
 .DS_Store
 *.swp
 *.swo
+.omc
 
 # Wednesday agent skills (local AI tooling)
 .wednesday/

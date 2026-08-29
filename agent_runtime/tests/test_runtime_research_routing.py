@@ -20,7 +20,7 @@ def test_run_workflow_routes_typed_research_request(monkeypatch):
     monkeypatch.setattr(base, "run_research_campaign", fake_campaign)
     monkeypatch.setattr(
         base,
-        "run_team",
+        "run_analysis_team",
         lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("wrong route")),
     )
 

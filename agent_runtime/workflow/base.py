@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 
 from agent_runtime.models import (
+    AnalystBundleResult,
     AnalystTextResult,
     JobResultEnvelope,
     JobSpec,
@@ -20,7 +21,7 @@ from agent_runtime.models import (
 )
 from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.research.workflow import run_research_campaign
-from agent_runtime.workflow.team import run_team
+from agent_runtime.workflow.team import run_analysis_team
 from agent_runtime.workflow.validation.report import compile_validation_report
 from agent_runtime.workflow.validation.results import ValidationRunResult
 from agent_runtime.workflow.validation.team import run_validation_pipeline
@@ -43,10 +44,14 @@ def run_workflow(
         A versioned envelope that remains JSON-safe across the sandbox boundary.
     """
     if spec.workflow_kind is WorkflowKind.ANALYST:
-        answer = asyncio.run(run_team(spec.message, spec.history, skills))
+        bundle = asyncio.run(run_analysis_team(spec.message, spec.history, skills))
         return JobResultEnvelope(
-            kind="analyst_text",
-            payload=AnalystTextResult(text=answer),
+            kind="analyst_bundle",
+            payload=AnalystBundleResult(
+                research_question=bundle.research_question,
+                analyst_reports=[r.model_dump(mode="json") for r in bundle.analyst_reports],
+                evidence=[e.model_dump(mode="json") for e in bundle.evidence],
+            ),
         )
 
     if spec.workflow_kind is WorkflowKind.VALIDATION:
