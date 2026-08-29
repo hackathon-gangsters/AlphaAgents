@@ -20,9 +20,28 @@ from google.antigravity import Agent, LocalAgentConfig, types
 from google.antigravity.tools.tool_runner import ToolWithSchema
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
+from agent_runtime import config
 from agent_runtime.config import SKILLS_DIR
 from agent_runtime.models import TraceEvent
 from agent_runtime.workflow import trace_client
+
+
+def _model_backend_kwargs() -> dict[str, Any]:
+    """Model-backend kwargs for ``LocalAgentConfig``.
+
+    When Vertex AI is enabled (``USE_VERTEX``), route the SDK through the Vertex
+    backend (Standard mode) using the configured project/location; auth then
+    flows through Application Default Credentials. Otherwise return ``{}`` so the
+    SDK falls back to its default Gemini Developer API (``GEMINI_API_KEY``).
+    """
+    if not config.USE_VERTEX:
+        return {}
+    return {
+        "vertex": True,
+        "project": config.GCP_PROJECT,
+        "location": config.GCP_LOCATION,
+    }
+
 
 # Reusable tool presets.
 WEB_TOOLS: tuple[types.BuiltinTools, ...] = (
@@ -191,6 +210,7 @@ def build_direct_agent_config(
         response_schema=response_model,
         skills_paths=[],
         hooks=hooks,
+        **_model_backend_kwargs(),
     )
 
 

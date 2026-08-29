@@ -9,10 +9,12 @@ import pytest
 from agent_runtime import sandbox_runner
 from agent_runtime.config import WORKFLOW_IMAGE
 from agent_runtime.constants import (
+    ENV_GOOGLE_APP_CREDS,
     ENV_JOB_INPUT,
     ENV_REDIS_URL,
     ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     ENV_YFINANCE_TIMEOUT,
+    SANDBOX_GCP_CREDS_PATH,
     SANDBOX_RESULT_PREFIX,
 )
 from agent_runtime.models import AnalystTextResult, JobResultEnvelope, JobSpec
@@ -90,6 +92,45 @@ def test_run_in_sandbox_success_and_run_args():
     assert kw["cap_drop"] == ["ALL"]
     assert kw["read_only"] is False  # relaxed for the Antigravity SDK
     assert container.removed is True  # --rm cleanup
+
+
+def test_run_in_sandbox_mounts_gcp_credentials(tmp_path):
+    key = tmp_path / "sa-key.json"
+    key.write_text("{}")
+    container = FakeContainer(0, stdout=_result_stdout(_analyst_result()))
+    client = FakeClient(container)
+
+    sandbox_runner.run_in_sandbox(
+        JobSpec(session_id="s1", message="hi"),
+        [],
+        {ENV_GOOGLE_APP_CREDS: str(key)},
+        "job-1",
+        "run-1",
+        client=client,
+    )
+
+    kw = client.containers.run_kwargs
+    # Key is bind-mounted read-only at the fixed in-container path...
+    assert kw["volumes"][str(key)] == {"bind": SANDBOX_GCP_CREDS_PATH, "mode": "ro"}
+    # ...and ADC is redirected to that path inside the container.
+    assert kw["environment"][ENV_GOOGLE_APP_CREDS] == SANDBOX_GCP_CREDS_PATH
+
+
+def test_run_in_sandbox_missing_creds_file_skips_mount(tmp_path):
+    container = FakeContainer(0, stdout=_result_stdout(_analyst_result()))
+    client = FakeClient(container)
+
+    sandbox_runner.run_in_sandbox(
+        JobSpec(session_id="s1", message="hi"),
+        [],
+        {ENV_GOOGLE_APP_CREDS: str(tmp_path / "does-not-exist.json")},
+        "job-1",
+        "run-1",
+        client=client,
+    )
+
+    kw = client.containers.run_kwargs
+    assert "volumes" not in kw  # nothing mounted when the file is absent
 
 
 def test_run_in_sandbox_nonzero_exit_raises():
