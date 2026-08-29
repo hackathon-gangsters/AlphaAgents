@@ -26,10 +26,12 @@ portfolio simulation runs against that data.
 
 The repository also contains an experimental durable agent runtime. It runs
 Google Antigravity agents as Inngest jobs in per-job Docker containers, stores
-job state in Redis, and streams execution traces to the admin UI. Its current
-analyst team contains news/sentiment and fundamental subagents. The broader
-five-analyst research organization is documented separately as the target
-architecture.
+job state in Redis, and streams execution traces to the admin UI. It supports
+three workflows: narrative Analyst jobs, direct Validation jobs, and a typed
+Research campaign that turns evidence into theses and strategy families, runs
+bounded discovery, selects finalists, and validates them on an untouched
+period. The broader five-analyst evidence-gathering organization remains a
+target architecture.
 
 ## Current Architecture
 
@@ -61,7 +63,9 @@ flowchart LR
 
 The application backend and durable agent runtime are currently separate
 execution paths. The main research UI calls `alpha_agents/`; the `/admin` pages
-call `agent_runtime/`.
+call `agent_runtime/`. Research campaigns can be submitted from the runtime
+admin panel or through `POST /jobs`; the admin job detail page renders campaign
+results alongside the shared lifecycle trace.
 
 ## Quick Start
 
@@ -104,9 +108,35 @@ Open:
 | `http://localhost:3000` | Research workspace |
 | `http://localhost:3000/admin` | Agent-runtime job list |
 | `http://localhost:3000/admin/chat` | Agent-runtime test chat |
+| `http://localhost:3000/admin/full-flow` | Competition Analyst → Research → Validation test |
+| `http://localhost:3000/admin/validation` | Validation Team submission form |
+| `http://localhost:3000/admin/research` | Research Team campaign submission form |
 | `http://localhost:8000/api/health` | Main backend health check |
 | `http://localhost:8100/health` | Agent-runtime health check |
 | `http://localhost:8288` | Inngest dashboard |
+
+To run one runtime team after `make stack`, use the matching admin page:
+
+- **Research Team:** open `http://localhost:3000/admin/research`, review or
+  replace the example dated evidence, and select **Start Research campaign**. This runs
+  the complete Research campaign and automatically invokes the Validation Team
+  for up to two discovery finalists; the browser then opens the job detail page
+  with live status, traces, and results.
+- **Validation Team only:** open `http://localhost:3000/admin/validation` and
+  submit a frozen hypothesis when you want to bypass Research and validate one
+  strategy directly.
+- **Analyst workflow:** open `http://localhost:3000/admin/chat` to inspect the
+  current standalone Analyst Team.
+- **Full Flow test:** open `http://localhost:3000/admin/full-flow` to run the
+  Analyst, Research, and Validation teams from one prompt. This competition
+  demo maps Analyst claims directly into Research evidence, stamps evidence
+  with the run date, and disables the research cutoff check. It demonstrates
+  orchestration only and must not be treated as leakage-safe research.
+
+`admin/research` is a browser route, not a `make` target. These admin pages use
+the real runtime API even though the containerized research workspace at `/`
+defaults to mock API mode. Live Research and Validation runs require
+`GEMINI_API_KEY` and may fetch market data from Yahoo Finance.
 
 Useful commands:
 
@@ -199,7 +229,7 @@ data/           Raw and normalized historical market data
 metadata/       Symbol, sector, and industry metadata
 scripts/        Data ingestion, cleaning, querying, and validation utilities
 skills/         Skills mounted into agent-runtime jobs
-docs/           Product, implementation, and target-architecture documentation
+docs/           Product, runtime, implementation, and architecture documentation
 ```
 
 ## Data Pipeline
@@ -256,5 +286,7 @@ Start with the [documentation index](docs/README.md):
 
 - [Product guide](docs/product-guide.md) — current user workflows and boundaries.
 - [Current backend architecture](docs/backend/architecture.md) — implemented request, data, backtest, and analysis flows.
-- [Agent runtime](docs/agent-runtime.md) — durable job execution and the currently implemented analyst team.
-- [Target research architecture](docs/design/README.md) — planned five-analyst, research, and validation teams.
+- [Agent runtime](docs/agent-runtime.md) — durable Analyst, Research, and Validation job execution.
+- [Research Team](docs/design/research-team.md) — implemented typed research, discovery, selection, and validation campaign.
+- [Validation Team](docs/design/validation-team.md) — implemented deterministic experiment and evidence-review pipeline.
+- [Research organization architecture](docs/design/README.md) — implemented Research and Validation teams and the target typed Analyst handoff.

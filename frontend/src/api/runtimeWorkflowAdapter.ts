@@ -1,4 +1,4 @@
-import type { JobStatus, RuntimeJob, TraceEvent } from '@/api/runtimeTypes'
+import type { JobResultEnvelope, JobStatus, RuntimeJob, TraceEvent } from '@/api/runtimeTypes'
 import type {
   RuntimeWorkflowViewModel,
   WorkflowActivity,
@@ -51,6 +51,18 @@ function duration(startedAt: number, completedAt?: number): number | undefined {
   return Math.max(completedAt - startedAt, 0)
 }
 
+function resultText(result: JobResultEnvelope | null): string | null {
+  if (result === null) return null
+  if (result.kind === 'analyst_text') return result.payload.text
+  if (result.kind === 'validation_run') {
+    return `Validation run completed: ${result.payload.verdict.outcome}.`
+  }
+  if (result.kind === 'analyst_bundle') {
+    return `Analyst team completed: ${result.payload.analyst_reports.length} report(s), ${result.payload.evidence.length} finding(s).`
+  }
+  return `Research campaign completed: ${result.payload.outcome}.`
+}
+
 export function mapRuntimeJobToWorkflow(
   job: RuntimeJob,
   trace: TraceEvent[],
@@ -60,6 +72,7 @@ export function mapRuntimeJobToWorkflow(
   const rootCompletedAt = jobStatus === 'completed' || jobStatus === 'failed'
     ? job.updated_at
     : undefined
+  const result = resultText(job.result)
 
   const root: WorkflowAgent = {
     id: ROOT_AGENT_ID,
@@ -67,7 +80,7 @@ export function mapRuntimeJobToWorkflow(
     displayName: 'Orchestrator',
     kind: 'orchestrator',
     status: jobStatus,
-    summary: job.result ?? job.error,
+    summary: result ?? job.error,
     startedAt: job.created_at,
     completedAt: rootCompletedAt,
     durationSeconds: duration(job.created_at, rootCompletedAt),
@@ -178,7 +191,7 @@ export function mapRuntimeJobToWorkflow(
     status: jobStatus,
     createdAt: job.created_at,
     updatedAt: job.updated_at,
-    result: job.result,
+    result,
     error: job.error,
     rootAgentId: ROOT_AGENT_ID,
     agents: [...agents.values()],

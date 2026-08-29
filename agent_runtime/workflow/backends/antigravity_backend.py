@@ -9,13 +9,26 @@ activity to the neutral ``trace_client.emit`` seam via native SDK hooks.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from functools import wraps
+from inspect import iscoroutinefunction, signature
+from typing import Any, get_type_hints
+
 from google.antigravity import Agent, LocalAgentConfig, types
 from google.antigravity.hooks import hooks
+from google.antigravity.tools.tool_runner import ToolWithSchema
+from pydantic import TypeAdapter
 
+from agent_runtime import config
 from agent_runtime.config import SKILLS_DIR
 from agent_runtime.models import TraceEvent
 from agent_runtime.workflow import trace_client
-from agent_runtime.workflow.backends.base import Capability, SubagentSpec, TeamSpec
+from agent_runtime.workflow.backends.base import (
+    Capability,
+    DirectAgentSpec,
+    SubagentSpec,
+    TeamSpec,
+)
 
 # Neutral capability -> Antigravity built-in tool.
 _CAPABILITY_TOOLS: dict[Capability, types.BuiltinTools] = {
@@ -75,6 +88,17 @@ def _subagent_config(spec: SubagentSpec) -> types.SubagentConfig:
     )
 
 
+def _model_backend_kwargs() -> dict[str, Any]:
+    """Return Vertex configuration when Antigravity is using Vertex AI."""
+    if not config.USE_VERTEX:
+        return {}
+    return {
+        "vertex": True,
+        "project": config.GCP_PROJECT,
+        "location": config.GCP_LOCATION,
+    }
+
+
 def build_config(
     team: TeamSpec,
     skills_paths: list[str] | None = None,
@@ -90,14 +114,109 @@ def build_config(
         ),
         skills_paths=skills_paths or [SKILLS_DIR],
         hooks=hooks if hooks is not None else TRACE_HOOKS,
+        **_model_backend_kwargs(),
     )
+
+
+def build_direct_config(agent: DirectAgentSpec) -> LocalAgentConfig:
+    """Build an Antigravity config for one backend-neutral direct agent."""
+    return LocalAgentConfig(
+        system_instructions=agent.instructions,
+        capabilities=types.CapabilitiesConfig(
+            enable_subagents=False,
+            enabled_tools=[],
+        ),
+        tools=[_copy_safe_custom_tool(tool) for tool in agent.custom_tools],
+        response_schema=agent.response_model,
+        skills_paths=[],
+        hooks=TRACE_HOOKS,
+        **_model_backend_kwargs(),
+    )
+
+
+def _copy_safe_custom_tool(tool: Callable[..., Any]) -> ToolWithSchema:
+    """Keep a stateful tool's owner shared across SDK config deep copies."""
+    if iscoroutinefunction(tool):
+
+        @wraps(tool)
+        async def async_tool(*args: Any, **kwargs: Any) -> Any:
+            return await tool(*args, **kwargs)
+
+        _resolve_tool_annotations(async_tool, tool)
+        return _tool_with_schema(async_tool)
+
+    @wraps(tool)
+    def sync_tool(*args: Any, **kwargs: Any) -> Any:
+        return tool(*args, **kwargs)
+
+    _resolve_tool_annotations(sync_tool, tool)
+    return _tool_with_schema(sync_tool)
+
+
+def _resolve_tool_annotations(
+    wrapper: Callable[..., Any], tool: Callable[..., Any]
+) -> None:
+    """Attach source-module annotations for SDK function-schema generation."""
+    try:
+        resolved_hints = get_type_hints(tool)
+    except (NameError, TypeError):
+        return
+
+    original_signature = signature(tool)
+    wrapper.__annotations__ = resolved_hints
+    wrapper.__signature__ = original_signature.replace(
+        parameters=[
+            parameter.replace(annotation=resolved_hints.get(name, parameter.annotation))
+            for name, parameter in original_signature.parameters.items()
+        ],
+        return_annotation=resolved_hints.get(
+            "return", original_signature.return_annotation
+        ),
+    )
+
+
+def _tool_with_schema(tool: Callable[..., Any]) -> ToolWithSchema:
+    """Attach an explicit JSON schema instead of SDK callable inference."""
+    tool_signature = signature(tool)
+    hints = get_type_hints(tool)
+    properties: dict[str, object] = {}
+    required: list[str] = []
+    definitions: dict[str, object] = {}
+    for name, parameter in tool_signature.parameters.items():
+        if parameter.kind.name in {"VAR_POSITIONAL", "VAR_KEYWORD"}:
+            continue
+        annotation = hints.get(name, parameter.annotation)
+        parameter_schema = TypeAdapter(annotation).json_schema()
+        definitions.update(parameter_schema.pop("$defs", {}))
+        properties[name] = parameter_schema
+        if parameter.default is parameter.empty:
+            required.append(name)
+
+    schema: dict[str, object] = {
+        "type": "object",
+        "properties": properties,
+        "additionalProperties": False,
+    }
+    if required:
+        schema["required"] = required
+    if definitions:
+        schema["$defs"] = definitions
+    wrapped = ToolWithSchema(tool, schema)
+    wrapped.__signature__ = tool_signature
+    wrapped.__annotations__ = tool.__annotations__
+    return wrapped
 
 
 class AntigravityBackend:
     """Runs a team through the Google Antigravity SDK."""
 
     async def run(self, team: TeamSpec, prompt: str) -> str:
-        config = build_config(team)
+        return await self._run_config(build_config(team), prompt)
+
+    async def run_direct(self, agent: DirectAgentSpec, prompt: str) -> str:
+        return await self._run_config(build_direct_config(agent), prompt)
+
+    async def _run_config(self, config: LocalAgentConfig, prompt: str) -> str:
         parts: list[str] = []
         async with Agent(config) as agent:
             response = await agent.chat(prompt)

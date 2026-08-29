@@ -4,6 +4,9 @@ import { RuntimeWorkspace } from '@/components/runtime/RuntimeWorkspace'
 import { AdminChat } from '@/pages/admin/AdminChat'
 import { AdminJobDetail } from '@/pages/admin/AdminJobDetail'
 import { AdminJobs } from '@/pages/admin/AdminJobs'
+import { ResearchSubmission } from '@/pages/admin/ResearchSubmission'
+import { ValidationSubmission } from '@/pages/admin/ValidationSubmission'
+import { DemoPage } from '@/features/workflow-demo/DemoPage'
 
 function App() {
   return (
@@ -13,7 +16,22 @@ function App() {
         <Route path="/runs/:id" element={<RuntimeWorkspace />} />
         <Route path="/admin" element={<AdminJobs />} />
         <Route path="/admin/chat" element={<AdminChat />} />
+        <Route
+          path="/admin/full-flow"
+          element={
+            <AdminChat
+              workflowKind="full"
+              title="Full Flow Test"
+              intro="Run the Analyst, Research, and Validation teams from one editable research question."
+              initialInput="Do baseline and trend-confirmed intermediate-horizon momentum remain independently testable?"
+              warning="Competition demo: Analyst claims are used as Research evidence, and evidence-date cutoff enforcement is disabled. Do not treat this run as leakage-safe research."
+            />
+          }
+        />
+        <Route path="/admin/validation" element={<ValidationSubmission />} />
+        <Route path="/admin/research" element={<ResearchSubmission />} />
         <Route path="/admin/:id" element={<AdminJobDetail />} />
+        <Route path="/demo" element={<DemoPage />} />
       </Routes>
       <AdminShortcut />
     </>

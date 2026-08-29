@@ -72,6 +72,8 @@ services:
       WORKFLOW_NETWORK: k2-workflow-net
       SANDBOX_TIMEOUT_SECONDS: "600"
       SANDBOX_CONCURRENCY: "3"
+      YFINANCE_TIMEOUT_SECONDS: "20"
+      VALIDATION_ACQUISITION_MAX_ATTEMPTS: "3"
     env_file: .env
     volumes:
       - ./skills:/app/skills:ro
@@ -91,3 +93,5 @@ volumes:
 networks:
   k2-workflow-net:
     name: k2-workflow-net
+    driver: bridge
+    internal: false

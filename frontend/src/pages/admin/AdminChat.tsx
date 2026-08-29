@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import { getJob, streamJobTrace, submitJob } from '@/api/runtimeClient'
-import type { Message, TraceEvent } from '@/api/runtimeTypes'
+import type { JobResultEnvelope, Message, TraceEvent, WorkflowKind } from '@/api/runtimeTypes'
 
 interface ChatTurn {
   id: string
@@ -21,14 +21,41 @@ function liveLabel(event: TraceEvent): string {
   if (event.kind === 'subagent_end') return '✓ subagent'
   if (event.kind === 'tool_call') return `→ ${event.name ?? 'tool'}`
   if (event.kind === 'tool_result') return `✓ ${event.name ?? 'tool'}`
+  if (event.kind === 'workflow_stage') return `● ${event.name ?? 'workflow stage'}`
   if (event.kind === 'thought') return 'thinking…'
   return 'answering…'
 }
 
-export function AdminChat() {
+function resultText(result: JobResultEnvelope | null): string {
+  if (result === null) return '(no answer produced)'
+  if (result.kind === 'analyst_text') return result.payload.text
+  if (result.kind === 'analyst_bundle') {
+    return `Analyst team completed: ${result.payload.analyst_reports.length} report(s), ${result.payload.evidence.length} evidence record(s). Open the full trace.`
+  }
+  if (result.kind === 'validation_run') {
+    return `Validation run completed: ${result.payload.verdict.outcome}. Open the full trace and report.`
+  }
+  return `Research campaign completed: ${result.payload.outcome}. Open the full trace and report.`
+}
+
+interface AdminChatProps {
+  workflowKind?: WorkflowKind
+  title?: string
+  intro?: string
+  initialInput?: string
+  warning?: string
+}
+
+export function AdminChat({
+  workflowKind = 'analyst',
+  title = 'Admin test chat',
+  intro = 'Send a raw message to trigger and inspect an agent run.',
+  initialInput = '',
+  warning,
+}: AdminChatProps) {
   const [sessionId] = useState(() => crypto.randomUUID())
   const [turns, setTurns] = useState<ChatTurn[]>([])
-  const [input, setInput] = useState('')
+  const [input, setInput] = useState(initialInput)
   const [running, setRunning] = useState(false)
   const [live, setLive] = useState<TraceEvent[]>([])
   const mounted = useRef(true)
@@ -54,7 +81,7 @@ export function AdminChat() {
 
     let stopStream = () => {}
     try {
-      const job = await submitJob({ message, session_id: sessionId, history })
+      const job = await submitJob({ message, session_id: sessionId, history, workflow_kind: workflowKind })
       stopStream = streamJobTrace(job.job_id, (event) => {
         if (event.kind !== 'done' && mounted.current) {
           setLive((previous) => [...previous, event])
@@ -68,9 +95,10 @@ export function AdminChat() {
         const latest = await getJob(job.job_id)
         if (latest.status === 'succeeded' || latest.status === 'failed') {
           done = true
-          const content = latest.status === 'succeeded'
-            ? (latest.result ?? '(no answer produced)')
-            : `⚠️ ${latest.error ?? 'run failed'}`
+          const content =
+            latest.status === 'succeeded'
+              ? resultText(latest.result)
+              : `⚠️ ${latest.error ?? 'run failed'}`
           setTurns((previous) => [
             ...previous,
             { id: crypto.randomUUID(), role: 'assistant', content, jobId: job.job_id },
@@ -103,14 +131,20 @@ export function AdminChat() {
       <header className="flex items-center justify-between border-b border-zinc-800 px-6 py-3">
         <div>
           <Link to="/admin" className="text-sm text-indigo-400 hover:underline">← All jobs</Link>
-          <h1 className="mt-1 text-lg font-semibold">Admin test chat</h1>
+          <h1 className="mt-1 text-lg font-semibold">{title}</h1>
         </div>
         <span className="font-mono text-xs text-zinc-500">session {sessionId.slice(0, 8)}</span>
       </header>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
         {turns.length === 0 && !running && (
-          <p className="text-zinc-500">Send a raw message to trigger and inspect an agent run.</p>
+          <p className="text-zinc-500">{intro}</p>
+        )}
+
+        {warning && (
+          <p className="rounded border border-amber-700/70 bg-amber-950/40 p-3 text-sm text-amber-100">
+            {warning}
+          </p>
         )}
 
         {turns.map((turn) => (

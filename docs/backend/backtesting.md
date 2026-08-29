@@ -35,7 +35,12 @@ Generated code is parsed before execution. Imports, named dangerous calls, and d
 
 ## Known limits / TODO
 
-- No slippage, borrow costs, dividends, corporate actions, benchmark, leverage/margin model, liquidity constraints, or order queue.
+- Validation can enable a frozen daily-OHLCV spread/impact proxy, but the
+  general engine defaults to no liquidity model. The proxy cannot reproduce
+  intraday quotes, order-book depth, queue position, partial fills, or multi-day
+  execution; orders above 10% of lagged ADV are unsupported.
+- No borrow availability or borrow-cost model; Validation is long-only.
+- No dividends, corporate actions, benchmark, leverage/margin model, or order queue.
 - Short-sale cash accounting is simplified; validate economics before using results operationally.
 - Signals can react to same-day adjusted close while `next_day_open` fills, which avoids one direct fill look-ahead but does not establish a full timestamp/data-availability model.
 - Inputs lack domain validation for date order, positive `max_positions`, fee bounds, or universe membership.

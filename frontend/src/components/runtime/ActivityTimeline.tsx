@@ -7,6 +7,7 @@ const ACTIVITY_LABEL = {
   tool_call: 'Tool call',
   tool_result: 'Tool result',
   text: 'Output',
+  workflow_stage: 'Workflow stage',
 } as const
 
 const ACTIVITY_TONE = {
@@ -15,6 +16,7 @@ const ACTIVITY_TONE = {
   tool_call: 'bg-warning-soft text-warning',
   tool_result: 'bg-success-soft text-success',
   text: 'bg-surface-subtle text-content-secondary',
+  workflow_stage: 'bg-primary-soft text-primary',
 } as const
 
 function elapsed(seconds: number): string {

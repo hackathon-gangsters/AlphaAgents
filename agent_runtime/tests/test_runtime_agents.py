@@ -1,13 +1,35 @@
-"""Tests for the Antigravity backend (config assembly + mocked Agent run)."""
+"""Tests for backend-neutral direct agents and the Antigravity adapter."""
 
 from __future__ import annotations
 
-from google.antigravity import types
+import json
+from copy import deepcopy
+from inspect import signature
+from threading import RLock
+from typing import get_type_hints
+
+import pytest
+from google.antigravity import Agent, types
+from google.antigravity.connections.local.local_connection import callable_to_tool_proto
+from google.antigravity.tools.tool_runner import ToolRunner
+from pydantic import BaseModel
 
 from agent_runtime.config import SKILLS_DIR
-from agent_runtime.workflow import trace_client
+from agent_runtime.workflow import agents, trace_client
+from agent_runtime.workflow.agents import (
+    AgentInvocationError,
+    AgentResponseValidationError,
+    build_direct_agent_config,
+    run_agent_with_response_model,
+)
 from agent_runtime.workflow.backends import Capability, SubagentSpec, TeamSpec
 from agent_runtime.workflow.backends import antigravity_backend as ab
+from agent_runtime.workflow.backends.base import AgentConfigurationError
+from agent_runtime.workflow.validation.models import InvestigatorReport
+
+
+class _IncrementRequest(BaseModel):
+    amount: int
 
 
 def test_build_config_maps_capabilities_to_builtin_tools():
@@ -61,6 +83,40 @@ def test_build_config_custom_skills_paths():
     assert cfg.skills_paths == ["/x"]
 
 
+async def test_direct_custom_tool_survives_antigravity_config_deepcopy():
+    class ToolOwner:
+        def __init__(self) -> None:
+            self.lock = RLock()
+            self.value = 0
+
+        def increment(self, request: _IncrementRequest) -> dict[str, int]:
+            with self.lock:
+                self.value += request.amount
+                return {"value": self.value}
+
+    owner = ToolOwner()
+    spec = build_direct_agent_config("tool test", custom_tools=(owner.increment,))
+    config = ab.build_direct_config(spec)
+    copied = deepcopy(config)
+    Agent(config)
+
+    tool = config.tools[0]
+    assert copied.tools[0].fn is tool.fn
+    assert tool.__name__ == "increment"
+    assert list(signature(tool).parameters) == list(
+        signature(owner.increment).parameters
+    )
+    assert get_type_hints(tool) == get_type_hints(owner.increment)
+
+    tool_schema = json.loads(callable_to_tool_proto(tool).parameters_json_schema)
+    assert tool_schema["properties"]["request"]["type"] == "object"
+    assert tool_schema["required"] == ["request"]
+
+    result = await ToolRunner(copied.tools).execute("increment", request={"amount": 3})
+    assert result == {"value": 3}
+    assert owner.value == 3
+
+
 async def test_antigravity_backend_streams_and_returns_text(monkeypatch):
     captured: dict = {}
     emitted: list = []
@@ -97,17 +153,123 @@ async def test_antigravity_backend_streams_and_returns_text(monkeypatch):
     team = TeamSpec("o", [SubagentSpec("a", "d", "i")])
     out = await ab.AntigravityBackend().run(team, "hello")
 
-    assert out == "OUT"  # aggregated from Text chunks
+    assert out == "OUT"
     assert captured["prompt"] == "hello"
-    assert emitted == ["thought", "text"]  # streamed as trace events
+    assert emitted == ["thought", "text"]
+
+
+async def test_direct_agent_dispatches_to_selected_backend(monkeypatch):
+    captured: dict = {}
+
+    class _FakeBackend:
+        async def run_direct(self, spec, prompt):
+            captured.update(spec=spec, prompt=prompt)
+            return "{}"
+
+    monkeypatch.setattr(agents, "get_backend", lambda: _FakeBackend())
+    spec = build_direct_agent_config("typed instructions")
+
+    assert await agents.run_agent(spec, "typed prompt") == "{}"
+    assert captured == {"spec": spec, "prompt": "typed prompt"}
+
+
+async def test_run_agent_with_response_model_retries_invalid_investigator_report(
+    monkeypatch,
+):
+    responses = iter(
+        [
+            '{"investigator":"risk"}',
+            """{
+                "investigator": "risk",
+                "conclusions": [
+                    {"conclusion_id": "risk_01", "text": "Drawdown was material.", "evidence_refs": ["risk.metrics.max_drawdown_pct"]},
+                    {"conclusion_id": "risk_02", "text": "Volatility was elevated.", "evidence_refs": ["risk.metrics.annualized_volatility_pct"]}
+                ]
+            }""",
+        ]
+    )
+    prompts: list[str] = []
+
+    async def _fake_run_agent(config, prompt):
+        del config
+        prompts.append(prompt)
+        return next(responses)
+
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+    report = await run_agent_with_response_model(
+        build_direct_agent_config("risk investigator"),
+        "Return an InvestigatorReport as JSON.",
+        InvestigatorReport,
+    )
+
+    assert report.investigator == "risk"
+    assert len(prompts) == 2
+    assert "previous final response was invalid" in prompts[1]
+
+
+async def test_run_agent_with_response_model_exhausts_its_own_repair_budget(
+    monkeypatch,
+):
+    async def _fake_run_agent(config, prompt):
+        del config, prompt
+        return "not json"
+
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+    with pytest.raises(AgentResponseValidationError) as exc:
+        await run_agent_with_response_model(
+            build_direct_agent_config("risk investigator"),
+            "Return an InvestigatorReport as JSON.",
+            InvestigatorReport,
+        )
+    assert exc.value.attempts == 2
+
+
+async def test_agent_configuration_errors_do_not_consume_response_repairs(monkeypatch):
+    calls = 0
+
+    async def _fake_run_agent(config, prompt):
+        nonlocal calls
+        del config, prompt
+        calls += 1
+        raise AgentConfigurationError("broken_tool", TypeError("bad schema"))
+
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+
+    with pytest.raises(AgentConfigurationError, match="broken_tool"):
+        await run_agent_with_response_model(
+            build_direct_agent_config("risk investigator"),
+            "Return an InvestigatorReport as JSON.",
+            InvestigatorReport,
+        )
+
+    assert calls == 1
+
+
+async def test_agent_invocation_errors_keep_their_own_retry_budget(monkeypatch):
+    calls = 0
+
+    async def _fake_run_agent(config, prompt):
+        nonlocal calls
+        del config, prompt
+        calls += 1
+        raise TimeoutError("provider unavailable")
+
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+
+    with pytest.raises(AgentInvocationError) as exc:
+        await run_agent_with_response_model(
+            build_direct_agent_config("risk investigator"),
+            "Return an InvestigatorReport as JSON.",
+            InvestigatorReport,
+        )
+
+    assert exc.value.attempts == 2
+    assert "TimeoutError" in exc.value.errors
+    assert calls == 2
 
 
 def test_capability_tools_cover_all_capabilities():
-    # Every neutral Capability maps to a concrete Antigravity built-in tool.
     assert set(ab._CAPABILITY_TOOLS) == set(Capability)
-
-
-# --- Trace hooks (relocated from trace_client) -------------------------------
 
 
 class _Call:

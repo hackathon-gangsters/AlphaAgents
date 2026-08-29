@@ -45,6 +45,24 @@ export function AdminJobs() {
           >
             ＋ New test chat
           </Link>
+          <Link
+            to="/admin/full-flow"
+            className="rounded border border-amber-500/70 px-3 py-1.5 text-sm font-medium text-amber-200 hover:bg-amber-500/10"
+          >
+            ＋ Full Flow
+          </Link>
+          <Link
+            to="/admin/validation"
+            className="rounded border border-indigo-500/70 px-3 py-1.5 text-sm font-medium text-indigo-200 hover:bg-indigo-500/10"
+          >
+            ＋ Validation run
+          </Link>
+          <Link
+            to="/admin/research"
+            className="rounded border border-emerald-500/70 px-3 py-1.5 text-sm font-medium text-emerald-200 hover:bg-emerald-500/10"
+          >
+            ＋ Research campaign
+          </Link>
           <Link to="/" className="text-sm text-indigo-400 hover:underline">
             ← Back to product
           </Link>
@@ -64,6 +82,7 @@ export function AdminJobs() {
               <tr className="border-b border-zinc-800 text-left text-zinc-400">
                 <th className="py-2 pr-4">Job</th>
                 <th className="py-2 pr-4">Session</th>
+                <th className="py-2 pr-4">Workflow</th>
                 <th className="py-2 pr-4">Status</th>
                 <th className="py-2 pr-4">Created</th>
               </tr>
@@ -77,6 +96,7 @@ export function AdminJobs() {
                     </Link>
                   </td>
                   <td className="py-2 pr-4 text-zinc-300">{job.spec.session_id}</td>
+                  <td className="py-2 pr-4 font-mono text-xs text-zinc-400">{job.spec.workflow_kind}</td>
                   <td className="py-2 pr-4"><StatusBadge status={job.status} /></td>
                   <td className="py-2 pr-4 text-zinc-400">{formatTimestamp(job.created_at)}</td>
                 </tr>

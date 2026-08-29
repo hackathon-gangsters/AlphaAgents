@@ -1,5 +1,12 @@
 import { env } from '@/config/env'
-import type { Message, RuntimeJob, TraceEvent } from '@/api/runtimeTypes'
+import type {
+  Message,
+  ResearchJobRequest,
+  RuntimeJob,
+  TraceEvent,
+  ValidationJobRequest,
+  WorkflowKind,
+} from '@/api/runtimeTypes'
 
 function base(): string {
   return env.runtimeApiBaseUrl.replace(/\/$/, '')
@@ -12,11 +19,16 @@ function runtimeUrl(path: string): string {
 async function responseError(response: Response, operation: string): Promise<Error> {
   const fallback = `${operation} failed (${response.status})`
   try {
-    const body = await response.json() as { detail?: unknown }
-    return new Error(typeof body.detail === 'string' ? body.detail : fallback)
+    const body: unknown = await response.json()
+    if (typeof body === 'object' && body !== null && 'detail' in body) {
+      const detail = body.detail
+      if (typeof detail === 'string') return new Error(detail)
+      return new Error(`${fallback}: ${JSON.stringify(detail)}`)
+    }
   } catch {
-    return new Error(fallback)
+    // The runtime can return an empty or non-JSON error response.
   }
+  return new Error(fallback)
 }
 
 async function requestJson<T>(path: string, operation: string, init?: RequestInit): Promise<T> {
@@ -30,6 +42,9 @@ export interface SubmitJobInput {
   session_id: string
   history?: Message[]
   skills?: string[]
+  workflow_kind?: WorkflowKind
+  validation_request?: ValidationJobRequest
+  research_request?: ResearchJobRequest
 }
 
 export async function submitJob(input: SubmitJobInput): Promise<RuntimeJob> {
@@ -41,6 +56,9 @@ export async function submitJob(input: SubmitJobInput): Promise<RuntimeJob> {
       message: input.message,
       history: input.history ?? [],
       skills: input.skills ?? [],
+      workflow_kind: input.workflow_kind ?? 'analyst',
+      validation_request: input.validation_request,
+      research_request: input.research_request,
     }),
   })
 }

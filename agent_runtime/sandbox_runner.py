@@ -15,8 +15,10 @@ from agent_runtime.config import (
     GCP_CREDENTIALS_FILE,
     SANDBOX_TIMEOUT_SECONDS,
     TRACE_COLLECTOR_URL,
+    VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     WORKFLOW_IMAGE,
     WORKFLOW_NETWORK,
+    YFINANCE_TIMEOUT_SECONDS,
 )
 from agent_runtime.constants import (
     ENV_AGENT_BACKEND,
@@ -24,10 +26,12 @@ from agent_runtime.constants import (
     ENV_JOB_ID,
     ENV_JOB_INPUT,
     ENV_TRACE_COLLECTOR_URL,
+    ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
+    ENV_YFINANCE_TIMEOUT,
     SANDBOX_GCP_CREDS_PATH,
     SANDBOX_RESULT_PREFIX,
 )
-from agent_runtime.models import JobSpec
+from agent_runtime.models import JobResultEnvelope, JobSpec
 
 logger = logging.getLogger(__name__)
 
@@ -39,17 +43,26 @@ def run_in_sandbox(
     job_id: str,
     run_id: str,
     client: Any | None = None,
-) -> str:
-    """Run one job in a fresh container and return its answer string."""
+) -> JobResultEnvelope:
+    """Run one job in a fresh container and return its validated result."""
     client = client or docker.from_env()  # reads DOCKER_HOST from the env
 
-    payload = json.dumps({"spec": spec.model_dump(), "skills": skills})
+    # ``JobSpec`` now carries dated typed requests.  Use Pydantic's JSON mode
+    # so dates and every nested immutable artifact cross the env boundary in
+    # the same representation the child validates.
+    payload = json.dumps({"spec": spec.model_dump(mode="json"), "skills": skills})
     environment: dict[str, str] = {
         **secrets,
         ENV_JOB_INPUT: payload,
         # Let the child stream agent/subagent activity back to the collector.
         ENV_JOB_ID: job_id,
         ENV_TRACE_COLLECTOR_URL: TRACE_COLLECTOR_URL,
+        # The workflow process must receive external-provider controls; it
+        # deliberately receives neither REDIS_URL nor Docker credentials.
+        ENV_YFINANCE_TIMEOUT: str(YFINANCE_TIMEOUT_SECONDS),
+        ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS: str(
+            VALIDATION_ACQUISITION_MAX_ATTEMPTS
+        ),
         # Select which agent SDK the child runs (antigravity | openai).
         ENV_AGENT_BACKEND: AGENT_BACKEND.value,
     }
@@ -121,10 +134,17 @@ def _gcp_credentials_mount(
     }
 
 
-def _parse_result(stdout: str) -> str:
-    """Extract the base64-encoded answer the child printed to stdout."""
+def _parse_result(stdout: str) -> JobResultEnvelope:
+    """Extract and validate the base64-encoded result from child stdout."""
     for line in reversed(stdout.splitlines()):
         if line.startswith(SANDBOX_RESULT_PREFIX):
             encoded = line[len(SANDBOX_RESULT_PREFIX) :]
-            return base64.b64decode(encoded).decode("utf-8")
+            try:
+                decoded = base64.b64decode(encoded, validate=True).decode("utf-8")
+                return JobResultEnvelope.model_validate_json(decoded)
+            except Exception as exc:  # noqa: BLE001 - normalize child transport errors.
+                raise RuntimeError(
+                    "sandbox produced an invalid result envelope: "
+                    f"{type(exc).__name__}: {exc}"
+                ) from exc
     raise RuntimeError("sandbox produced no result marker")

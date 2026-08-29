@@ -19,6 +19,17 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Protocol, runtime_checkable
 
+from pydantic import BaseModel
+
+
+class AgentConfigurationError(RuntimeError):
+    """A backend could not register a declared agent tool."""
+
+    def __init__(self, tool_name: str, error: Exception) -> None:
+        super().__init__(f"could not configure tool {tool_name!r}: {error}")
+        self.tool_name = tool_name
+        self.error = error
+
 
 class Capability(str, Enum):
     """Backend-neutral subagent capability.
@@ -63,10 +74,33 @@ class TeamSpec:
     subagents: Sequence[SubagentSpec]
 
 
+@dataclass(frozen=True)
+class DirectAgentSpec:
+    """One directly invoked agent with deterministic tools and typed output.
+
+    Research and Validation agents use this shape instead of an orchestrator
+    team.  Keeping the specification neutral lets those workflows use either
+    the OpenAI-compatible backend or the Antigravity adapter.
+    """
+
+    instructions: str
+    custom_tools: Sequence[Callable[..., Any]] = field(default_factory=tuple)
+    response_model: type[BaseModel] | None = None
+
+    @property
+    def tools(self) -> Sequence[Callable[..., Any]]:
+        """Compatibility alias used by workflow tests and diagnostics."""
+        return self.custom_tools
+
+
 @runtime_checkable
 class AgentBackend(Protocol):
     """The pluggable seam every agent SDK adapter implements."""
 
     async def run(self, team: TeamSpec, prompt: str) -> str:
         """Execute ``team`` against ``prompt`` and return the final answer."""
+        ...
+
+    async def run_direct(self, agent: DirectAgentSpec, prompt: str) -> str:
+        """Execute one directly invoked agent and return its final answer."""
         ...

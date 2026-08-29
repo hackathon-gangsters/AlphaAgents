@@ -16,6 +16,7 @@ from agent_runtime.config import AGENT_BACKEND, AgentBackend
 from agent_runtime.workflow.backends.base import (
     DEFAULT_CAPABILITIES,
     Capability,
+    DirectAgentSpec,
     SubagentSpec,
     TeamSpec,
 )
@@ -26,6 +27,7 @@ __all__ = [
     "AgentBackendProtocol",
     "Capability",
     "DEFAULT_CAPABILITIES",
+    "DirectAgentSpec",
     "SubagentSpec",
     "TeamSpec",
     "get_backend",

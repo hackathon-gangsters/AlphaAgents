@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
-from langchain_core.messages import AIMessage
+from typing import Literal
+
+import pytest
+from langchain_core.messages import AIMessage, ToolMessage
 
 from agent_runtime.config import AgentBackend
 from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.backends import (
     Capability,
+    DirectAgentSpec,
     SubagentSpec,
     TeamSpec,
     get_backend,
     web_tools,
 )
 from agent_runtime.workflow.backends.antigravity_backend import AntigravityBackend
-from agent_runtime.workflow.backends.openai_backend import OpenAIBackend
+from agent_runtime.workflow.backends.base import AgentConfigurationError
+from agent_runtime.workflow.backends.openai_backend import OpenAIBackend, _as_tool
 
 # --- Factory -----------------------------------------------------------------
 
@@ -68,11 +73,15 @@ class _ScriptedLLM:
 
     def __init__(self, responses: list[AIMessage]) -> None:
         self._responses = list(responses)
+        self.calls: list[list] = []
+        self.bound_tools = []
 
     def bind_tools(self, tools):  # noqa: ANN001 - test double
+        self.bound_tools = tools
         return self
 
     async def ainvoke(self, messages, config=None):  # noqa: ANN001 - test double
+        self.calls.append(list(messages))
         return self._responses.pop(0)
 
 
@@ -141,3 +150,70 @@ async def test_openai_backend_returns_direct_answer_without_tools(monkeypatch):
     team = TeamSpec("orchestrate", [])
     out = await OpenAIBackend(llm=llm).run(team, "hi")
     assert out == "direct"
+
+
+async def test_openai_backend_runs_direct_typed_agent(monkeypatch):
+    async def _discard(event):
+        return None
+
+    monkeypatch.setattr(trace_client, "emit", _discard)
+
+    llm = _ScriptedLLM([AIMessage(content='{"answer":"direct"}')])
+    spec = DirectAgentSpec(instructions="Return JSON")
+    out = await OpenAIBackend(llm=llm).run_direct(spec, "analyze")
+
+    assert out == '{"answer":"direct"}'
+
+
+def test_openai_tool_adapter_describes_undocumented_callables():
+    def inspect_candidate(candidate_id: str) -> str:
+        return candidate_id
+
+    tool = _as_tool(inspect_candidate)
+
+    assert tool.description == "Run the deterministic inspect candidate workflow tool."
+
+
+def test_openai_tool_adapter_names_schema_failures(monkeypatch):
+    def inspect_candidate(candidate_id: str) -> str:
+        return candidate_id
+
+    def _raise(*args, **kwargs):
+        del args, kwargs
+        raise TypeError("unsupported annotation")
+
+    monkeypatch.setattr("langchain_core.tools.StructuredTool.from_function", _raise)
+
+    with pytest.raises(AgentConfigurationError, match="inspect_candidate"):
+        _as_tool(inspect_candidate)
+
+
+async def test_openai_backend_returns_tool_argument_errors_to_the_model(monkeypatch):
+    async def _discard(event):
+        return None
+
+    monkeypatch.setattr(trace_client, "emit", _discard)
+
+    def inspect_candidate(mode: Literal["valid"]) -> str:
+        """Inspect a candidate in the one supported mode."""
+        return f"inspected:{mode}"
+
+    llm = _ScriptedLLM(
+        [
+            _tool_call("inspect_candidate", {"mode": "invalid"}, "bad"),
+            _tool_call("inspect_candidate", {"mode": "valid"}, "good"),
+            AIMessage(content="complete"),
+        ]
+    )
+    spec = DirectAgentSpec(
+        instructions="Use the inspection tool.",
+        custom_tools=(inspect_candidate,),
+    )
+
+    out = await OpenAIBackend(llm=llm).run_direct(spec, "inspect")
+
+    assert out == "complete"
+    assert isinstance(llm.calls[1][-1], ToolMessage)
+    assert "error: ValidationError:" in llm.calls[1][-1].content
+    assert isinstance(llm.calls[2][-1], ToolMessage)
+    assert llm.calls[2][-1].content == "inspected:valid"
