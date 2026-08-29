@@ -17,12 +17,30 @@ ENV_SKILLS_DIR = "RUNTIME_SKILLS_DIR"
 DEFAULT_REDIS_URL = "redis://localhost:6379/0"
 DEFAULT_SKILLS_DIR = "/app/skills"
 
+# --- Vertex AI backend for the Google Antigravity SDK ---
+# When GOOGLE_GENAI_USE_VERTEXAI is truthy, the SDK routes model calls through
+# Vertex AI (Standard mode) using Application Default Credentials instead of a
+# GEMINI_API_KEY. project/location come from the env vars below.
+ENV_USE_VERTEX = "GOOGLE_GENAI_USE_VERTEXAI"
+ENV_GCP_PROJECT = "GOOGLE_CLOUD_PROJECT"
+ENV_GCP_LOCATION = "GOOGLE_CLOUD_LOCATION"
+ENV_GOOGLE_APP_CREDS = "GOOGLE_APPLICATION_CREDENTIALS"
+DEFAULT_GCP_LOCATION = "us-central1"
+# Fixed path the host service-account key is bind-mounted to inside each sandbox
+# container (the host path in GOOGLE_APPLICATION_CREDENTIALS rarely matches a
+# valid path within the container, so we normalize it to this location).
+SANDBOX_GCP_CREDS_PATH = "/var/secrets/gcp-adc.json"
+
 # --- Secret env-var names forwarded into workflows ---
 SECRET_KEYS: tuple[str, ...] = (
     "AGENT_API_KEY",  # OpenAI-compatible backend auth (any provider)
     "AGENT_BASE_URL",
     "AGENT_MODEL",
-    "GEMINI_API_KEY",  # Google Antigravity SDK auth
+    "GEMINI_API_KEY",  # Google Antigravity SDK auth (Gemini Developer API mode)
+    ENV_USE_VERTEX,  # Vertex AI backend toggle
+    ENV_GCP_PROJECT,  # Vertex AI project id
+    ENV_GCP_LOCATION,  # Vertex AI region
+    ENV_GOOGLE_APP_CREDS,  # service-account key path (ADC) for the sandbox
 )
 
 # --- Inngest ---
