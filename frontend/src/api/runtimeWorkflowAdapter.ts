@@ -57,6 +57,9 @@ function resultText(result: JobResultEnvelope | null): string | null {
   if (result.kind === 'validation_run') {
     return `Validation run completed: ${result.payload.verdict.outcome}.`
   }
+  if (result.kind === 'analyst_bundle') {
+    return `Analyst team completed: ${result.payload.analyst_reports.length} report(s), ${result.payload.evidence.length} finding(s).`
+  }
   return `Research campaign completed: ${result.payload.outcome}.`
 }
 

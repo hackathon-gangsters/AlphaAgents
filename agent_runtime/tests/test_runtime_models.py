@@ -67,6 +67,26 @@ def test_jobspec_validation_workflow_selector_roundtrips_without_changing_defaul
     assert restored.validation_request.as_of_date == date.today()
 
 
+def test_jobspec_full_workflow_uses_only_the_existing_message_fields():
+    spec = JobSpec(
+        session_id="full-model",
+        message="test the complete flow",
+        workflow_kind="full",
+    )
+
+    assert spec.workflow_kind is WorkflowKind.FULL
+    assert spec.validation_request is None
+    assert spec.research_request is None
+
+    with pytest.raises(ValueError, match="full jobs cannot include"):
+        JobSpec(
+            session_id="full-model",
+            message="test the complete flow",
+            workflow_kind="full",
+            research_request=research_request(),
+        )
+
+
 def test_validation_request_persists_as_of_date_and_rejects_future_dates():
     request = ValidationJobRequest(
         hypothesis=FROZEN_HYPOTHESIS,

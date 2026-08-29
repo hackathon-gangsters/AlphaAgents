@@ -91,6 +91,23 @@ def test_submit_typed_research_job(_mock_send):
     assert body["spec"]["research_request"]["as_of_date"] == "2026-01-01"
 
 
+def test_submit_full_job_without_an_extra_request(_mock_send):
+    resp = client.post(
+        "/jobs",
+        json={
+            "session_id": "full-api",
+            "message": "test the complete flow",
+            "workflow_kind": "full",
+        },
+    )
+
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["spec"]["workflow_kind"] == "full"
+    assert body["spec"]["validation_request"] is None
+    assert body["spec"]["research_request"] is None
+
+
 def test_get_unknown_job_404():
     resp = client.get("/jobs/nope")
     assert resp.status_code == 404

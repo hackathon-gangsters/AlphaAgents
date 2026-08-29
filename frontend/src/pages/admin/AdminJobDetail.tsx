@@ -36,6 +36,28 @@ function ResultView({ result }: { result: JobResultEnvelope }) {
   switch (result.kind) {
     case 'analyst_text':
       return <p className="mt-3 whitespace-pre-wrap text-zinc-100">{result.payload.text}</p>
+    case 'analyst_bundle':
+      return (
+        <div className="mt-3 space-y-3 text-sm text-zinc-200">
+          <p>{result.payload.research_question}</p>
+          <p className="text-zinc-400">
+            {result.payload.analyst_reports.length} analyst report(s) · {result.payload.evidence.length} evidence record(s)
+          </p>
+          {result.payload.analyst_reports.map((report) => (
+            <article key={report.analyst} className="rounded border border-zinc-800 p-3">
+              <h3 className="font-medium">{report.analyst}</h3>
+              {report.findings.length > 0 && (
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-zinc-300">
+                  {report.findings.map((finding) => <li key={finding.evidence_id}>{finding.claim}</li>)}
+                </ul>
+              )}
+              {report.limitations.length > 0 && (
+                <p className="mt-2 text-zinc-500">{report.limitations.join(' ')}</p>
+              )}
+            </article>
+          ))}
+        </div>
+      )
     case 'validation_run':
       return <ValidationResultView result={result.payload} />
     case 'research_campaign':
@@ -58,6 +80,13 @@ function JobDetailView({ id }: { id: string }) {
     refetchInterval: 3000,
     enabled: Boolean(id),
   })
+
+  const fullFlowPassed = Boolean(
+    job?.spec.workflow_kind === 'full'
+      && job.result?.kind === 'research_campaign'
+      && job.result.payload.outcome === 'COMPLETED'
+      && job.result.payload.validations.length > 0,
+  )
 
   useEffect(() => {
     const stop = streamJobTrace(id, (event) => {
@@ -84,6 +113,11 @@ function JobDetailView({ id }: { id: string }) {
         <section className="mb-4 rounded border border-zinc-800 bg-zinc-900/50 p-3">
           <p className="text-sm text-zinc-400">Task</p>
           <p className="text-zinc-200">{job.spec.message}</p>
+          {job.spec.workflow_kind === 'full' && job.result?.kind === 'research_campaign' && (
+            <p className={`mt-3 text-sm ${fullFlowPassed ? 'text-emerald-300' : 'text-amber-300'}`}>
+              Full-flow smoke {fullFlowPassed ? 'passed' : 'did not reach Validation'}
+            </p>
+          )}
           {job.result && <><p className="mt-3 text-sm text-zinc-400">Result</p><ResultView result={job.result} /></>}
           {job.error && <p className="mt-3 text-rose-400">Error: {job.error}</p>}
         </section>

@@ -46,6 +46,12 @@ export function AdminJobs() {
             ＋ New test chat
           </Link>
           <Link
+            to="/admin/full-flow"
+            className="rounded border border-amber-500/70 px-3 py-1.5 text-sm font-medium text-amber-200 hover:bg-amber-500/10"
+          >
+            ＋ Full Flow
+          </Link>
+          <Link
             to="/admin/validation"
             className="rounded border border-indigo-500/70 px-3 py-1.5 text-sm font-medium text-indigo-200 hover:bg-indigo-500/10"
           >

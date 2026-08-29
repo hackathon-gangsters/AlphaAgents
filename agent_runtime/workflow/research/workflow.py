@@ -69,6 +69,7 @@ _DELAY_STRESS_DAYS = 1
 async def run_research_campaign(
     request: ResearchJobRequest,
     *,
+    enforce_evidence_cutoff: bool = True,
     thesis_researcher: ThesisResearcher | None = None,
     strategy_researcher: StrategyResearcher | None = None,
     discovery_runner: DiscoveryRunner | None = None,
@@ -82,7 +83,8 @@ async def run_research_campaign(
     a successful, fully serializable campaign result.
     """
     windows = build_campaign_windows(request.as_of_date)
-    validate_research_input(request.research_input, windows)
+    if enforce_evidence_cutoff:
+        validate_research_input(request.research_input, windows)
     campaign_id = build_research_campaign_id(request)
     thesis_runner = thesis_researcher or run_thesis_researcher
     strategy_runner = strategy_researcher or run_strategy_researcher

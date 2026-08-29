@@ -92,9 +92,12 @@ The runtime accepts typed Research jobs and returns self-contained
 generation, deterministic discovery, finalist selection, and sequential
 Validation Team runs. After `make stack`, the browser Research submission and
 result UI is available at `http://localhost:3000/admin/research`. The typed
-Analyst-to-Research handoff is not yet implemented, so callers must supply the
-typed analyst reports and dated evidence directly in that form or through the
-runtime API.
+Analyst-to-Research handoff is not implemented as a production Evidence Store,
+so callers normally supply typed analyst reports and dated evidence directly in
+that form or through the runtime API. For the competition demo,
+`http://localhost:3000/admin/full-flow` adapts the lightweight Analyst bundle
+into a Research job and deliberately bypasses the evidence-date cutoff. It is
+for demonstrating orchestration only, not leakage-safe research.
 
 ## Status Convention
 

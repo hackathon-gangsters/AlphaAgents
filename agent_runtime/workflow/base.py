@@ -10,6 +10,7 @@ Research campaign and returns a versioned transport envelope.  It runs inside th
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 
 from agent_runtime.models import (
     AnalystBundleResult,
@@ -20,6 +21,14 @@ from agent_runtime.models import (
     WorkflowKind,
 )
 from agent_runtime.workflow import trace_client
+from agent_runtime.workflow.analyst.schema import AnalystTeamBundle
+from agent_runtime.workflow.research.models import (
+    AnalystOutput,
+    EvidenceFinding,
+    ResearchEvidence,
+    ResearchJobRequest,
+    ResearchTeamInput,
+)
 from agent_runtime.workflow.research.workflow import run_research_campaign
 from agent_runtime.workflow.team import run_analysis_team
 from agent_runtime.workflow.validation.report import compile_validation_report
@@ -54,6 +63,13 @@ def run_workflow(
             ),
         )
 
+    if spec.workflow_kind is WorkflowKind.FULL:
+        research_result = asyncio.run(_run_full_workflow(spec, skills))
+        return JobResultEnvelope(
+            kind="research_campaign",
+            payload=research_result,
+        )
+
     if spec.workflow_kind is WorkflowKind.VALIDATION:
         request = spec.validation_request
         if request is None:  # Defensive guard for callers that bypass Pydantic.
@@ -73,6 +89,78 @@ def run_workflow(
     return JobResultEnvelope(
         kind="research_campaign",
         payload=research_result,
+    )
+
+
+async def _run_full_workflow(spec: JobSpec, skills: list[str]):
+    """Run the competition-demo Analyst-to-Research handoff in one job.
+
+    This intentionally treats analyst claims as Research evidence and skips the
+    historical cutoff check. The direct Research workflow retains that check.
+    """
+    campaign_date = date.today()
+    await _emit_full_stage("analyst_handoff", "started")
+    bundle = await run_analysis_team(spec.message, spec.history, skills)
+    research_input = _research_input_from_analyst_bundle(bundle, campaign_date)
+    await _emit_full_stage(
+        "analyst_handoff",
+        "completed",
+        text=(
+            f"reports={len(research_input.analyst_reports)}; "
+            f"evidence={len(research_input.evidence)}; cutoff=enforcement-disabled"
+        ),
+    )
+    request = ResearchJobRequest.model_validate(
+        {
+            "research_input": research_input,
+            "as_of_date": campaign_date,
+        },
+        context={"enforce_evidence_cutoff": False},
+    )
+    return await run_research_campaign(request, enforce_evidence_cutoff=False)
+
+
+def _research_input_from_analyst_bundle(
+    bundle: AnalystTeamBundle, observation_end_date: date
+) -> ResearchTeamInput:
+    """Adapt the current lightweight Analyst bundle to a Research handoff."""
+    return ResearchTeamInput(
+        research_question=bundle.research_question,
+        analyst_reports=tuple(
+            AnalystOutput(
+                analyst=report.analyst,
+                findings=tuple(
+                    EvidenceFinding(
+                        evidence_id=finding.evidence_id,
+                        claim=finding.claim,
+                    )
+                    for finding in report.findings
+                ),
+                limitations=tuple(report.limitations),
+            )
+            for report in bundle.analyst_reports
+        ),
+        evidence=tuple(
+            ResearchEvidence(
+                evidence_id=evidence.evidence_id,
+                observation_end_date=observation_end_date,
+                data=evidence.data,
+            )
+            for evidence in bundle.evidence
+        ),
+    )
+
+
+async def _emit_full_stage(stage: str, status: str, *, text: str | None = None) -> None:
+    """Emit the narrow boundary between Analyst and Research for full demos."""
+    detail = status if text is None else f"{status}; {text}"
+    await trace_client.emit(
+        TraceEvent(
+            kind="workflow_stage",
+            actor="full_flow_orchestrator",
+            name=stage,
+            text=detail,
+        )
     )
 
 

@@ -3,7 +3,7 @@ export interface Message {
   content: string
 }
 
-export type WorkflowKind = 'analyst' | 'validation' | 'research'
+export type WorkflowKind = 'analyst' | 'validation' | 'research' | 'full'
 
 export interface ScalarParameter {
   value: string | boolean | number
@@ -77,6 +77,15 @@ export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed'
 
 export interface AnalystTextResult {
   text: string
+}
+
+export interface AnalystBundleResult {
+  research_question: string
+  analyst_reports: AnalystOutput[]
+  evidence: Array<{
+    evidence_id: string
+    data: Record<string, unknown>
+  }>
 }
 
 export interface SymbolCoverage {
@@ -336,6 +345,11 @@ export type JobResultEnvelope =
       schema_version: string
       kind: 'analyst_text'
       payload: AnalystTextResult
+    }
+  | {
+      schema_version: string
+      kind: 'analyst_bundle'
+      payload: AnalystBundleResult
     }
   | {
       schema_version: string

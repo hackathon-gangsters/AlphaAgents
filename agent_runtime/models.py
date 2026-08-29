@@ -38,13 +38,16 @@ class WorkflowKind(str, Enum):
     """The workflow selected for a job.
 
     ``ANALYST`` remains the default so every existing API caller retains its
-    current behavior.  Typed Validation and Research requests are explicit so
+    current behavior. Typed Validation and Research requests are explicit so
     conversation text can never become executable campaign input by accident.
+    ``FULL`` is a competition-demo shortcut that joins the existing teams from
+    one natural-language prompt.
     """
 
     ANALYST = "analyst"
     VALIDATION = "validation"
     RESEARCH = "research"
+    FULL = "full"
 
 
 class Message(BaseModel):
@@ -92,6 +95,11 @@ class JobSpec(BaseModel):
                 raise ValueError("analyst jobs cannot include validation_request")
             if self.research_request is not None:
                 raise ValueError("analyst jobs cannot include research_request")
+            return self
+
+        if self.workflow_kind is WorkflowKind.FULL:
+            if self.validation_request is not None or self.research_request is not None:
+                raise ValueError("full jobs cannot include typed validation or research requests")
             return self
 
         expected_requests = {

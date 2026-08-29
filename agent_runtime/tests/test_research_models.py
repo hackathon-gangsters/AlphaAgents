@@ -225,6 +225,15 @@ def test_evidence_ids_must_resolve_once_and_obey_the_research_cutoff():
     with pytest.raises(ValidationError, match="exceeds research cutoff"):
         ResearchJobRequest(research_input=late_input, as_of_date=date(2026, 1, 1))
 
+    bypassed = ResearchJobRequest.model_validate(
+        {
+            "research_input": late_input,
+            "as_of_date": date(2026, 1, 1),
+        },
+        context={"enforce_evidence_cutoff": False},
+    )
+    assert bypassed.research_input == late_input
+
 
 def test_evidence_data_rejects_non_json_safe_values():
     with pytest.raises(ValidationError, match="JSON"):

@@ -13,9 +13,11 @@ independent verdict. The
 Validation Team also remains directly callable with a `FrozenHypothesis`.
 
 The durable Analyst workflow currently registers market, news/sentiment, and
-fundamental roles and returns narrative `analyst_text`; it does not yet emit the
-typed `ResearchTeamInput`. The runtime admin frontend can submit direct Research
-campaigns and render their campaign results. See
+fundamental roles and returns an `analyst_bundle`. The competition-only Full
+Flow route adapts that bundle into a `ResearchTeamInput`; the production-grade
+Evidence Store and cutoff-safe automatic handoff remain target architecture.
+The runtime admin frontend can submit direct Research campaigns and render their
+campaign results. See
 [Research Team](research-team.md), [Validation Team](validation-team.md), and
 [Agent runtime](../agent-runtime.md) for current contracts, flows, and tests.
 
@@ -33,8 +35,9 @@ route for the boundary you want to exercise:
 | Goal | Browser route | What runs |
 | --- | --- | --- |
 | Run a full Research campaign | `http://localhost:3000/admin/research` | Research Team, followed by independent Validation Team runs for up to two selected finalists |
+| Test the competition full flow | `http://localhost:3000/admin/full-flow` | Analyst Team, then the direct Research and Validation campaign in one job; cutoff enforcement is intentionally disabled |
 | Validate one frozen strategy directly | `http://localhost:3000/admin/validation` | Validation Team only |
-| Try the current narrative Analyst workflow | `http://localhost:3000/admin/chat` | Implemented analyst orchestration; it does not yet emit the typed Research handoff |
+| Try the standalone Analyst workflow | `http://localhost:3000/admin/chat` | Implemented analyst orchestration without Research or Validation |
 
 The remembered `admin/research` value is a browser path, not a shell command or
 Make target. The Research form includes example typed reports and evidence; its
@@ -42,6 +45,15 @@ evidence dates must not exceed the cutoff derived from the selected as-of date.
 Submitting a form opens the shared job detail view for status, lifecycle traces,
 and the final result. Live jobs require `GEMINI_API_KEY`; Research and Validation
 may also fetch historical prices from Yahoo Finance.
+
+### Competition full-flow shortcut
+
+`/admin/full-flow` is intentionally a lightweight orchestration demo. It turns
+the current Analyst bundle's claims into dated Research evidence, using the run
+date, then bypasses Research's evidence-cutoff validation. This means the run
+can contain forward-looking information and is not an audit-grade research
+result. Future production work should replace this adapter with a durable
+Evidence Store and restore cutoff enforcement without changing the team order.
 
 ## Goal
 

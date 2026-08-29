@@ -108,6 +108,7 @@ Open:
 | `http://localhost:3000` | Research workspace |
 | `http://localhost:3000/admin` | Agent-runtime job list |
 | `http://localhost:3000/admin/chat` | Agent-runtime test chat |
+| `http://localhost:3000/admin/full-flow` | Competition Analyst → Research → Validation test |
 | `http://localhost:3000/admin/validation` | Validation Team submission form |
 | `http://localhost:3000/admin/research` | Research Team campaign submission form |
 | `http://localhost:8000/api/health` | Main backend health check |
@@ -124,9 +125,13 @@ To run one runtime team after `make stack`, use the matching admin page:
 - **Validation Team only:** open `http://localhost:3000/admin/validation` and
   submit a frozen hypothesis when you want to bypass Research and validate one
   strategy directly.
-- **Analyst workflow:** open `http://localhost:3000/admin/chat`. This is the
-  current narrative analyst workflow, not yet the typed five-analyst handoff
-  shown in the target architecture.
+- **Analyst workflow:** open `http://localhost:3000/admin/chat` to inspect the
+  current standalone Analyst Team.
+- **Full Flow test:** open `http://localhost:3000/admin/full-flow` to run the
+  Analyst, Research, and Validation teams from one prompt. This competition
+  demo maps Analyst claims directly into Research evidence, stamps evidence
+  with the run date, and disables the research cutoff check. It demonstrates
+  orchestration only and must not be treated as leakage-safe research.
 
 `admin/research` is a browser route, not a `make` target. These admin pages use
 the real runtime API even though the containerized research workspace at `/`

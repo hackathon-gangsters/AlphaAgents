@@ -20,6 +20,7 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -214,7 +215,9 @@ class ResearchJobRequest(FrozenResearchModel):
     as_of_date: date = Field(default_factory=date.today)
 
     @model_validator(mode="after")
-    def input_must_precede_its_derived_research_cutoff(self) -> ResearchJobRequest:
+    def input_must_precede_its_derived_research_cutoff(
+        self, info: ValidationInfo
+    ) -> ResearchJobRequest:
         # Keep the date calculation in the policy module so all callers use one
         # deterministic definition.  A local import avoids a module cycle.
         from agent_runtime.workflow.research.specification import (
@@ -222,9 +225,14 @@ class ResearchJobRequest(FrozenResearchModel):
             validate_research_input,
         )
 
-        validate_research_input(
-            self.research_input, build_campaign_windows(self.as_of_date)
+        enforce_cutoff = not (
+            info.context is not None
+            and info.context.get("enforce_evidence_cutoff") is False
         )
+        if enforce_cutoff:
+            validate_research_input(
+                self.research_input, build_campaign_windows(self.as_of_date)
+            )
         return self
 
 
