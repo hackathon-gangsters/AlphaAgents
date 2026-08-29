@@ -13,7 +13,7 @@ from google.antigravity import types as ag_types
 
 from agent_runtime import workflow_runner
 from agent_runtime.constants import ENV_JOB_INPUT, SANDBOX_RESULT_PREFIX
-from agent_runtime.workflow import agents
+from agent_runtime.workflow.backends import antigravity_backend
 
 
 class _FakeResponse:
@@ -40,7 +40,8 @@ class _FakeAgent:
 
 
 def test_runner_emits_team_answer(monkeypatch, capsys):
-    monkeypatch.setattr(agents, "Agent", _FakeAgent)
+    # Default AGENT_BACKEND is antigravity; patch the SDK Agent it drives.
+    monkeypatch.setattr(antigravity_backend, "Agent", _FakeAgent)
     payload = {
         "spec": {"session_id": "s1", "message": "analyze NVDA", "history": []},
         "skills": [],
