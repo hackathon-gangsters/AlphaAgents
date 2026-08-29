@@ -17,12 +17,14 @@ from pydantic import BaseModel
 from agent_runtime.config import SKILLS_DIR
 from agent_runtime.workflow import agents, trace_client
 from agent_runtime.workflow.agents import (
+    AgentInvocationError,
     AgentResponseValidationError,
     build_direct_agent_config,
     run_agent_with_response_model,
 )
 from agent_runtime.workflow.backends import Capability, SubagentSpec, TeamSpec
 from agent_runtime.workflow.backends import antigravity_backend as ab
+from agent_runtime.workflow.backends.base import AgentConfigurationError
 from agent_runtime.workflow.validation.models import InvestigatorReport
 
 
@@ -220,6 +222,50 @@ async def test_run_agent_with_response_model_exhausts_its_own_repair_budget(
             InvestigatorReport,
         )
     assert exc.value.attempts == 2
+
+
+async def test_agent_configuration_errors_do_not_consume_response_repairs(monkeypatch):
+    calls = 0
+
+    async def _fake_run_agent(config, prompt):
+        nonlocal calls
+        del config, prompt
+        calls += 1
+        raise AgentConfigurationError("broken_tool", TypeError("bad schema"))
+
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+
+    with pytest.raises(AgentConfigurationError, match="broken_tool"):
+        await run_agent_with_response_model(
+            build_direct_agent_config("risk investigator"),
+            "Return an InvestigatorReport as JSON.",
+            InvestigatorReport,
+        )
+
+    assert calls == 1
+
+
+async def test_agent_invocation_errors_keep_their_own_retry_budget(monkeypatch):
+    calls = 0
+
+    async def _fake_run_agent(config, prompt):
+        nonlocal calls
+        del config, prompt
+        calls += 1
+        raise TimeoutError("provider unavailable")
+
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+
+    with pytest.raises(AgentInvocationError) as exc:
+        await run_agent_with_response_model(
+            build_direct_agent_config("risk investigator"),
+            "Return an InvestigatorReport as JSON.",
+            InvestigatorReport,
+        )
+
+    assert exc.value.attempts == 2
+    assert "TimeoutError" in exc.value.errors
+    assert calls == 2
 
 
 def test_capability_tools_cover_all_capabilities():

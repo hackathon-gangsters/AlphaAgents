@@ -16,10 +16,13 @@ from typing import Literal
 from agent_runtime.models import TraceEvent
 from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.agents import (
+    AgentInvocationError,
+    AgentResponseValidationError,
     build_direct_agent_config,
     run_agent_with_response_model,
 )
 from agent_runtime.workflow.backends import SubagentSpec
+from agent_runtime.workflow.backends.base import AgentConfigurationError
 from agent_runtime.workflow.validation.context import ValidationRunContext
 from agent_runtime.workflow.validation.contexts import (
     build_performance_context,
@@ -61,10 +64,33 @@ _INVESTIGATOR_DOMAINS: tuple[InvestigatorDomain, ...] = (
     "risk",
     "robustness",
 )
+_TOOL_FREE_FALLBACK_LIMITATION = (
+    "This investigator completed in tool-free fallback mode after its "
+    "tool-enabled attempt failed."
+)
 
 
 class ValidationTeamStateError(RuntimeError):
     """A validation action was attempted in an invalid job-local state."""
+
+
+class InvestigatorReviewError(RuntimeError):
+    """An investigator exhausted both its primary and tool-free fallback paths."""
+
+    def __init__(
+        self,
+        domain: InvestigatorDomain,
+        primary_error: Exception,
+        fallback_error: Exception,
+    ) -> None:
+        super().__init__(
+            f"{domain} investigator failed after tool-free fallback: "
+            f"primary={type(primary_error).__name__}: {primary_error}; "
+            f"fallback={type(fallback_error).__name__}: {fallback_error}"
+        )
+        self.domain = domain
+        self.primary_error = primary_error
+        self.fallback_error = fallback_error
 
 
 class ValidationTeamContext:
@@ -125,6 +151,7 @@ class ValidationTeamContext:
         experiment_id: str,
         dimension: Literal["symbol"] = "symbol",
     ) -> ToolEvidenceResult:
+        """Append or reuse realized baseline PnL attribution by symbol."""
         return self._investigator_tools().calculate_attribution(
             experiment_id, dimension
         )
@@ -134,6 +161,7 @@ class ValidationTeamContext:
         experiment_id: str,
         window_days: Literal[21, 63, 126] = 63,
     ) -> ToolEvidenceResult:
+        """Append or reuse rolling baseline performance for an allowed window."""
         return self._investigator_tools().calculate_rolling_performance(
             experiment_id, window_days
         )
@@ -141,11 +169,13 @@ class ValidationTeamContext:
     def calculate_concentration(
         self, experiment_id: str, top_n: int = 5
     ) -> ToolEvidenceResult:
+        """Append or reuse top-symbol concentration of absolute realized PnL."""
         return self._investigator_tools().calculate_concentration(experiment_id, top_n)
 
     def calculate_drawdown_episodes(
         self, experiment_id: str, top_n: int = 5
     ) -> ToolEvidenceResult:
+        """Append or reuse the worst completed drawdown episodes."""
         return self._investigator_tools().calculate_drawdown_episodes(
             experiment_id, top_n
         )
@@ -155,6 +185,7 @@ class ValidationTeamContext:
         experiment_id: str,
         confidence: Literal[0.9, 0.95, 0.99] = 0.95,
     ) -> ToolEvidenceResult:
+        """Append or reuse historical baseline-return tail metrics."""
         return self._investigator_tools().calculate_tail_metrics(
             experiment_id, confidence
         )
@@ -165,6 +196,7 @@ class ValidationTeamContext:
         window_days: Literal[5, 21, 63] = 21,
         top_n: int = 5,
     ) -> ToolEvidenceResult:
+        """Append or reuse the worst completed rolling baseline periods."""
         return self._investigator_tools().calculate_worst_periods(
             experiment_id, window_days, top_n
         )
@@ -184,6 +216,7 @@ class ValidationTeamContext:
         experiment_id: str,
         metric: ExecutionComparisonMetric = "sharpe_ratio",
     ) -> ToolEvidenceResult:
+        """Compare completed preregistered subperiods for one metric."""
         return self._investigator_tools().compare_subperiods(experiment_id, metric)
 
     def compare_execution_assumptions(
@@ -191,6 +224,7 @@ class ValidationTeamContext:
         experiment_id: str,
         metric: ExecutionComparisonMetric = "total_return_pct",
     ) -> ToolEvidenceResult:
+        """Compare completed execution assumptions for one metric."""
         return self._investigator_tools().compare_execution_assumptions(
             experiment_id, metric
         )
@@ -376,11 +410,7 @@ async def _run_investigator_review(
         custom_tools=custom_tools,
         response_model=InvestigatorReport,
     )
-    prompt = (
-        "Return one InvestigatorReport JSON object for the supplied compact "
-        "context.\n\n## Compact investigator context\n"
-        + prompt_context.model_dump_json(indent=2)
-    )
+    prompt = _investigator_prompt(prompt_context)
 
     def validate_response(report: InvestigatorReport) -> InvestigatorReport:
         if report.investigator != domain:
@@ -399,18 +429,108 @@ async def _run_investigator_review(
         status="started",
         actor=investigator_name,
     )
-    report = await run_agent_with_response_model(
-        config,
-        prompt,
-        InvestigatorReport,
-        response_validator=validate_response,
-    )
+    try:
+        report = await run_agent_with_response_model(
+            config,
+            prompt,
+            InvestigatorReport,
+            response_validator=validate_response,
+        )
+    except (
+        AgentConfigurationError,
+        AgentInvocationError,
+        AgentResponseValidationError,
+    ) as primary_error:
+        report = await _run_tool_free_investigator_fallback(
+            context=context,
+            domain=domain,
+            investigator_name=investigator_name,
+            primary_error=primary_error,
+            response_validator=validate_response,
+        )
+    except Exception as exc:
+        await _emit_validation_stage(
+            investigator_name,
+            status="failed",
+            actor=investigator_name,
+            text=f"error={type(exc).__name__}",
+        )
+        raise
     await _emit_validation_stage(
         investigator_name,
         status="completed",
         actor=investigator_name,
+        text=(
+            "mode=tool_free_fallback"
+            if _TOOL_FREE_FALLBACK_LIMITATION in report.limitations
+            else None
+        ),
     )
     return report
+
+
+async def _run_tool_free_investigator_fallback(
+    *,
+    context: ValidationTeamContext,
+    domain: InvestigatorDomain,
+    investigator_name: str,
+    primary_error: Exception,
+    response_validator,
+) -> InvestigatorReport:
+    """Retry one failed investigator from refreshed evidence without tools."""
+    fallback_stage = f"{investigator_name}_fallback"
+    await _emit_validation_stage(
+        fallback_stage,
+        status="started",
+        actor=investigator_name,
+        text=f"mode=tool_free; reason={type(primary_error).__name__}",
+    )
+    prompt_context, instructions, _ = _investigator_inputs(context, domain)
+    fallback_config = build_direct_agent_config(
+        instructions,
+        response_model=InvestigatorReport,
+    )
+    fallback_prompt = (
+        _investigator_prompt(prompt_context)
+        + "\n\nNo tools are available on this fallback attempt; use only the "
+        "supplied compact evidence."
+    )
+    try:
+        report = await run_agent_with_response_model(
+            fallback_config,
+            fallback_prompt,
+            InvestigatorReport,
+            max_repairs=0,
+            response_validator=response_validator,
+        )
+    except Exception as fallback_error:
+        await _emit_validation_stage(
+            fallback_stage,
+            status="failed",
+            actor=investigator_name,
+            text=f"error={type(fallback_error).__name__}",
+        )
+        await _emit_validation_stage(
+            investigator_name,
+            status="failed",
+            actor=investigator_name,
+            text=f"error={type(fallback_error).__name__}",
+        )
+        raise InvestigatorReviewError(
+            domain,
+            primary_error,
+            fallback_error,
+        ) from fallback_error
+
+    await _emit_validation_stage(
+        fallback_stage,
+        status="completed",
+        actor=investigator_name,
+        text="mode=tool_free",
+    )
+    return report.model_copy(
+        update={"limitations": (*report.limitations, _TOOL_FREE_FALLBACK_LIMITATION)}
+    )
 
 
 def _investigator_inputs(
@@ -444,6 +564,15 @@ def _investigator_inputs(
         build_robustness_context(experiment, experiment_id=experiment.experiment_id),
         ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS,
         _robustness_tools(context),
+    )
+
+
+def _investigator_prompt(prompt_context: object) -> str:
+    """Serialize one compact investigator context into its direct-agent prompt."""
+    return (
+        "Return one InvestigatorReport JSON object for the supplied compact "
+        "context.\n\n## Compact investigator context\n"
+        + prompt_context.model_dump_json(indent=2)
     )
 
 

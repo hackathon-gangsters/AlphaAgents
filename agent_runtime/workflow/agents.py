@@ -13,6 +13,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel, ValidationError
 
 from agent_runtime.workflow.backends import DirectAgentSpec, get_backend
+from agent_runtime.workflow.backends.base import AgentConfigurationError
 
 ResponseModelT = TypeVar("ResponseModelT", bound=BaseModel)
 
@@ -23,6 +24,17 @@ class AgentResponseValidationError(ValueError):
     def __init__(self, attempts: int, errors: str) -> None:
         super().__init__(
             f"agent response was invalid after {attempts} attempt(s): {errors}"
+        )
+        self.attempts = attempts
+        self.errors = errors
+
+
+class AgentInvocationError(RuntimeError):
+    """Raised when an agent invocation exhausts its transient retry budget."""
+
+    def __init__(self, attempts: int, errors: str) -> None:
+        super().__init__(
+            f"agent invocation failed after {attempts} attempt(s): {errors}"
         )
         self.attempts = attempts
         self.errors = errors
@@ -68,23 +80,16 @@ async def run_agent_with_response_model(
 
     attempt_prompt = prompt
     last_error = ""
+    last_failure_kind = "response"
     raw_response = ""
     for attempt in range(max_repairs + 1):
         try:
             raw_response = await run_agent(config, attempt_prompt)
-            parsed = parse_agent_response(raw_response, response_model)
-            return response_validator(parsed) if response_validator else parsed
-        except (ValidationError, ValueError) as exc:
-            last_error = str(exc)
-            if attempt == max_repairs:
-                break
-            attempt_prompt = (
-                f"{prompt}\n\nYour previous final response was invalid:\n"
-                f"{raw_response}\n\nReturn a complete JSON object only that conforms "
-                f"to the requested schema. Validation errors:\n{last_error}"
-            )
+        except AgentConfigurationError:
+            raise
         except Exception as exc:  # noqa: BLE001 - an agent invocation boundary.
             last_error = f"{type(exc).__name__}: {exc}"
+            last_failure_kind = "invocation"
             if attempt == max_repairs:
                 break
             attempt_prompt = (
@@ -92,5 +97,22 @@ async def run_agent_with_response_model(
                 "valid response. Return a complete JSON object only that conforms "
                 f"to the requested schema. Failure:\n{last_error}"
             )
+            continue
 
+        try:
+            parsed = parse_agent_response(raw_response, response_model)
+            return response_validator(parsed) if response_validator else parsed
+        except (ValidationError, ValueError) as exc:
+            last_error = str(exc)
+            last_failure_kind = "response"
+            if attempt == max_repairs:
+                break
+            attempt_prompt = (
+                f"{prompt}\n\nYour previous final response was invalid:\n"
+                f"{raw_response}\n\nReturn a complete JSON object only that conforms "
+                f"to the requested schema. Validation errors:\n{last_error}"
+            )
+
+    if last_failure_kind == "invocation":
+        raise AgentInvocationError(max_repairs + 1, last_error)
     raise AgentResponseValidationError(max_repairs + 1, last_error)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from inspect import getdoc
 from typing import Any
 from uuid import UUID
 
@@ -25,7 +26,12 @@ from agent_runtime.config import (
 from agent_runtime.models import TraceEvent
 from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.backends import web_tools
-from agent_runtime.workflow.backends.base import DirectAgentSpec, SubagentSpec, TeamSpec
+from agent_runtime.workflow.backends.base import (
+    AgentConfigurationError,
+    DirectAgentSpec,
+    SubagentSpec,
+    TeamSpec,
+)
 
 # Bound on tool-calling iterations per (sub)agent loop.
 MAX_TOOL_ITERATIONS = 8
@@ -69,7 +75,24 @@ def _as_tool(fn: Any) -> BaseTool:
     """Wrap a plain callable as a langchain tool (pass BaseTools through)."""
     if isinstance(fn, BaseTool):
         return fn
-    return StructuredTool.from_function(fn)
+    tool_name = getattr(fn, "__name__", type(fn).__name__)
+    description = getdoc(fn) or _fallback_tool_description(tool_name)
+    try:
+        return StructuredTool.from_function(fn, description=description)
+    except Exception as exc:  # noqa: BLE001 - normalize SDK schema failures.
+        raise AgentConfigurationError(tool_name, exc) from exc
+
+
+def _fallback_tool_description(tool_name: str) -> str:
+    """Describe an undocumented deterministic callable for the model tool schema."""
+    readable_name = tool_name.replace("_", " ")
+    return f"Run the deterministic {readable_name} workflow tool."
+
+
+def _tool_error_result(exc: Exception) -> str:
+    """Return a bounded, model-visible tool failure without a traceback."""
+    detail = trace_client.truncate(str(exc), 500)
+    return f"error: {type(exc).__name__}: {detail}"
 
 
 class OpenAIBackend:
@@ -147,7 +170,10 @@ class OpenAIBackend:
                 if tool is None:
                     result: Any = f"error: unknown tool {tc['name']}"
                 else:
-                    result = await tool.ainvoke(tc.get("args", {}), config=cfg)
+                    try:
+                        result = await tool.ainvoke(tc.get("args", {}), config=cfg)
+                    except Exception as exc:  # noqa: BLE001 - let the model repair args.
+                        result = _tool_error_result(exc)
                 messages.append(ToolMessage(content=str(result), tool_call_id=tc["id"]))
 
         # Iteration budget exhausted — return the last assistant text we have.

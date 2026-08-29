@@ -19,6 +19,8 @@ from agent_runtime.tests.test_validation_experiment import _bars, _spec
 from agent_runtime.workflow import agents
 from agent_runtime.workflow.agents import build_direct_agent_config
 from agent_runtime.workflow.backends import antigravity_backend
+from agent_runtime.workflow.backends.base import AgentConfigurationError
+from agent_runtime.workflow.backends.openai_backend import _as_tool
 from agent_runtime.workflow.validation import team as validation_team
 from agent_runtime.workflow.validation.experiment import ValidationExperimentRunner
 from agent_runtime.workflow.validation.models import (
@@ -28,6 +30,7 @@ from agent_runtime.workflow.validation.models import (
     ValidationVerdict,
 )
 from agent_runtime.workflow.validation.team import (
+    InvestigatorReviewError,
     ValidationTeamContext,
     ValidationTeamStateError,
     build_validation_subagents,
@@ -138,6 +141,36 @@ def test_research_variants_enable_only_the_robustness_comparison_tool():
     assert context.experiment.evidence.robustness.parameter_comparisons
 
 
+def test_validation_investigator_tools_have_openai_descriptions():
+    context = _completed_context()
+    tool_sets = [
+        validation_team._investigator_inputs(context, domain)[2]
+        for domain in ("performance", "risk", "robustness")
+    ]
+    no_variant_robustness_tools = validation_team._robustness_tools(
+        ValidationTeamContext()
+    )
+
+    described_tools = [
+        _as_tool(tool)
+        for tool_set in (*tool_sets, no_variant_robustness_tools)
+        for tool in tool_set
+    ]
+
+    assert all(tool.description for tool in described_tools)
+    assert {tool.name for tool in described_tools} >= {
+        "calculate_attribution",
+        "calculate_rolling_performance",
+        "calculate_concentration",
+        "calculate_drawdown_episodes",
+        "calculate_tail_metrics",
+        "calculate_worst_periods",
+        "compare_parameter_variants",
+        "compare_subperiods",
+        "compare_execution_assumptions",
+    }
+
+
 def test_investigator_tools_are_rejected_before_experiment_completion():
     context = ValidationTeamContext()
 
@@ -234,6 +267,98 @@ async def test_investigator_reports_run_concurrently_and_retry_only_invalid_role
     review = await review_validation_experiment(context)
     assert review.verdict.outcome == "MIXED"
     assert review.investigator_reports == reports
+
+
+async def test_investigator_fallback_rebuilds_context_without_tools(monkeypatch):
+    context = _completed_context()
+    emitted = []
+    calls: list[tuple[int, str]] = []
+
+    async def _capture(event):
+        emitted.append(event)
+
+    async def _fake_run_agent(config, prompt):
+        calls.append((len(config.tools), prompt))
+        if config.tools:
+            context.calculate_attribution(context.experiment.experiment_id)
+            return "not json"
+        assert "performance.attribution.symbol" in prompt
+        assert "No tools are available on this fallback attempt" in prompt
+        return json.dumps(_report("performance"))
+
+    monkeypatch.setattr(validation_team.trace_client, "emit", _capture)
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+
+    report = await validation_team._run_investigator_review(context, "performance")
+
+    assert [tool_count for tool_count, _ in calls] == [3, 3, 0]
+    assert report.limitations[-1] == validation_team._TOOL_FREE_FALLBACK_LIMITATION
+    stages = [(event.name, event.text) for event in emitted]
+    assert (
+        "performance_investigator_fallback",
+        "started; mode=tool_free; reason=AgentResponseValidationError",
+    ) in stages
+    assert (
+        "performance_investigator_fallback",
+        "completed; mode=tool_free",
+    ) in stages
+    assert (
+        "performance_investigator",
+        "completed; mode=tool_free_fallback",
+    ) in stages
+
+
+async def test_investigator_configuration_failure_uses_tool_free_fallback(
+    monkeypatch,
+):
+    context = _completed_context()
+    tool_counts: list[int] = []
+
+    async def _fake_run_agent(config, prompt):
+        tool_counts.append(len(config.tools))
+        if config.tools:
+            raise AgentConfigurationError("calculate_attribution", TypeError("schema"))
+        assert "No tools are available on this fallback attempt" in prompt
+        return json.dumps(_report("performance"))
+
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+
+    report = await validation_team._run_investigator_review(context, "performance")
+
+    assert tool_counts == [3, 0]
+    assert report.limitations[-1] == validation_team._TOOL_FREE_FALLBACK_LIMITATION
+
+
+async def test_investigator_fallback_failure_emits_both_failed_stages(monkeypatch):
+    context = _completed_context()
+    emitted = []
+    calls = 0
+
+    async def _capture(event):
+        emitted.append(event)
+
+    async def _fake_run_agent(config, prompt):
+        nonlocal calls
+        del config, prompt
+        calls += 1
+        return "not json"
+
+    monkeypatch.setattr(validation_team.trace_client, "emit", _capture)
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+
+    with pytest.raises(InvestigatorReviewError, match="performance investigator"):
+        await validation_team._run_investigator_review(context, "performance")
+
+    assert calls == 3
+    stages = [(event.name, event.text) for event in emitted]
+    assert (
+        "performance_investigator_fallback",
+        "failed; error=AgentResponseValidationError",
+    ) in stages
+    assert (
+        "performance_investigator",
+        "failed; error=AgentResponseValidationError",
+    ) in stages
 
 
 async def test_incomplete_experiment_skips_all_investigators(monkeypatch):

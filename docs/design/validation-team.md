@@ -289,8 +289,18 @@ the investigator conclusions.
 | --- | --- |
 | Market-data acquisition | Up to `VALIDATION_ACQUISITION_MAX_ATTEMPTS` attempts; default 3; retries only transient provider errors |
 | Experiment execution | Up to 3 attempts; retries only transient execution errors and reuses the same frozen snapshot |
-| Investigator response | One repair after an invocation, JSON-schema, role, or evidence-reference failure; only that investigator reruns |
+| Investigator response | One response repair after a malformed JSON, role, or evidence-reference failure; invocation failures get one retry; tool-configuration failures do not consume either budget |
 | Verdict response | One repair after an invocation, schema, conclusion-reference, or evidence-reference failure |
+
+Each investigator begins with its constrained, job-bound tools. If that primary
+path exhausts an invocation or response budget, or cannot configure a tool, the
+workflow rebuilds the compact context from the current append-only evidence and
+makes one tool-free fallback call. This lets any successfully computed derived
+analysis remain available to the fallback report. A successful fallback is
+preserved as the normal investigator report with a standardized limitation and
+dedicated lifecycle events. If it also fails, the investigator and validation
+job fail with both the primary and fallback causes recorded; the workflow never
+fabricates a partial investigator report or verdict.
 
 The workflow creates one job-local `ValidationExperimentRunner`, which caches
 by `experiment_id`. Repeating the same ID and `spec_hash` on that runner returns

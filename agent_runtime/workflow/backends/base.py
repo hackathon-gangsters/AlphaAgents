@@ -22,6 +22,15 @@ from typing import Any, Protocol, runtime_checkable
 from pydantic import BaseModel
 
 
+class AgentConfigurationError(RuntimeError):
+    """A backend could not register a declared agent tool."""
+
+    def __init__(self, tool_name: str, error: Exception) -> None:
+        super().__init__(f"could not configure tool {tool_name!r}: {error}")
+        self.tool_name = tool_name
+        self.error = error
+
+
 class Capability(str, Enum):
     """Backend-neutral subagent capability.
 
