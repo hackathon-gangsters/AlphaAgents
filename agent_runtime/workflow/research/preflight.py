@@ -192,6 +192,7 @@ async def run_strategy_preflight(
 
 
 def _preflight_family(family: StrategyFamilySpec) -> PreflightFamilyReport:
+    family = _normalize_scalar_parameter_value_access(family)
     family_errors = _family_contract_errors(family)
     static_errors = validate_code(family.strategy_code)
     family_errors.extend(static_errors)
@@ -241,6 +242,53 @@ def _preflight_family(family: StrategyFamilySpec) -> PreflightFamilyReport:
         configurations=tuple(configuration_reports),
         frozen_family=frozen_family,
     )
+
+
+def _normalize_scalar_parameter_value_access(
+    family: StrategyFamilySpec,
+) -> StrategyFamilySpec:
+    """Unwrap the JSON metadata accessor from otherwise valid strategy code.
+
+    ``StrategyParameterSet`` serializes a parameter as a metadata object, while
+    the restricted signal runtime receives its raw scalar value.  Some generated
+    code carries the response shape into execution as ``parameters["name"]["value"]``.
+    Normalize only that literal pattern; all other source stays agent-authored
+    and proceeds through the normal static and execution checks unchanged.
+    """
+    try:
+        tree = ast.parse(family.strategy_code)
+    except SyntaxError:
+        # ``validate_code`` owns syntax diagnostics.
+        return family
+
+    normalizer = _ScalarParameterValueAccessNormalizer()
+    normalized_tree = normalizer.visit(tree)
+    if not normalizer.changed:
+        return family
+
+    ast.fix_missing_locations(normalized_tree)
+    return family.model_copy(update={"strategy_code": ast.unparse(normalized_tree)})
+
+
+class _ScalarParameterValueAccessNormalizer(ast.NodeTransformer):
+    """Replace ``parameters["name"]["value"]`` with scalar access only."""
+
+    def __init__(self) -> None:
+        self.changed = False
+
+    def visit_Subscript(self, node: ast.Subscript) -> ast.AST:
+        node = self.generic_visit(node)
+        if _literal_string(node.slice) != "value":
+            return node
+        if not isinstance(node.value, ast.Subscript):
+            return node
+        if not _is_parameters_name(node.value.value):
+            return node
+        if _literal_string(node.value.slice) is None:
+            return node
+
+        self.changed = True
+        return ast.copy_location(node.value, node)
 
 
 def _family_contract_errors(family: StrategyFamilySpec) -> list[str]:
