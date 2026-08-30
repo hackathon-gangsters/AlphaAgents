@@ -1,0 +1,100 @@
+# Runtime sub-stack for the GCE VM (Option B).
+#
+# Runs everything the durable agent runtime needs — self-hosted Redis (no
+# Memorystore), Inngest, the Docker-socket proxy, and runtime-api — plus a
+# Caddy reverse proxy that terminates TLS (via nip.io + Let's Encrypt) and
+# gates access with a shared secret. The main backend + frontend run on Cloud
+# Run and are NOT part of this file.
+#
+# Required env (set in /opt/alphaagent/.env on the VM):
+#   GITHUB_REPO            e.g. hackathon-gangsters/alphaagents (lowercased)
+#   INNGEST_EVENT_KEY, INNGEST_SIGNING_KEY
+#   RUNTIME_DOMAIN         e.g. 34-1-2-3.nip.io  (VM static IP, dashes)
+#   RUNTIME_SHARED_SECRET  matches the frontend's RUNTIME_SECRET
+#   GEMINI_API_KEY, GOOGLE_CLOUD_PROJECT, GOOGLE_CLOUD_LOCATION, etc.
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+
+  inngest:
+    image: inngest/inngest:latest
+    command: ["inngest", "start", "-u", "http://runtime-api:8100/api/inngest"]
+    environment:
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY}
+      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY}
+    depends_on:
+      - runtime-api
+    restart: unless-stopped
+
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    environment:
+      CONTAINERS: "1"
+      IMAGES: "1"
+      NETWORKS: "1"
+      POST: "1"
+      DELETE: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+
+  runtime-api:
+    image: ghcr.io/${GITHUB_REPO:-your-org/alphaagent}-runtime:latest
+    command:
+      ["uvicorn", "agent_runtime.api.app:app", "--host", "0.0.0.0", "--port", "8100"]
+    environment:
+      RUNTIME_BACKEND: redis
+      REDIS_URL: redis://redis:6379/0
+      RUNTIME_SKILLS_DIR: /app/skills
+      TRACE_COLLECTOR_URL: http://runtime-api:8100
+      INNGEST_DEV: "0"
+      INNGEST_BASE_URL: http://inngest:8288
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY}
+      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY}
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
+      WORKFLOW_IMAGE: ghcr.io/${GITHUB_REPO:-your-org/alphaagent}-workflow:latest
+      WORKFLOW_NETWORK: alphaagent-workflow-net
+      SANDBOX_TIMEOUT_SECONDS: "600"
+      SANDBOX_CONCURRENCY: "3"
+    env_file: .env
+    volumes:
+      - ./skills:/app/skills:ro
+    depends_on:
+      - redis
+      - docker-socket-proxy
+    networks:
+      - default
+      - alphaagent-workflow-net
+    restart: unless-stopped
+
+  # TLS termination + shared-secret gate in front of runtime-api. This is the
+  # only service published to the internet; runtime-api/redis stay internal.
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      RUNTIME_DOMAIN: ${RUNTIME_DOMAIN}
+      RUNTIME_SHARED_SECRET: ${RUNTIME_SHARED_SECRET}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - runtime-api
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  alphaagent-workflow-net:
+    name: alphaagent-workflow-net

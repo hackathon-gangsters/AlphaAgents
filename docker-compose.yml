@@ -69,8 +69,8 @@ services:
       INNGEST_DEV: "1"
       INNGEST_BASE_URL: http://inngest:8288
       DOCKER_HOST: tcp://docker-socket-proxy:2375
-      WORKFLOW_IMAGE: k2-workflow:latest
-      WORKFLOW_NETWORK: k2-workflow-net
+      WORKFLOW_IMAGE: alphaagent-workflow:latest
+      WORKFLOW_NETWORK: alphaagent-workflow-net
       SANDBOX_TIMEOUT_SECONDS: "600"
       SANDBOX_CONCURRENCY: "3"
       YFINANCE_TIMEOUT_SECONDS: "20"
@@ -87,7 +87,7 @@ services:
       - docker-socket-proxy
     networks:
       - default
-      - k2-workflow-net
+      - alphaagent-workflow-net
     restart: unless-stopped
 
 volumes:
@@ -99,7 +99,7 @@ networks:
   # an ordinary (non-internal) bridge network, so sandbox jobs can use outbound
   # HTTPS for Yahoo Finance. redis/inngest are NOT on this network, so sandbox
   # jobs cannot connect to Redis; trace delivery is limited to runtime-api.
-  k2-workflow-net:
-    name: k2-workflow-net
+  alphaagent-workflow-net:
+    name: alphaagent-workflow-net
     driver: bridge
     internal: false

@@ -71,7 +71,7 @@ def run_in_sandbox(
         "image": WORKFLOW_IMAGE,
         "command": ["python", "-m", "agent_runtime.workflow_runner"],
         "environment": environment,
-        "labels": {"k2.job_id": job_id, "k2.run_id": run_id},
+        "labels": {"alphaagent.job_id": job_id, "alphaagent.run_id": run_id},
         "mem_limit": "1g",
         "nano_cpus": 1_000_000_000,  # 1 CPU
         "cap_drop": ["ALL"],
