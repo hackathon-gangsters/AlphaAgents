@@ -14,7 +14,7 @@ from agent_runtime.workflow.analyst.schema import (
     EvidenceRecord,
 )
 from agent_runtime.workflow.research import workflow as research_workflow
-from agent_runtime.workflow.research.models import ThesisResearchResult
+from agent_runtime.workflow.research.models import ResearchTeamInput, ThesisResearchResult
 
 
 def test_run_workflow_routes_typed_research_request(monkeypatch):
@@ -61,10 +61,12 @@ def test_full_workflow_adapts_analyst_claims_and_disables_only_its_cutoff(monkey
                     AnalystEvidenceFinding(
                         evidence_id="market_01",
                         claim="Momentum was positive in the supplied study.",
+                        data={"annualized_pct": 12.5},
                     ),
                     AnalystEvidenceFinding(
                         evidence_id="market_02",
                         claim="Trend confirmation reduced drawdown in the supplied study.",
+                        data={"max_drawdown_pct": -8.2},
                     ),
                 ],
             )
@@ -115,10 +117,20 @@ def test_full_workflow_adapts_analyst_claims_and_disables_only_its_cutoff(monkey
     assert seen["enforce_evidence_cutoff"] is False
     assert result == JobResultEnvelope(kind="research_campaign", payload=expected)
     assert len(result.payload.validations) > 0
-    assert [(event.name, event.text.split(";", 1)[0]) for event in emitted] == [
+    stage_events = [event for event in emitted if event.kind == "workflow_stage"]
+    assert [(event.name, event.text.split(";", 1)[0]) for event in stage_events] == [
         ("analyst_handoff", "started"),
         ("analyst_handoff", "completed"),
     ]
+
+    # The full adapted Research input is also traced (for the "Evidence Bundle" node)
+    # as a dedicated text event, distinct from the short stage-status summary above.
+    payload_events = [
+        event for event in emitted
+        if event.kind == "text" and event.actor == "analyst_handoff"
+    ]
+    assert len(payload_events) == 1
+    assert ResearchTeamInput.model_validate_json(payload_events[0].text) == request.research_input
 
 
 def test_full_workflow_can_finish_with_insufficient_analyst_evidence(monkeypatch):
