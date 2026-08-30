@@ -77,6 +77,8 @@ services:
     env_file: .env
     volumes:
       - ./skills:/app/skills:ro
+      # Optional Vertex AI service-account key
+      - ${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:ro
     ports:
       - "8100:8100"
     depends_on:
