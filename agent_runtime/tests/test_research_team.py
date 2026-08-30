@@ -247,6 +247,8 @@ async def test_strategy_researcher_limits_prompt_to_thesis_referenced_evidence(
     assert config.custom_tools == ()
     assert config.response_model is StrategyResearchResult
     assert STRATEGY_CODE_CONTRACT in config.instructions
+    assert "raw scalar value" in STRATEGY_CODE_CONTRACT
+    assert 'Never use `parameters["lookback"]["value"]`' in STRATEGY_CODE_CONTRACT
 
 
 async def test_strategy_researcher_repeats_execution_contract_during_preflight_repair(
@@ -275,6 +277,7 @@ async def test_strategy_researcher_repeats_execution_contract_during_preflight_r
     assert "Previous complete strategy result" in captured["prompt"]
     assert "Deterministic preflight errors to repair" in captured["prompt"]
     assert errors[0] in captured["prompt"]
+    assert "raw scalar value" in captured["prompt"]
 
 
 async def test_strategy_researcher_rejects_unavailable_thesis_evidence_before_agent(

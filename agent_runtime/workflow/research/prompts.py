@@ -38,6 +38,11 @@ Return one pandas Series with the same length and index as `data`; a boolean
 Series is preferred. `pd` and `np` are already available, so imports are not
 allowed.
 
+Parameter definitions in the response JSON include metadata such as `value`,
+`description`, and `unit`, but the runtime flattens them before calling this
+function. Inside `generate_signals`, `parameters["lookback"]` is already the
+raw scalar value. Never use `parameters["lookback"]["value"]`.
+
 ```python
 def generate_signals(data, parameters):
     return data["close"].pct_change(parameters["lookback"]).gt(0)

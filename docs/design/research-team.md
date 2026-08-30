@@ -157,6 +157,9 @@ without creating separate overlapping fields.
 The current engine calls strategy code separately for each symbol. Each call
 receives one pandas DataFrame, not a mapping of ticker symbols to DataFrames,
 and must return a same-length pandas Series (a boolean Series is preferred).
+Although response JSON stores parameter metadata such as `value` and
+`description`, strategy code receives flat scalar values through
+`parameters["name"]`.
 Code can use only `date`, `open`, `high`, `low`, `close`, `adj_close`, and
 `volume`; `pd` and `np` are preloaded, so imports and `data.items()` ticker
 loops are not allowed. Analyst news, sentiment, macro, and fundamental evidence

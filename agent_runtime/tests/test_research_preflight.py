@@ -38,6 +38,24 @@ def generate_signals(data, parameters):
     return data["volume"].rolling(parameters["lookback"]).mean().gt(0)
 """
 
+WRAPPED_MOMENTUM_CODE = """\
+def generate_signals(data, parameters):
+    lookback = parameters["lookback"]["value"]
+    return data["close"].pct_change(lookback).gt(0)
+"""
+
+WRAPPED_VOLUME_CODE = """\
+def generate_signals(data, parameters):
+    lookback = parameters['lookback']['value']
+    return data["volume"].rolling(lookback).mean().gt(0)
+"""
+
+UNRELATED_VALUE_CODE = """\
+def generate_signals(data, parameters):
+    metadata = {"value": parameters["lookback"]}
+    return data["close"].pct_change(metadata["value"]).gt(0)
+"""
+
 SYMBOL_MAPPING_CODE = """\
 def generate_signals(data, parameters):
     lookback = parameters["lookback"]
@@ -183,11 +201,46 @@ def test_preflight_accepts_safe_families_and_freezes_hashes(monkeypatch):
         family.family_hash == family.canonical_hash()
         for family in report.accepted_families
     )
+    assert [family.strategy_code for family in report.accepted_families] == [
+        SAFE_CODE,
+        SECOND_SAFE_CODE,
+    ]
     assert all(
         not configuration.errors
         for family in report.families
         for configuration in family.configurations
     )
+
+
+def test_preflight_normalizes_only_scalar_parameter_value_accesses():
+    result = StrategyResearchResult(
+        families=(
+            _family("momentum", "thesis-momentum", WRAPPED_MOMENTUM_CODE),
+            _family("volume", "thesis-volume", WRAPPED_VOLUME_CODE),
+        )
+    )
+
+    report = preflight_strategy_research(result)
+
+    assert [family.status for family in report.families] == [
+        PreflightFamilyStatus.ACCEPTED,
+        PreflightFamilyStatus.ACCEPTED,
+    ]
+    assert all(
+        not configuration.errors
+        for family in report.families
+        for configuration in family.configurations
+    )
+    assert all(
+        "['value']" not in family.strategy_code
+        and '["value"]' not in family.strategy_code
+        and "parameters['lookback']" in family.strategy_code
+        and family.family_hash == family.canonical_hash()
+        for family in report.accepted_families
+    )
+
+    unrelated = preflight_strategy_research(_strategies(UNRELATED_VALUE_CODE))
+    assert unrelated.accepted_families[0].strategy_code == UNRELATED_VALUE_CODE
 
 
 def test_preflight_reports_look_ahead_and_does_not_freeze_the_bad_family():
@@ -295,6 +348,29 @@ def generate_signals(data, parameters):
     assert any("missing" in error for error in errors_seen)
     assert len(report.accepted_families) == 2
     assert all(family.family_hash for family in report.accepted_families)
+
+
+async def test_preflight_does_not_repair_normalized_scalar_parameter_accesses():
+    result = StrategyResearchResult(
+        families=(
+            _family("momentum", "thesis-momentum", WRAPPED_MOMENTUM_CODE),
+            _family("volume", "thesis-volume", WRAPPED_VOLUME_CODE),
+        )
+    )
+
+    async def should_not_repair(*args, **kwargs):
+        del args, kwargs
+        raise AssertionError("normalized scalar parameter access must not repair")
+
+    report = await run_strategy_preflight(
+        _research_input(),
+        _theses(),
+        result,
+        strategy_researcher=should_not_repair,
+    )
+
+    assert report.repair_attempted is False
+    assert len(report.accepted_families) == 2
 
 
 async def test_preflight_rejects_invalid_families_after_its_single_repair():
