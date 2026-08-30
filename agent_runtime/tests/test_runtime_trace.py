@@ -6,11 +6,11 @@ import fakeredis
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtime import trace as trace_mod
 from agent_runtime.api import deps
 from agent_runtime.api.app import app
 from agent_runtime.models import JobRecord, JobSpec, TraceEvent
 from agent_runtime.store import InMemoryJobStore, RedisJobStore
+from agent_runtime.trace import TraceStore
 
 
 # --- model ---
@@ -49,23 +49,21 @@ async def test_store_list_newest_first(store):
 
 # --- trace stream helpers ---
 async def test_append_and_read_all():
-    r = fakeredis.FakeAsyncRedis()
-    await trace_mod.append_event(r, "j1", TraceEvent(kind="thought", text="hmm"))
-    await trace_mod.append_event(
-        r, "j1", TraceEvent(kind="tool_call", name="search_web")
-    )
-    events = await trace_mod.read_all(r, "j1")
+    store = TraceStore(fakeredis.FakeAsyncRedis())
+    await store.append_event("j1", TraceEvent(kind="thought", text="hmm"))
+    await store.append_event("j1", TraceEvent(kind="tool_call", name="search_web"))
+    events = await store.read_all("j1")
     assert [e.kind for e in events] == ["thought", "tool_call"]
     assert events[1].name == "search_web"
 
 
 async def test_stream_events_replays_then_stops_on_done():
-    r = fakeredis.FakeAsyncRedis()
-    await trace_mod.append_event(r, "j2", TraceEvent(kind="text", text="a"))
-    await trace_mod.append_event(r, "j2", TraceEvent(kind="done"))
+    store = TraceStore(fakeredis.FakeAsyncRedis())
+    await store.append_event("j2", TraceEvent(kind="text", text="a"))
+    await store.append_event("j2", TraceEvent(kind="done"))
 
     seen = []
-    async for ev in trace_mod.stream_events(r, "j2", block_ms=50):
+    async for ev in store.stream_events("j2", block_ms=50):
         seen.append(ev.kind)
     assert seen == ["text", "done"]  # replay then terminate on done
 

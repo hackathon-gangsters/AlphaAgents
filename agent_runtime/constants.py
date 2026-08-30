@@ -65,6 +65,10 @@ TRACE_STREAM_PREFIX = "alphaagent:runtime:trace:"
 TRACE_MAXLEN = 5_000  # cap events per job (approximate)
 TRACE_TTL_SECONDS = 86_400  # 24h
 
+# --- Evidence store (one Redis Hash per job: HSET field=evidence_id / HGETALL) ---
+EVIDENCE_PREFIX = "alphaagent:runtime:evidence:"
+EVIDENCE_TTL_SECONDS = 86_400  # 24h
+
 # --- Trace collector env (child -> runtime-api) ---
 ENV_JOB_ID = "K2_JOB_ID"
 ENV_TRACE_COLLECTOR_URL = "TRACE_COLLECTOR_URL"
@@ -72,6 +76,10 @@ ENV_TRACE_COLLECTOR_URL = "TRACE_COLLECTOR_URL"
 
 def trace_stream_key(job_id: str) -> str:
     return f"{TRACE_STREAM_PREFIX}{job_id}"
+
+
+def evidence_key(job_id: str) -> str:
+    return f"{EVIDENCE_PREFIX}{job_id}"
 
 
 # --- Per-job Docker sandbox ---

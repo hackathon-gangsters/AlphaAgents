@@ -21,7 +21,7 @@ class AnalystReport(pydantic.BaseModel):
 
 
 class EvidenceRecord(pydantic.BaseModel):
-    """Placeholder evidence record until Evidence Store is implemented."""
+    """One durable, id-addressable evidence record for the Evidence Store"""
 
     evidence_id: str = pydantic.Field(min_length=1)
     data: dict = pydantic.Field(default_factory=dict)

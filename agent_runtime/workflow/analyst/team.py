@@ -7,7 +7,7 @@ import logging
 from typing import Any, Literal
 
 from agent_runtime.models import Message, TraceEvent
-from agent_runtime.workflow import trace_client
+from agent_runtime.workflow import evidence_client, trace_client
 from agent_runtime.workflow.agents import (
     build_direct_agent_config,
     run_agent_with_response_model,
@@ -219,6 +219,10 @@ async def run_analyst_team(
         for report in reports
         for f in report.findings
     ]
+    # Stream each record to the runtime-api collector so it lands in the durable
+    # Evidence Store (Redis).
+    for record in evidence:
+        await evidence_client.emit(record)
     return AnalystTeamBundle(
         research_question=message,
         analyst_reports=reports,
