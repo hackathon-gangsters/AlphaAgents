@@ -13,6 +13,11 @@ This page is the maintained implementation and design guide. The browser exposes
 stored campaign result in the shared job detail view. The narrative Analyst
 workflow does not yet produce the typed input automatically.
 
+Known operational, provenance, fault-isolation, and recovery risks are tracked
+in the [Research Team reliability backlog](research-team-reliability.md). That
+page links every finding to its implementation and tests and should be updated
+as reliability work lands.
+
 The Research Team converts typed analyst evidence into two explicit investment
 theses, two executable strategy families, and up to two frozen validation
 baselines. It uses deterministic discovery experiments to choose a representative
@@ -287,3 +292,7 @@ uv run pytest -q agent_runtime/tests
   workflow.
 - Discovery and Validation persist normalized snapshot metadata and data hashes,
   not raw Yahoo bars for exact later replay.
+
+See the [Research Team reliability backlog](research-team-reliability.md) for
+the prioritized hardening work associated with these and other runtime
+boundaries.

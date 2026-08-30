@@ -56,15 +56,16 @@ flowchart TB
 
 ## Start Here
 
-| Question                                                       | Read                                                   |
-| -------------------------------------------------------------- | ------------------------------------------------------ |
-| What is Alpha Agents and what can I do with it now?            | [Product guide](product-guide.md)                      |
-| How does the current backend work?                             | [Backend architecture](backend/architecture.md)        |
-| How are durable Antigravity jobs executed?                     | [Agent runtime](agent-runtime.md)                      |
-| How does the implemented Research-to-Validation campaign work? | [Research Team](design/research-team.md)               |
-| How do the implemented and target teams fit together?          | [Research organization architecture](design/README.md) |
-| How does the competition frontend prototype work?              | [Frontend workflow prototype](design/frontend.md)      |
-| How do I run and test the project?                             | [Operations](backend/operations.md)                    |
+| Question                                                       | Read                                                                   |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| What is Alpha Agents and what can I do with it now?            | [Product guide](product-guide.md)                                      |
+| How does the current backend work?                             | [Backend architecture](backend/architecture.md)                        |
+| How are durable Antigravity jobs executed?                     | [Agent runtime](agent-runtime.md)                                      |
+| How does the implemented Research-to-Validation campaign work? | [Research Team](design/research-team.md)                               |
+| Which Research reliability risks and follow-ups are known?     | [Research reliability backlog](design/research-team-reliability.md)     |
+| How do the implemented and target teams fit together?          | [Research organization architecture](design/README.md)                 |
+| How does the competition frontend prototype work?              | [Frontend workflow prototype](design/frontend.md)                      |
+| How do I run and test the project?                             | [Operations](backend/operations.md)                                    |
 
 ## Current Implementation Reference
 

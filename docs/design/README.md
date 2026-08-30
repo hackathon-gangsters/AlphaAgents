@@ -20,6 +20,9 @@ The runtime admin frontend can submit direct Research campaigns and render their
 campaign results. See
 [Research Team](research-team.md), [Validation Team](validation-team.md), and
 [Agent runtime](../agent-runtime.md) for current contracts, flows, and tests.
+The [Research Team reliability backlog](research-team-reliability.md) records
+known failure, recovery, provenance, and replay risks with direct code and test
+references.
 
 The current application already provides market-data exploration, strategy
 generation, deterministic backtesting, and post-backtest analysis. The durable
