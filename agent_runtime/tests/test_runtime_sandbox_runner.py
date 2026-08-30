@@ -44,20 +44,21 @@ class FakeContainer:
         status: int,
         stdout: bytes = b"",
         stderr: bytes = b"",
-        wait_error: Exception | None = None,
+        reload_error: Exception | None = None,
+        state: str = "exited",
     ) -> None:
         self._status = status
         self._stdout = stdout
         self._stderr = stderr
-        self._wait_error = wait_error
+        self._reload_error = reload_error
         self.removed = False
-        self.wait_timeout: int | None = None
+        self.reload_count = 0
+        self.attrs = {"State": {"Status": state, "ExitCode": status}}
 
-    def wait(self, timeout=None):
-        self.wait_timeout = timeout
-        if self._wait_error is not None:
-            raise self._wait_error
-        return {"StatusCode": self._status}
+    def reload(self):
+        self.reload_count += 1
+        if self._reload_error is not None:
+            raise self._reload_error
 
     def logs(self, stdout=True, stderr=False):
         return self._stdout if stdout else self._stderr
@@ -109,7 +110,7 @@ def test_run_in_sandbox_success_and_run_args():
     assert kw["cap_drop"] == ["ALL"]
     assert kw["read_only"] is False  # relaxed for the Antigravity SDK
     assert container.removed is True  # --rm cleanup
-    assert container.wait_timeout == sandbox_runner.SANDBOX_TIMEOUT_SECONDS
+    assert container.reload_count == 1
 
 
 def test_run_in_sandbox_mounts_gcp_credentials(tmp_path):
@@ -167,7 +168,7 @@ def test_run_in_sandbox_nonzero_exit_raises():
 def test_run_in_sandbox_classifies_deadline_transport_failures_as_timeouts(
     monkeypatch, wait_error
 ):
-    container = FakeContainer(0, wait_error=wait_error)
+    container = FakeContainer(0, reload_error=wait_error)
     client = FakeClient(container)
     monkeypatch.setattr(sandbox_runner, "SANDBOX_TIMEOUT_SECONDS", 1_800)
     monotonic_values = iter((100.0, 1_899.5))
@@ -183,12 +184,14 @@ def test_run_in_sandbox_classifies_deadline_transport_failures_as_timeouts(
             JobSpec(session_id="s1", message="hi"), [], {}, "j", "r", client=client
         )
 
-    assert container.wait_timeout == 1_800
+    assert container.reload_count == 1
     assert container.removed is True
 
 
 def test_run_in_sandbox_preserves_early_chunked_response_as_transport_failure(monkeypatch):
-    container = FakeContainer(0, wait_error=ChunkedEncodingError("connection closed"))
+    container = FakeContainer(
+        0, reload_error=ChunkedEncodingError("connection closed")
+    )
     client = FakeClient(container)
     monkeypatch.setattr(sandbox_runner, "SANDBOX_TIMEOUT_SECONDS", 1_800)
     monotonic_values = iter((100.0, 101.0))
@@ -204,6 +207,27 @@ def test_run_in_sandbox_preserves_early_chunked_response_as_transport_failure(mo
             JobSpec(session_id="s1", message="hi"), [], {}, "j", "r", client=client
         )
 
+    assert container.removed is True
+
+
+def test_run_in_sandbox_enforces_configured_deadline_without_docker_wait(monkeypatch):
+    container = FakeContainer(0, state="running")
+    client = FakeClient(container)
+    monkeypatch.setattr(sandbox_runner, "SANDBOX_TIMEOUT_SECONDS", 1_800)
+    monotonic_values = iter((100.0, 1_900.0))
+    monkeypatch.setattr(
+        sandbox_runner.time, "monotonic", lambda: next(monotonic_values)
+    )
+
+    with pytest.raises(
+        sandbox_runner.SandboxTimeoutError,
+        match="sandbox exceeded the 1800-second wall-clock limit",
+    ):
+        sandbox_runner.run_in_sandbox(
+            JobSpec(session_id="s1", message="hi"), [], {}, "j", "r", client=client
+        )
+
+    assert container.reload_count == 1
     assert container.removed is True
 
 

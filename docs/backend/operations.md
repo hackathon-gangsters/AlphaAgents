@@ -61,7 +61,7 @@ The runtime reads these principal settings from `.env` and Compose:
 | `INNGEST_BASE_URL` | Inngest server address | `http://localhost:8288` |
 | `WORKFLOW_IMAGE` | Per-job Docker image | `k2-workflow:latest` |
 | `WORKFLOW_NETWORK` | Network attached to sandbox containers | unset outside Compose |
-| `SANDBOX_TIMEOUT_SECONDS` | Per-job wall-clock limit | `1800` |
+| `SANDBOX_TIMEOUT_SECONDS` | Per-job wall-clock limit (enforced with Docker status polling) | `1800` |
 | `SANDBOX_CONCURRENCY` | Maximum concurrent workflow jobs | `3` |
 | `YFINANCE_TIMEOUT_SECONDS` | Timeout passed to each Yahoo Finance download | `20` |
 | `VALIDATION_ACQUISITION_MAX_ATTEMPTS` | Initial Yahoo request plus bounded retry budget | `3` |

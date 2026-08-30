@@ -115,7 +115,8 @@ consistent job state and attempt history.
 **Failure scenario:** model calls are slow or consume their repair/fallback
 budgets, especially for two sequential validation candidates.
 
-**Current behavior:** the sandbox has a 1,800-second wall-clock timeout. This is
+**Current behavior:** the sandbox has a 1,800-second wall-clock timeout, enforced
+with short Docker status requests rather than a long-lived proxy connection. This is
 an operational mitigation for observed provider latency, not a derived maximum
 deadline. Research can make two attempts for Thesis, Strategy, and Selector, plus another Strategy
 repair call with its own response-repair budget. Each validation candidate can make two

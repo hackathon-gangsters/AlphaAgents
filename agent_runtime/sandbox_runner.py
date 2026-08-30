@@ -38,6 +38,7 @@ from agent_runtime.models import JobResultEnvelope, JobSpec
 logger = logging.getLogger(__name__)
 
 _TIMEOUT_CLASSIFICATION_GRACE_SECONDS = 1.0
+_SANDBOX_STATUS_POLL_INTERVAL_SECONDS = 1.0
 
 
 class SandboxTimeoutError(TimeoutError):
@@ -118,24 +119,44 @@ def run_in_sandbox(
 
 
 def _wait_for_sandbox(container: Any) -> Any:
-    """Wait for the sandbox, preserving timeout semantics across Docker proxies."""
+    """Poll container state without holding a Docker proxy connection open."""
     started_at = time.monotonic()
-    try:
-        return container.wait(timeout=SANDBOX_TIMEOUT_SECONDS)
-    except (ReadTimeout, ChunkedEncodingError) as exc:
-        elapsed_seconds = time.monotonic() - started_at
-        timeout_threshold = max(
-            0.0, SANDBOX_TIMEOUT_SECONDS - _TIMEOUT_CLASSIFICATION_GRACE_SECONDS
-        )
-        if elapsed_seconds >= timeout_threshold:
+    deadline = started_at + SANDBOX_TIMEOUT_SECONDS
+    while True:
+        try:
+            container.reload()
+        except (ReadTimeout, ChunkedEncodingError) as exc:
+            _raise_wait_transport_error(exc, started_at)
+
+        state = container.attrs.get("State", {})
+        if state.get("Status") in {"exited", "dead"}:
+            status_code = state.get("ExitCode")
+            return {"StatusCode": status_code if isinstance(status_code, int) else 1}
+
+        remaining_seconds = deadline - time.monotonic()
+        if remaining_seconds <= 0:
             raise SandboxTimeoutError(
                 "sandbox exceeded the "
                 f"{SANDBOX_TIMEOUT_SECONDS}-second wall-clock limit"
-            ) from exc
-        raise RuntimeError(
-            "sandbox wait transport failed before the wall-clock limit "
-            f"after {elapsed_seconds:.1f} seconds: {type(exc).__name__}: {exc}"
+            )
+        time.sleep(min(_SANDBOX_STATUS_POLL_INTERVAL_SECONDS, remaining_seconds))
+
+
+def _raise_wait_transport_error(exc: Exception, started_at: float) -> None:
+    """Classify a Docker status-request failure using the elapsed job time."""
+    elapsed_seconds = time.monotonic() - started_at
+    timeout_threshold = max(
+        0.0, SANDBOX_TIMEOUT_SECONDS - _TIMEOUT_CLASSIFICATION_GRACE_SECONDS
+    )
+    if elapsed_seconds >= timeout_threshold:
+        raise SandboxTimeoutError(
+            "sandbox exceeded the "
+            f"{SANDBOX_TIMEOUT_SECONDS}-second wall-clock limit"
         ) from exc
+    raise RuntimeError(
+        "sandbox wait transport failed before the wall-clock limit "
+        f"after {elapsed_seconds:.1f} seconds: {type(exc).__name__}: {exc}"
+    ) from exc
 
 
 def _gcp_credentials_mount(
