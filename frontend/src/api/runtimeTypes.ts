@@ -60,6 +60,7 @@ export interface ResearchTeamInput {
 export interface ResearchJobRequest {
   research_input: ResearchTeamInput
   as_of_date: string
+  benchmark?: string
 }
 
 export interface JobSpec {

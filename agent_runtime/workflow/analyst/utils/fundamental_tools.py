@@ -8,6 +8,8 @@ from typing import Any, Literal
 import pandas as pd
 import yfinance as yf
 
+from agent_runtime.backtest.symbols import YahooSymbolError, resolve_yahoo_symbol
+
 logger = logging.getLogger(__name__)
 
 SOURCE = "Yahoo Finance via yfinance"
@@ -94,7 +96,10 @@ def _error(code: str, message: str, **details: Any) -> dict[str, Any]:
 def _normalise_ticker(ticker: str) -> str | dict[str, Any]:
     if not isinstance(ticker, str) or not ticker.strip():
         return _error("ticker_required", "Provide a non-empty ticker symbol.")
-    return ticker.strip().upper()
+    try:
+        return resolve_yahoo_symbol(ticker)
+    except YahooSymbolError as error:
+        return _error("invalid_symbol", str(error))
 
 
 def _safe_float(value: Any, digits: int = 4) -> float | None:

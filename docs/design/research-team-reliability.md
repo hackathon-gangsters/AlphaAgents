@@ -294,6 +294,14 @@ point-in-time universe. The engine can warn about absent symbols and continue,
 allowing parameter configurations to be measured on different effective
 histories.
 
+**Resolved symbol-boundary subcase (2026-08-30):** Research now owns one
+request benchmark (default `SPY`) and resolves all Yahoo Finance aliases and
+provider syntax before preflight hashing. Strategy and repair responses cannot
+replace that benchmark. This prevents syntactically valid broker aliases such
+as `SPX` from reaching Yahoo Finance as an unresolvable ticker; `SPX` resolves
+to `^GSPC`. It does not relax the coverage policy above: a canonical symbol
+with no usable bars still fails discovery.
+
 **Code context:**
 
 - [`build_coverage()`](../../agent_runtime/backtest/data.py#L370-L398) sets

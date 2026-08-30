@@ -18,6 +18,7 @@ from agent_runtime.models import (
 )
 from agent_runtime.tests.fixtures.research import insufficient_campaign, research_request
 from agent_runtime.tests.fixtures.validation import FROZEN_HYPOTHESIS
+from agent_runtime.workflow.research.models import ResearchJobRequest
 
 
 def test_jobspec_defaults():
@@ -102,6 +103,33 @@ def test_validation_request_persists_as_of_date_and_rejects_future_dates():
         assert "as_of_date" in str(exc)
     else:
         raise AssertionError("future as_of_date was accepted")
+
+
+def test_validation_request_canonicalizes_benchmark_alias_at_entry():
+    request = ValidationJobRequest(
+        hypothesis=FROZEN_HYPOTHESIS.model_copy(update={"benchmark": "spx"}),
+        as_of_date=date(2025, 1, 1),
+    )
+
+    assert request.hypothesis.benchmark == "^GSPC"
+
+
+def test_research_request_defaults_and_canonicalizes_its_runtime_benchmark():
+    assert research_request().benchmark == "SPY"
+
+    canonical = ResearchJobRequest(
+        research_input=research_request().research_input,
+        as_of_date=research_request().as_of_date,
+        benchmark="SPX",
+    )
+    assert canonical.benchmark == "^GSPC"
+
+    with pytest.raises(ValueError, match="invalid Yahoo Finance symbol"):
+        ResearchJobRequest(
+            research_input=research_request().research_input,
+            as_of_date=research_request().as_of_date,
+            benchmark="SPX;DROP",
+        )
 
 
 def test_research_workflow_request_and_result_roundtrip():

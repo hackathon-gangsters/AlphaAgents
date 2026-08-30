@@ -20,6 +20,7 @@ from agent_runtime.workflow.research.models import (
     StrategyResearchResult,
     ThesisResearchResult,
 )
+from agent_runtime.workflow.research import workflow as research_workflow
 from agent_runtime.workflow.research.preflight import (
     extract_static_parameter_keys,
     preflight_strategy_research,
@@ -210,6 +211,41 @@ def test_preflight_accepts_safe_families_and_freezes_hashes(monkeypatch):
         for family in report.families
         for configuration in family.configurations
     )
+
+
+def test_preflight_canonicalizes_yahoo_symbols_without_repairing():
+    family = _family("amazon", "thesis-momentum").model_copy(
+        update={"universe": ("AMZN",), "benchmark": "SPX", "max_positions": 1}
+    )
+
+    report = preflight_strategy_research(StrategyResearchResult(families=(family,)))
+
+    assert report.repair_attempted is False
+    frozen = report.accepted_families[0]
+    assert frozen.universe == ("AMZN",)
+    assert frozen.benchmark == "^GSPC"
+
+
+async def test_runtime_benchmark_binding_survives_a_model_repair():
+    initial = _strategies()
+    bound = research_workflow._bind_runtime_benchmark(initial, "^GSPC")
+    assert {family.benchmark for family in bound.families} == {"^GSPC"}
+
+    async def model_repair(*args, **kwargs):
+        del args, kwargs
+        return _strategies().model_copy(
+            update={
+                "families": tuple(
+                    family.model_copy(update={"benchmark": "QQQ"})
+                    for family in _strategies().families
+                )
+            }
+        )
+
+    repair = research_workflow._repair_strategy_researcher(model_repair, "^GSPC")
+    repaired = await repair(_research_input(), _theses(), ("synthetic error",), bound)
+
+    assert {family.benchmark for family in repaired.families} == {"^GSPC"}
 
 
 def test_preflight_normalizes_only_scalar_parameter_value_accesses():

@@ -72,6 +72,25 @@ class ValidationJobRequest(BaseModel):
             raise ValueError("as_of_date cannot be in the future")
         return as_of_date
 
+    @field_validator("hypothesis", mode="before")
+    @classmethod
+    def canonicalize_hypothesis_benchmark(cls, value: object) -> object:
+        """Resolve aliases at request entry, not when old artifacts load."""
+        from agent_runtime.backtest.symbols import YahooSymbolError, resolve_yahoo_symbol
+
+        if hasattr(value, "model_dump"):
+            payload = value.model_dump()  # type: ignore[union-attr]
+        elif isinstance(value, dict):
+            payload = dict(value)
+        else:
+            return value
+        benchmark_value = payload.get("benchmark")
+        try:
+            payload["benchmark"] = resolve_yahoo_symbol(benchmark_value)
+        except YahooSymbolError as error:
+            raise ValueError(str(error)) from error
+        return payload
+
 
 class JobSpec(BaseModel):
     """The work request submitted to the runtime"""

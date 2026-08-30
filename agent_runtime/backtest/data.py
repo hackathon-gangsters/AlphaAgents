@@ -16,6 +16,11 @@ from pydantic import Field, field_validator, model_validator
 
 from agent_runtime.backtest.contracts import MarketDataRequest
 from agent_runtime.backtest.models import FrozenBacktestModel
+from agent_runtime.backtest.symbols import (
+    YahooSymbolError,
+    resolve_yahoo_symbol,
+    resolve_yahoo_symbols,
+)
 from agent_runtime.config import YFINANCE_TIMEOUT_SECONDS
 
 _PRICE_FIELDS = {"Open", "High", "Low", "Close", "Adj Close", "Volume"}
@@ -44,7 +49,10 @@ class MarketBar(FrozenBacktestModel):
     @field_validator("symbol")
     @classmethod
     def normalize_symbol(cls, value: str) -> str:
-        return value.strip().upper()
+        try:
+            return resolve_yahoo_symbol(value)
+        except YahooSymbolError as error:
+            raise ValueError(str(error)) from error
 
     @model_validator(mode="after")
     def bar_is_ohlc_consistent(self) -> MarketBar:
@@ -152,7 +160,7 @@ class InMemoryHistoricalDataProvider:
         self, request: MarketDataRequest, symbols: Sequence[str]
     ) -> MarketDataSnapshot:
         self.fetch_count += 1
-        requested_symbols = {symbol.strip().upper() for symbol in symbols}
+        requested_symbols = set(_normalize_symbols(symbols))
         selected = tuple(
             bar
             for bar in self._bars
@@ -373,8 +381,10 @@ def build_coverage(
     symbols: Sequence[str],
 ) -> tuple[SymbolCoverage, ...]:
     """Summarize actual bars for every requested symbol in sorted order."""
-    all_symbols = _normalize_symbols(symbols) or tuple(
-        sorted({bar.symbol for bar in bars})
+    all_symbols = (
+        _normalize_symbols(symbols)
+        if symbols
+        else tuple(sorted({bar.symbol for bar in bars}))
     )
     coverage: list[SymbolCoverage] = []
     for symbol in all_symbols:
@@ -431,10 +441,10 @@ def _warmup_start(request: MarketDataRequest) -> date:
 
 
 def _normalize_symbols(symbols: Sequence[str]) -> tuple[str, ...]:
-    result = tuple(symbol.strip().upper() for symbol in symbols if symbol.strip())
-    if len(result) != len(set(result)):
-        raise MarketDataAcquisitionError("Requested symbols must be unique.")
-    return result
+    try:
+        return resolve_yahoo_symbols(symbols)
+    except YahooSymbolError as error:
+        raise MarketDataAcquisitionError(str(error)) from error
 
 
 def _ensure_unique_bars(bars: Sequence[MarketBar]) -> None:

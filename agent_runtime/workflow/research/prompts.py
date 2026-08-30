@@ -59,7 +59,8 @@ STRATEGY_RESEARCHER_INSTRUCTIONS = (
     "matching StrategyResearchResult, with zero to two distinct StrategyFamilySpec "
     "objects for the supplied thesis and no family_hash (leave it null or omit it). "
     "Each family must state explicit signal, entry, exit, holding-period, universe, "
-    "benchmark, warmup, and maximum-position semantics. The source must define "
+    "warmup, and maximum-position semantics. The runtime supplies the benchmark; "
+    "echo the exact runtime-owned benchmark included in the task. The source must define "
     "exactly generate_signals(data, parameters), use per-symbol daily OHLCV logic, "
     "and do not use external data, unavailable features, or future observations.\n\n"
     + STRATEGY_CODE_CONTRACT

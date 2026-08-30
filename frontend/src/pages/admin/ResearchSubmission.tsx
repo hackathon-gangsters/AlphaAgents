@@ -214,6 +214,7 @@ export function ResearchSubmission() {
   const navigate = useNavigate()
   const [researchQuestion, setResearchQuestion] = useState('Do baseline and trend-confirmed intermediate-horizon momentum remain independently testable?')
   const [asOfDate, setAsOfDate] = useState(DEFAULT_AS_OF_DATE)
+  const [benchmark, setBenchmark] = useState('SPY')
   const [reports, setReports] = useState(DEFAULT_REPORTS)
   const [evidence, setEvidence] = useState(DEFAULT_EVIDENCE)
   const [error, setError] = useState<string | null>(null)
@@ -242,6 +243,10 @@ export function ResearchSubmission() {
       setError('The as-of date could not be used to derive a research cutoff.')
       return
     }
+    if (!benchmark.trim()) {
+      setError('Provide a benchmark symbol.')
+      return
+    }
 
     let researchInput: ResearchTeamInput
     try {
@@ -267,6 +272,7 @@ export function ResearchSubmission() {
         research_request: {
           research_input: researchInput,
           as_of_date: asOfDate,
+          benchmark: benchmark.trim().toUpperCase(),
         },
       })
       navigate(`/admin/${job.job_id}`)
@@ -297,7 +303,7 @@ export function ResearchSubmission() {
             <span className="text-zinc-300">Research question</span>
             <textarea className={`${inputClassName(Boolean(error && !researchQuestion.trim()))} min-h-24`} value={researchQuestion} onChange={(event) => setResearchQuestion(event.target.value)} />
           </label>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
             <label className="space-y-1 text-sm">
               <span className="text-zinc-300">As-of date</span>
               <input className={inputClassName(Boolean(error && !isIsoDate(asOfDate)))} type="date" max={localDate()} value={asOfDate} onChange={(event) => setAsOfDate(event.target.value)} />
@@ -306,6 +312,15 @@ export function ResearchSubmission() {
               <p className="text-zinc-500">Runtime-derived research cutoff</p>
               <p className="mt-1 font-mono text-zinc-200">{cutoff ?? 'Enter a valid as-of date'}</p>
             </div>
+            <label className="space-y-1 text-sm">
+              <span className="text-zinc-300">Benchmark</span>
+              <input
+                className={inputClassName(Boolean(error && !benchmark.trim()))}
+                value={benchmark}
+                onChange={(event) => setBenchmark(event.target.value)}
+                placeholder="SPY"
+              />
+            </label>
           </div>
         </section>
 

@@ -69,13 +69,17 @@ only typed request is:
 ResearchJobRequest:
     research_input: ResearchTeamInput
     as_of_date: date
+    benchmark: str = "SPY"
 ```
 
 `ResearchTeamInput` contains `research_question`, `analyst_reports`, and
 `evidence`. Every analyst finding names one evidence ID; each supplied evidence
 record must be referenced, unique, JSON-safe, and observed no later than the
 derived research cutoff. `message`, `history`, and selected skills do not define
-the campaign.
+the campaign. `benchmark` is request- and runtime-owned rather than selected by
+the Strategy Researcher. It defaults to `SPY` and is resolved to a canonical
+Yahoo Finance symbol before the campaign ID, family hash, discovery
+specification, or validation handoff are created.
 
 The job result is schema version `1` with kind `research_campaign` and an
 immutable `ResearchCampaignResult` payload. Sandbox encoding, Inngest
@@ -152,9 +156,18 @@ All three bundles use identical parameter names. Changing a scalar value stays
 inside the family; changing signal, entry, or exit logic creates a different
 family. The Strategy Researcher must emit parameterized
 `generate_signals(data, parameters)` code plus the strategy semantics, warmup,
-explicit symbol universe, benchmark, position limit, and one compact
+explicit symbol universe, position limit, and one compact
 `limitations` list. That list carries assumptions and expected failure regimes
 without creating separate overlapping fields.
+
+The benchmark is supplied by the runtime for every family. Strategy output may
+echo it for schema compatibility, but the runtime overwrites both initial and
+repair responses with the request benchmark before preflight. Yahoo Finance
+aliases and provider syntax are normalized before a family is frozen: for
+example, `SPX`, `SPX500`, and `US500` resolve to `^GSPC`; futures and FX symbols
+such as `GC=F` and `EURUSD=X` remain valid provider symbols. A missing canonical
+benchmark remains an acquisition failure; the runner never substitutes a
+post-freeze fallback.
 
 The current engine calls strategy code separately for each symbol. Each call
 receives one pandas DataFrame, not a mapping of ticker symbols to DataFrames,

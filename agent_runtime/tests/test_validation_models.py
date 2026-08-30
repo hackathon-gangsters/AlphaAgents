@@ -36,6 +36,14 @@ def test_frozen_hypothesis_round_trips_through_json():
     assert isinstance(restored.universe, tuple)
 
 
+def test_legacy_frozen_hypothesis_alias_deserializes_without_rewriting():
+    legacy = FROZEN_HYPOTHESIS.model_copy(update={"benchmark": "SPX"})
+
+    restored = FrozenHypothesis.model_validate_json(legacy.model_dump_json())
+
+    assert restored.benchmark == "SPX"
+
+
 def test_experiment_spec_round_trips_and_hash_is_canonical():
     serialized = EXPECTED_EXPERIMENT_SPEC.model_dump_json()
     restored = ExperimentSpec.model_validate_json(serialized)

@@ -74,6 +74,7 @@ async def run_strategy_researcher(
     research_input: ResearchTeamInput,
     thesis_result: ThesisResearchResult,
     *,
+    benchmark: str = "SPY",
     preflight_errors: tuple[str, ...] = (),
     previous_result: StrategyResearchResult | None = None,
 ) -> StrategyResearchResult:
@@ -105,6 +106,9 @@ async def run_strategy_researcher(
     )
     prompt = (
         "Return one StrategyResearchResult JSON object.\n\n"
+        "## Runtime-owned benchmark\n"
+        + _json_payload({"benchmark": benchmark})
+        + "\nUse this exact benchmark in every family. The runtime will enforce it.\n\n"
         "## Completed theses\n"
         + _json_payload(
             [thesis.model_dump(mode="json") for thesis in thesis_result.theses]
