@@ -42,7 +42,7 @@ const DEFAULT_REPORTS = JSON.stringify(
         },
       ],
       limitations: [
-        'The observations are historical workflow-demo evidence, not forecasts.',
+        'The observations are historical workflow evidence, not forecasts.',
         'The summarized values require source verification before use in investment research.',
       ],
     },

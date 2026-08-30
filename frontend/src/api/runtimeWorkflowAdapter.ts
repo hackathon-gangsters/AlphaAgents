@@ -9,6 +9,7 @@ import type {
   ValidationRunResult,
 } from '@/api/runtimeTypes'
 import {
+  ANALYST_SPECIALIST_DEFINITIONS,
   createValidationStageDefinitions,
   createWorkflowAgent,
   humanizeWorkflowName,
@@ -138,6 +139,16 @@ function structuredEventSummary(text: string): string {
     return `${humanizeWorkflowName(value.outcome)} outcome reported.`
   }
   return 'Structured stage output received.'
+}
+
+function selectedAnalystIds(text: string): Set<string> | null {
+  const value = parseStructuredRecord(text)
+  if (!value || !Array.isArray(value.selected_analysts)) return null
+
+  const selected = value.selected_analysts
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.replace(/^ask_/, ''))
+  return selected.length > 0 ? new Set(selected) : null
 }
 
 function analystStage(report: AnalystOutput): string {
@@ -422,7 +433,7 @@ export function mapRuntimeJobToWorkflow(
   const activeAgentIds: string[] = []
   const validationGroups = new Map<string, Record<string, string>>()
   let activeValidationExecutionId: string | undefined
-  let analystOrder = 0
+  let analystOrder = ANALYST_SPECIALIST_DEFINITIONS.length
 
   const ensureDynamicAnalyst = (name: string, startedAt: number): WorkflowAgent => {
     const id = name.replace(/^ask_/, '')
@@ -609,6 +620,16 @@ export function mapRuntimeJobToWorkflow(
     }
 
     if (event.kind === 'text' && event.text) {
+      const selectedAnalysts = selectedAnalystIds(event.text)
+      if (selectedAnalysts) {
+        for (const definition of ANALYST_SPECIALIST_DEFINITIONS) {
+          const specialist = agents.get(definition.id)
+          if (specialist?.status === 'pending' && !selectedAnalysts.has(definition.id)) {
+            specialist.status = 'skipped'
+          }
+        }
+      }
+
       const report = parseAnalystReport(event.text)
       if (report) {
         const traceActor = actorNode(event.actor)

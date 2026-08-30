@@ -10,7 +10,6 @@ truth for routes.
 | `/` | Start a runtime research campaign or select a prior run | `components/runtime/RuntimeWorkspace.tsx` |
 | `/runs/:id` | Inspect a selected runtime run | `components/runtime/RuntimeWorkspace.tsx` |
 | `/admin` and `/admin/*` | Runtime operations and request/result console | `pages/admin/` |
-| `/demo` | Local deterministic workflow prototype | `features/workflow-demo/` |
 
 The product UI is not the legacy `AppShell`. That component and its artifact
 chat dependencies are currently not mounted by `App.tsx`.
@@ -47,7 +46,6 @@ and evidence into the presentation-neutral runtime view model.
 | `src/components/runtime/` | Product workflow UI | Backend contract parsing outside the adapter |
 | `src/components/runtime/reports/` | Typed campaign and validation reports | Admin-console formatting |
 | `src/pages/admin/` | Low-level job views and submission forms | Product workflow composition |
-| `src/features/workflow-demo/` | Isolated fixture-based demo | Runtime network integration |
 | `src/components/layout/`, `src/components/artifacts/`, `src/store/uiStore.ts` | Legacy artifact/chat workspace | New product work without an explicit reactivation plan |
 
 ## Extension paths
@@ -72,6 +70,12 @@ and evidence into the presentation-neutral runtime view model.
 
 ## Visual and build conventions
 
+- The product follows minimalism: interfaces should expose the essential
+  workflow, evidence, and controls without ornamental elements or competing
+  interaction patterns.
+- Apply Occam's razor to implementation: extend an existing component, type,
+  hook, or adapter when it cleanly fits; introduce a new layer or dependency
+  only when it materially reduces complexity.
 - `src/index.css` imports Tailwind plus `styles/theme.css` and
   `styles/globals.css`.
 - Vite maps `@/` to `src/`.

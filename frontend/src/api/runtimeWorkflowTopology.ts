@@ -32,6 +32,64 @@ const ANALYST_PLANNER: WorkflowStageDefinition = {
   order: 10,
 }
 
+export const ANALYST_SPECIALIST_DEFINITIONS: WorkflowStageDefinition[] = [
+  {
+    id: 'news_analyst',
+    stage: 'news_analyst',
+    displayName: 'News Analyst',
+    kind: 'agent',
+    team: 'analyst',
+    groupId: 'analyst',
+    groupLabel: 'Analyst Team',
+    description: 'Retrieves and synthesizes news and macro events for an asset.',
+    order: 11,
+  },
+  {
+    id: 'sentiment_analyst',
+    stage: 'sentiment_analyst',
+    displayName: 'Sentiment Analyst',
+    kind: 'agent',
+    team: 'analyst',
+    groupId: 'analyst',
+    groupLabel: 'Analyst Team',
+    description: 'Assesses retail and social sentiment for an asset.',
+    order: 12,
+  },
+  {
+    id: 'fundamental_analyst',
+    stage: 'fundamental_analyst',
+    displayName: 'Fundamental Analyst',
+    kind: 'agent',
+    team: 'analyst',
+    groupId: 'analyst',
+    groupLabel: 'Analyst Team',
+    description: "Analyzes an asset's financials and valuation.",
+    order: 13,
+  },
+  {
+    id: 'market_analyst',
+    stage: 'market_analyst',
+    displayName: 'Market Analyst',
+    kind: 'agent',
+    team: 'analyst',
+    groupId: 'analyst',
+    groupLabel: 'Analyst Team',
+    description: 'Analyzes price, volume, volatility, and drawdowns for an asset.',
+    order: 14,
+  },
+  {
+    id: 'macro_analyst',
+    stage: 'macro_analyst',
+    displayName: 'Macro Analyst',
+    kind: 'agent',
+    team: 'analyst',
+    groupId: 'analyst',
+    groupLabel: 'Analyst Team',
+    description: 'Analyzes economic time series, releases, and derived macro measures.',
+    order: 15,
+  },
+]
+
 const ANALYST_HANDOFF: WorkflowStageDefinition = {
   id: 'analyst_handoff',
   stage: 'analyst_handoff',
@@ -152,10 +210,16 @@ export function humanizeWorkflowName(value: string): string {
 }
 
 export function initialStageDefinitions(kind: WorkflowKind): WorkflowStageDefinition[] {
-  if (kind === 'analyst') return [ANALYST_PLANNER]
+  if (kind === 'analyst') return [ANALYST_PLANNER, ...ANALYST_SPECIALIST_DEFINITIONS]
   if (kind === 'validation') return []
   if (kind === 'research') return [...RESEARCH_STAGES, CAMPAIGN_RESULT]
-  return [ANALYST_PLANNER, ANALYST_HANDOFF, ...RESEARCH_STAGES, CAMPAIGN_RESULT]
+  return [
+    ANALYST_PLANNER,
+    ...ANALYST_SPECIALIST_DEFINITIONS,
+    ANALYST_HANDOFF,
+    ...RESEARCH_STAGES,
+    CAMPAIGN_RESULT,
+  ]
 }
 
 export function createValidationStageDefinitions(

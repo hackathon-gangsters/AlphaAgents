@@ -44,16 +44,27 @@ Analyst Team → Analyst handoff → Research Team
              → Validation Team (one group per finalist) → Campaign result
 ```
 
-Analyst specialists are created only when their asynchronous lifecycle events
-arrive. Their structured JSON text is attached by the payload's `analyst`
-identifier (including the `market_research` compatibility alias), so concurrent
-Analyst completion does not depend on whichever stage happened to be active
-last. Direct Analyst and Validation investigator runs apply task-local actor
-context to their trace events, allowing concurrent tool calls to remain
-attached to their originating specialist. Research stages are known workflow boundaries. Each
-`finalist_validation; <hypothesis_id>` event creates an independent Validation
-Team group, so the current maximum of two sequential finalists does not merge
-their final reports.
+The workflow pane renders this topology as a top-to-bottom map rather than
+nested team cards. Coordinator, agents, deterministic stages, and artifacts
+remain peer cards; a borderless, low-contrast background zone and compact
+label identify each Analyst, Research, or Validation team. The Coordinator
+connects directly to the Research Planner, specialist branches converge into
+the Analyst handoff, and Validation investigator branches converge into the
+Research Judge. Drag empty map space to pan; use pinch or Ctrl/Cmd-wheel to
+zoom, or the persistent map controls to zoom and fit the graph to width.
+
+The five standard Analyst specialists are always present in the workflow view.
+Their lifecycle events update those nodes, while unselected specialists remain
+visible as skipped; unknown future specialists can still be added dynamically.
+Structured Analyst JSON text is attached by the payload's `analyst` identifier
+(including the `market_research` compatibility alias), so concurrent Analyst
+completion does not depend on whichever stage happened to be active last.
+Direct Analyst and Validation investigator runs apply task-local actor context
+to their trace events, allowing concurrent tool calls to remain attached to
+their originating specialist. Research stages are known workflow boundaries.
+Each `finalist_validation; <hypothesis_id>` event creates an independent
+Validation Team group, so the current maximum of two sequential finalists does
+not merge their final reports.
 
 Unreached stages become `skipped` when a campaign ends at an evidence boundary.
 
@@ -90,7 +101,7 @@ For arbitrary nested or concurrent delegation, extend the backend trace with:
 - actor-scoped tool/text events;
 - explicit artifact/result events.
 
-The runtime's `full` workflow is currently a competition/demo shortcut. It
+The runtime's `full` workflow is currently a competition shortcut. It
 adapts Analyst claims into Research evidence and disables evidence-date cutoff
 enforcement. The UI surfaces that limitation and must not present it as
 leakage-safe research.

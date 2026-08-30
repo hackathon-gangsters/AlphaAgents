@@ -6,8 +6,6 @@ This React application has three distinct UI surfaces:
   and inspects durable research workflows through the runtime API.
 - **Admin console** — `/admin/*` pages for raw jobs, submissions, results, and
   trace inspection.
-- **Workflow demo** — a local, deterministic `/demo` prototype with no runtime
-  requests.
 
 The older artifact/chat workspace remains in the source tree but is not routed
 by `src/App.tsx`. Its architecture and migration guardrails are documented in
@@ -61,7 +59,6 @@ paths rather than direct service URLs.
 | `/admin/full-flow` | Competition Analyst → Research → Validation console flow |
 | `/admin/validation` | Direct validation submission |
 | `/admin/research` | Typed research-campaign submission |
-| `/demo` | Local deterministic workflow prototype |
 
 ## Validation
 

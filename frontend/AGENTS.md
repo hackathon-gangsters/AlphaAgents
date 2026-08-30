@@ -12,11 +12,16 @@ README diagram—is the authority for which frontend is active.
 | Stage labels, ordering, trace-to-UI attribution | `src/api/runtimeWorkflowTopology.ts`, `src/api/runtimeWorkflowAdapter.ts` | Do not scatter backend stage-name knowledge into components. |
 | Runtime campaign or validation report rendering | `src/components/runtime/reports/` | Preserve typed result and evidence-reference joins. |
 | Operations/test console (`/admin/*`) | `src/pages/admin/` | Low-level console, separate from product UI. |
-| Deterministic prototype (`/demo`) | `src/features/workflow-demo/` | Fixture-only and intentionally network-free. |
 | Artifact/chat workspace | `src/app/AppShell.tsx`, `src/components/layout/`, `src/components/artifacts/` | Legacy/unrouted; see `docs/legacy-artifact-chat.md`. |
 
 ## Non-negotiable boundaries
 
+- Prefer the simplest solution that meets the stated need (Occam's razor).
+  Avoid new abstractions, dependencies, routes, state layers, or configuration
+  unless the existing structure cannot express the requirement clearly.
+- Preserve the product's minimal visual and interaction style: favor clear
+  hierarchy, restrained controls, and purposeful content over decorative UI or
+  feature density.
 - `App.tsx` currently routes `/` to `RuntimeWorkspace`; do not treat `AppShell`
   as the product entry point unless a routing change explicitly reactivates it.
 - Runtime API contracts mirror `agent_runtime/models.py` and
@@ -55,4 +60,3 @@ the active/legacy status of a surface. Keep each fact in one canonical place:
 - `docs/legacy-artifact-chat.md`: archived artifact/chat design and migration
   guardrails.
 - Scoped `AGENTS.md` files: local rules that apply only below that directory.
-

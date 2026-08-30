@@ -1,5 +1,9 @@
 import type { WorkflowAgent } from '@/api/runtimeWorkflowTypes'
-import { WorkflowStatusBadge } from './WorkflowStatusBadge'
+import {
+  workflowNodeStatusLabel,
+  workflowNodeStatusTextTone,
+  workflowNodeTone,
+} from './workflowNodeTone'
 
 interface WorkflowNodeProps {
   agent: WorkflowAgent
@@ -38,13 +42,15 @@ export function WorkflowNode({ agent, selected, onSelect }: WorkflowNodeProps) {
       type="button"
       onClick={() => onSelect(agent.id)}
       aria-pressed={selected}
-      className={`w-full rounded-xl border bg-surface p-3.5 text-left shadow-card transition-all duration-300 ease-out ${selected ? 'border-primary shadow-highlight ring-2 ring-primary-border' : 'border-border hover:-translate-y-0.5 hover:border-border-emphasis hover:bg-primary-soft/30 hover:shadow-md'}`}
+      className={`h-full w-full rounded-xl border p-3.5 text-left transition-colors duration-300 ease-out ${workflowNodeTone(agent.status)} ${selected ? 'ring-2 ring-primary-border' : 'hover:border-border-emphasis'}`}
     >
       <div className="flex items-start justify-between gap-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-content-muted">
           {KIND_LABEL[agent.kind]}
         </p>
-        <WorkflowStatusBadge status={agent.status} />
+        <span className={`text-[10px] font-semibold uppercase tracking-[0.1em] ${workflowNodeStatusTextTone(agent.status)}`}>
+          {workflowNodeStatusLabel(agent.status)}
+        </span>
       </div>
       <h3 className="mt-2 text-sm font-semibold text-content">{agent.displayName}</h3>
       <p className="mt-1 line-clamp-2 min-h-10 text-xs leading-5 text-content-muted">{summary(agent)}</p>

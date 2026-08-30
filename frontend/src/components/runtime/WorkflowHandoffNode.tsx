@@ -1,5 +1,10 @@
 import type { WorkflowAgent } from '@/api/runtimeWorkflowTypes'
-import { WorkflowStatusBadge } from './WorkflowStatusBadge'
+import {
+  workflowNodeAccent,
+  workflowNodeStatusLabel,
+  workflowNodeStatusTextTone,
+  workflowNodeTone,
+} from './workflowNodeTone'
 
 interface WorkflowHandoffNodeProps {
   agent: WorkflowAgent
@@ -32,9 +37,9 @@ export function WorkflowHandoffNode({ agent, selected, onSelect }: WorkflowHando
       type="button"
       onClick={() => onSelect(agent.id)}
       aria-pressed={selected}
-      className={`workflow-node-enter mx-auto flex w-full max-w-sm items-center gap-3 rounded-2xl border bg-surface px-4 py-3 text-left shadow-card transition-all duration-300 ease-out ${selected ? 'border-primary shadow-highlight ring-2 ring-primary-border' : 'border-border hover:-translate-y-0.5 hover:border-border-emphasis hover:bg-primary-soft/30 hover:shadow-md'}`}
+      className={`workflow-node-enter mx-auto flex w-full max-w-sm items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors duration-300 ease-out ${workflowNodeTone(agent.status)} ${selected ? 'ring-2 ring-primary-border' : 'hover:border-border-emphasis'}`}
     >
-      <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary-border bg-primary-soft text-primary">
+      <span className={`inline-flex size-11 shrink-0 items-center justify-center rounded-xl border ${workflowNodeAccent(agent.status)}`}>
         <DatabaseIcon />
       </span>
       <span className="min-w-0 flex-1">
@@ -44,7 +49,9 @@ export function WorkflowHandoffNode({ agent, selected, onSelect }: WorkflowHando
           {handoffSummary(agent)}
         </span>
       </span>
-      <WorkflowStatusBadge status={agent.status} />
+      <span className={`self-start text-[10px] font-semibold uppercase tracking-[0.1em] ${workflowNodeStatusTextTone(agent.status)}`}>
+        {workflowNodeStatusLabel(agent.status)}
+      </span>
     </button>
   )
 }
