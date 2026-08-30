@@ -25,7 +25,9 @@ ENV_USE_VERTEX = "GOOGLE_GENAI_USE_VERTEXAI"
 ENV_GCP_PROJECT = "GOOGLE_CLOUD_PROJECT"
 ENV_GCP_LOCATION = "GOOGLE_CLOUD_LOCATION"
 ENV_GOOGLE_APP_CREDS = "GOOGLE_APPLICATION_CREDENTIALS"
+ENV_VERTEX_MODEL = "VERTEX_MODEL"
 DEFAULT_GCP_LOCATION = "us-central1"
+DEFAULT_VERTEX_MODEL = "gemini-2.5-flash"
 # Fixed path the host service-account key is bind-mounted to inside each sandbox
 # container (the host path in GOOGLE_APPLICATION_CREDENTIALS rarely matches a
 # valid path within the container, so we normalize it to this location).
@@ -41,6 +43,7 @@ SECRET_KEYS: tuple[str, ...] = (
     ENV_USE_VERTEX,  # Vertex AI backend toggle
     ENV_GCP_PROJECT,  # Vertex AI project id
     ENV_GCP_LOCATION,  # Vertex AI region
+    ENV_VERTEX_MODEL,  # Vertex model id override
     ENV_GOOGLE_APP_CREDS,  # service-account key path (ADC) for the sandbox
 )
 

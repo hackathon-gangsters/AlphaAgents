@@ -99,7 +99,8 @@ def test_run_in_sandbox_success_and_run_args():
     assert container.removed is True  # --rm cleanup
 
 
-def test_run_in_sandbox_mounts_gcp_credentials(tmp_path):
+def test_run_in_sandbox_mounts_gcp_credentials(tmp_path, monkeypatch):
+    monkeypatch.setattr(sandbox_runner, "USE_VERTEX", True)
     key = tmp_path / "sa-key.json"
     key.write_text("{}")
     container = FakeContainer(0, stdout=_result_stdout(_analyst_result()))
@@ -121,7 +122,50 @@ def test_run_in_sandbox_mounts_gcp_credentials(tmp_path):
     assert kw["environment"][ENV_GOOGLE_APP_CREDS] == SANDBOX_GCP_CREDS_PATH
 
 
-def test_run_in_sandbox_missing_creds_file_skips_mount(tmp_path):
+def test_run_in_sandbox_falls_back_to_user_adc(tmp_path, monkeypatch):
+    """With no explicit key, the host's gcloud ADC file is mounted."""
+    monkeypatch.setattr(sandbox_runner, "USE_VERTEX", True)
+    monkeypatch.setattr(sandbox_runner, "GCP_CREDENTIALS_FILE", None)
+    adc = tmp_path / "application_default_credentials.json"
+    adc.write_text("{}")
+    monkeypatch.setattr(sandbox_runner, "_default_adc_path", lambda: str(adc))
+    container = FakeContainer(0, stdout=_result_stdout(_analyst_result()))
+    client = FakeClient(container)
+
+    sandbox_runner.run_in_sandbox(
+        JobSpec(session_id="s1", message="hi"), [], {}, "job-1", "run-1", client=client
+    )
+
+    kw = client.containers.run_kwargs
+    assert kw["volumes"][str(adc)] == {"bind": SANDBOX_GCP_CREDS_PATH, "mode": "ro"}
+    assert kw["environment"][ENV_GOOGLE_APP_CREDS] == SANDBOX_GCP_CREDS_PATH
+
+
+def test_run_in_sandbox_no_mount_when_vertex_disabled(tmp_path, monkeypatch):
+    monkeypatch.setattr(sandbox_runner, "USE_VERTEX", False)
+    key = tmp_path / "sa-key.json"
+    key.write_text("{}")
+    container = FakeContainer(0, stdout=_result_stdout(_analyst_result()))
+    client = FakeClient(container)
+
+    sandbox_runner.run_in_sandbox(
+        JobSpec(session_id="s1", message="hi"),
+        [],
+        {ENV_GOOGLE_APP_CREDS: str(key)},
+        "job-1",
+        "run-1",
+        client=client,
+    )
+
+    assert "volumes" not in client.containers.run_kwargs
+
+
+def test_run_in_sandbox_missing_creds_file_skips_mount(tmp_path, monkeypatch):
+    monkeypatch.setattr(sandbox_runner, "USE_VERTEX", True)
+    monkeypatch.setattr(sandbox_runner, "GCP_CREDENTIALS_FILE", None)
+    monkeypatch.setattr(
+        sandbox_runner, "_default_adc_path", lambda: str(tmp_path / "no-adc.json")
+    )
     container = FakeContainer(0, stdout=_result_stdout(_analyst_result()))
     client = FakeClient(container)
 
@@ -135,7 +179,7 @@ def test_run_in_sandbox_missing_creds_file_skips_mount(tmp_path):
     )
 
     kw = client.containers.run_kwargs
-    assert "volumes" not in kw  # nothing mounted when the file is absent
+    assert "volumes" not in kw  # nothing mounted when no credential file exists
 
 
 def test_run_in_sandbox_nonzero_exit_raises():
