@@ -12,32 +12,30 @@ env:
 
 jobs:
   # ------------------------------------------------------------------ #
-  # 1. Build and push all four images to GHCR.                          #
-  #    Cloud Run can only pull PUBLIC GHCR images, so the backend and   #
-  #    frontend packages must be set to public visibility.             #
+  # 1. Build and push all four images to Artifact Registry (keyless).   #
+  #    Images stay PRIVATE; Cloud Run + the VM pull them via IAM, so    #
+  #    there is no package-visibility step.                             #
   # ------------------------------------------------------------------ #
   build-and-push:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
-    outputs:
-      repo_lc: ${{ steps.vars.outputs.repo_lc }}
+      id-token: write
     steps:
       - uses: actions/checkout@v4
 
-      - name: Compute lowercase repo
-        id: vars
-        run: echo "repo_lc=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
 
       - uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push backend
         uses: docker/build-push-action@v6
@@ -45,8 +43,8 @@ jobs:
           context: .
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-backend:latest
-            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-backend:${{ github.sha }}
+            ${{ env.REGISTRY }}/backend:latest
+            ${{ env.REGISTRY }}/backend:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -61,8 +59,8 @@ jobs:
             VITE_API_BASE_URL=
             VITE_RUNTIME_API_URL=/runtime
           tags: |
-            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-frontend:latest
-            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-frontend:${{ github.sha }}
+            ${{ env.REGISTRY }}/frontend:latest
+            ${{ env.REGISTRY }}/frontend:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -73,8 +71,8 @@ jobs:
           file: Dockerfile.runtime
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-runtime:latest
-            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-runtime:${{ github.sha }}
+            ${{ env.REGISTRY }}/runtime:latest
+            ${{ env.REGISTRY }}/runtime:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -85,13 +83,14 @@ jobs:
           file: Dockerfile.workflow
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-workflow:latest
-            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-workflow:${{ github.sha }}
+            ${{ env.REGISTRY }}/workflow:latest
+            ${{ env.REGISTRY }}/workflow:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   # ------------------------------------------------------------------ #
   # 2. Deploy backend + frontend to Cloud Run (keyless, via WIF).       #
+  #    run-sa has artifactregistry.reader, so pulls are private.        #
   # ------------------------------------------------------------------ #
   deploy-cloudrun:
     needs: build-and-push
@@ -112,7 +111,7 @@ jobs:
         run: |
           gcloud run deploy alphaagent-backend \
             --project="${GCP_PROJECT}" --region="${GCP_REGION}" \
-            --image="${REGISTRY}/${{ needs.build-and-push.outputs.repo_lc }}-backend:${{ github.sha }}" \
+            --image="${REGISTRY}/backend:${{ github.sha }}" \
             --service-account="run-sa@${GCP_PROJECT}.iam.gserviceaccount.com" \
             --allow-unauthenticated \
             --set-env-vars=GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=${GCP_PROJECT},GOOGLE_CLOUD_LOCATION=${GCP_REGION} \
@@ -128,13 +127,15 @@ jobs:
         run: |
           gcloud run deploy alphaagent-frontend \
             --project="${GCP_PROJECT}" --region="${GCP_REGION}" \
-            --image="${REGISTRY}/${{ needs.build-and-push.outputs.repo_lc }}-frontend:${{ github.sha }}" \
+            --image="${REGISTRY}/frontend:${{ github.sha }}" \
             --allow-unauthenticated \
             --port=80 \
             --set-env-vars=BACKEND_URL=${{ steps.backend.outputs.url }},RUNTIME_URL=https://${{ secrets.RUNTIME_DOMAIN }},RUNTIME_SECRET=${{ secrets.RUNTIME_SHARED_SECRET }}
 
   # ------------------------------------------------------------------ #
   # 3. Refresh the runtime sub-stack on the VM (keyless, via IAP SSH).  #
+  #    The VM authenticates to Artifact Registry with its attached SA   #
+  #    (vm-runtime-sa) via the metadata access token.                   #
   # ------------------------------------------------------------------ #
   deploy-vm:
     needs: build-and-push
@@ -153,11 +154,15 @@ jobs:
 
       - name: Pull + restart runtime stack on the VM
         run: |
-          TOKEN='${{ secrets.GHCR_READ_TOKEN }}'
           gcloud compute ssh "${VM_NAME}" \
             --project="${GCP_PROJECT}" --zone="${VM_ZONE}" --tunnel-through-iap \
-            --command="cd /opt/alphaagent && \
-              if [ -n '${TOKEN}' ]; then echo '${TOKEN}' | docker login ghcr.io -u ${{ github.actor }} --password-stdin; fi && \
-              docker compose -f docker-compose.runtime.yml pull && \
-              docker compose -f docker-compose.runtime.yml up -d --remove-orphans && \
-              docker image prune -f"
+            --command "bash -s" <<EOF
+          set -e
+          cd /opt/alphaagent
+          ACCESS_TOKEN=\$(curl -s -H 'Metadata-Flavor: Google' 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token' | python3 -c 'import sys, json; print(json.load(sys.stdin)["access_token"])')
+          echo "\$ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://${GCP_REGION}-docker.pkg.dev"
+          docker compose -f docker-compose.runtime.yml pull
+          docker pull "${REGISTRY}/workflow:latest"
+          docker compose -f docker-compose.runtime.yml up -d --remove-orphans
+          docker image prune -f
+          EOF
