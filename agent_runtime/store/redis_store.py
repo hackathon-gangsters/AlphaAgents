@@ -1,6 +1,6 @@
 """Redis-backed job store (async).
 
-Each job is stored as a single JSON blob under ``k2:runtime:record:<id>`` with
+Each job is stored as a single JSON blob under ``alphaagent:runtime:record:<id>`` with
 a TTL so completed jobs are reaped automatically.  JSON round-trips through the
 ``JobRecord`` Pydantic model.  Uses the ``redis.asyncio`` client.
 """

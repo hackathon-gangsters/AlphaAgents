@@ -205,6 +205,10 @@ environment variables. The most important settings are:
 | `GEMINI_TIMEOUT` | Main-backend model timeout in seconds | `60` |
 | `CORS_ORIGINS` | Browser origins allowed by the APIs | local frontend origins |
 | `RUNTIME_BACKEND` | Runtime job store: `memory` or `redis` | `memory`; Compose uses `redis` |
+| `AGENT_BACKEND` | Agent SDK that runs the analyst team: `antigravity` (Gemini) or `openai` (other models) | `antigravity` |
+| `AGENT_API_KEY` | API key for the OpenAI-compatible endpoint (when `AGENT_BACKEND=openai`) | empty |
+| `AGENT_BASE_URL` | OpenAI-compatible base URL for the `openai` backend | `https://api.k2think.ai/v1` |
+| `AGENT_MODEL` | Model identifier for the `openai` backend | empty |
 | `REDIS_URL` | Runtime job and trace store | `redis://localhost:6379/0` |
 | `RUNTIME_SKILLS_DIR` | Skills directory mounted into the runtime | `/app/skills` |
 | `INNGEST_DEV` | Development or production Inngest mode | `1` |
@@ -223,7 +227,8 @@ deployment notes.
 ```text
 alpha_agents/   Main FastAPI research backend, tools, data layer, backtester,
                 and post-backtest analysis pipeline
-agent_runtime/  Durable Antigravity job service and sandboxed analyst workflow
+agent_runtime/  Durable agent job service (pluggable Antigravity/OpenAI
+                backends) and sandboxed analyst workflow
 frontend/       React research workspace and runtime administration pages
 data/           Raw and normalized historical market data
 metadata/       Symbol, sector, and industry metadata

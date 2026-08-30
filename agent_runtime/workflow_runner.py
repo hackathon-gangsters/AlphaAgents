@@ -1,6 +1,6 @@
 """In-container workflow entrypoint (per-job Docker sandbox).
 
-Runs inside the ``k2-workflow`` image, one process per job.  Option (a):
+Runs inside the ``alphaagent-workflow`` image, one process per job.  Option (a):
 input arrives as JSON on the ``K2_JOB_INPUT`` env var and the result is emitted
 to stdout as a single base64 line prefixed with ``SANDBOX_RESULT_PREFIX`` — the
 child has **no store/Redis access**.  Secrets are provided as env vars.

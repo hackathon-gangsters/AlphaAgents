@@ -4,23 +4,35 @@ on:
   workflow_dispatch:
 
 env:
-  REGISTRY: ghcr.io
-  BACKEND_IMAGE: ghcr.io/${{ github.repository }}-backend
-  FRONTEND_IMAGE: ghcr.io/${{ github.repository }}-frontend
+  REGISTRY: ${{ vars.REGISTRY }}
+  GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+  GCP_REGION: ${{ vars.GCP_REGION }}
+  VM_NAME: ${{ vars.VM_NAME }}
+  VM_ZONE: ${{ vars.VM_ZONE }}
 
 jobs:
+  # ------------------------------------------------------------------ #
+  # 1. Build and push all four images to GHCR.                          #
+  #    Cloud Run can only pull PUBLIC GHCR images, so the backend and   #
+  #    frontend packages must be set to public visibility.             #
+  # ------------------------------------------------------------------ #
   build-and-push:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-
+    outputs:
+      repo_lc: ${{ steps.vars.outputs.repo_lc }}
     steps:
       - uses: actions/checkout@v4
 
+      - name: Compute lowercase repo
+        id: vars
+        run: echo "repo_lc=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
       - uses: docker/setup-buildx-action@v3
 
-      - name: Log in to GitHub Container Registry
+      - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -33,8 +45,8 @@ jobs:
           context: .
           push: true
           tags: |
-            ${{ env.BACKEND_IMAGE }}:latest
-            ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-backend:latest
+            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-backend:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -43,33 +55,109 @@ jobs:
         with:
           context: ./frontend
           push: true
+          # Same-origin model: the frontend calls /api and /runtime, proxied by
+          # its own nginx. No absolute API URL is baked in.
           build-args: |
-            VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}
+            VITE_API_BASE_URL=
+            VITE_RUNTIME_API_URL=/runtime
           tags: |
-            ${{ env.FRONTEND_IMAGE }}:latest
-            ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-frontend:latest
+            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-frontend:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  deploy:
+      - name: Build and push runtime
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.runtime
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-runtime:latest
+            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-runtime:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push workflow
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.workflow
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-workflow:latest
+            ${{ env.REGISTRY }}/${{ steps.vars.outputs.repo_lc }}-workflow:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ------------------------------------------------------------------ #
+  # 2. Deploy backend + frontend to Cloud Run (keyless, via WIF).       #
+  # ------------------------------------------------------------------ #
+  deploy-cloudrun:
     needs: build-and-push
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - name: Deploy to Droplet via SSH
-        uses: appleboy/ssh-action@v1
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v2
         with:
-          host: ${{ secrets.DROPLET_HOST }}
-          username: ${{ secrets.DROPLET_USER }}
-          key: ${{ secrets.DROPLET_SSH_KEY }}
-          script: |
-            cd /opt/k2-quant
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.DEPLOY_SA }}
 
-            export GITHUB_REPO="${{ github.repository }}"
+      - uses: google-github-actions/setup-gcloud@v2
 
-            echo ${{ secrets.GITHUB_TOKEN }} | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - name: Deploy backend
+        run: |
+          gcloud run deploy alphaagent-backend \
+            --project="${GCP_PROJECT}" --region="${GCP_REGION}" \
+            --image="${REGISTRY}/${{ needs.build-and-push.outputs.repo_lc }}-backend:${{ github.sha }}" \
+            --service-account="run-sa@${GCP_PROJECT}.iam.gserviceaccount.com" \
+            --allow-unauthenticated \
+            --set-env-vars=GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=${GCP_PROJECT},GOOGLE_CLOUD_LOCATION=${GCP_REGION} \
+            --set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest
 
-            docker compose -f docker-compose.prod.yml pull
-            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+      - name: Resolve backend URL
+        id: backend
+        run: |
+          URL=$(gcloud run services describe alphaagent-backend --project="${GCP_PROJECT}" --region="${GCP_REGION}" --format='value(status.url)')
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
 
-            docker image prune -f
+      - name: Deploy frontend
+        run: |
+          gcloud run deploy alphaagent-frontend \
+            --project="${GCP_PROJECT}" --region="${GCP_REGION}" \
+            --image="${REGISTRY}/${{ needs.build-and-push.outputs.repo_lc }}-frontend:${{ github.sha }}" \
+            --allow-unauthenticated \
+            --port=80 \
+            --set-env-vars=BACKEND_URL=${{ steps.backend.outputs.url }},RUNTIME_URL=https://${{ secrets.RUNTIME_DOMAIN }},RUNTIME_SECRET=${{ secrets.RUNTIME_SHARED_SECRET }}
+
+  # ------------------------------------------------------------------ #
+  # 3. Refresh the runtime sub-stack on the VM (keyless, via IAP SSH).  #
+  # ------------------------------------------------------------------ #
+  deploy-vm:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Pull + restart runtime stack on the VM
+        run: |
+          TOKEN='${{ secrets.GHCR_READ_TOKEN }}'
+          gcloud compute ssh "${VM_NAME}" \
+            --project="${GCP_PROJECT}" --zone="${VM_ZONE}" --tunnel-through-iap \
+            --command="cd /opt/alphaagent && \
+              if [ -n '${TOKEN}' ]; then echo '${TOKEN}' | docker login ghcr.io -u ${{ github.actor }} --password-stdin; fi && \
+              docker compose -f docker-compose.runtime.yml pull && \
+              docker compose -f docker-compose.runtime.yml up -d --remove-orphans && \
+              docker image prune -f"

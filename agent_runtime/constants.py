@@ -45,7 +45,7 @@ SECRET_KEYS: tuple[str, ...] = (
 )
 
 # --- Inngest ---
-INNGEST_APP_ID = "k2-agent-runtime"
+INNGEST_APP_ID = "alphaagent-runtime"
 EVENT_JOB_SUBMITTED = "agent/job.submitted"
 
 ENV_INNGEST_DEV = "INNGEST_DEV"
@@ -54,11 +54,11 @@ ENV_INNGEST_EVENT_KEY = "INNGEST_EVENT_KEY"
 ENV_INNGEST_SIGNING_KEY = "INNGEST_SIGNING_KEY"
 
 # --- Redis key names / TTLs (JobStore) ---
-REDIS_JOB_PREFIX = "k2:runtime:record:"
+REDIS_JOB_PREFIX = "alphaagent:runtime:record:"
 REDIS_JOB_TTL_SECONDS = 86_400  # 24h
 
 # --- Trace stream (one Redis Stream per job: XADD / XRANGE / XREAD BLOCK) ---
-TRACE_STREAM_PREFIX = "k2:runtime:trace:"
+TRACE_STREAM_PREFIX = "alphaagent:runtime:trace:"
 TRACE_MAXLEN = 5_000  # cap events per job (approximate)
 TRACE_TTL_SECONDS = 86_400  # 24h
 
@@ -79,7 +79,7 @@ ENV_SANDBOX_CONCURRENCY = "SANDBOX_CONCURRENCY"
 ENV_YFINANCE_TIMEOUT = "YFINANCE_TIMEOUT_SECONDS"
 ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS = "VALIDATION_ACQUISITION_MAX_ATTEMPTS"
 
-DEFAULT_WORKFLOW_IMAGE = "k2-workflow:latest"
+DEFAULT_WORKFLOW_IMAGE = "alphaagent-workflow:latest"
 DEFAULT_SANDBOX_TIMEOUT_SECONDS = 600
 DEFAULT_SANDBOX_CONCURRENCY = 3
 # These are adapter/runtime controls, rather than planner-controlled research

@@ -15,4 +15,4 @@ def test_module_client_has_app_id():
 def test_build_returns_inngest_client():
     client = build_inngest_client()
     assert isinstance(client, inngest.Inngest)
-    assert client.app_id == "k2-agent-runtime"
+    assert client.app_id == "alphaagent-runtime"

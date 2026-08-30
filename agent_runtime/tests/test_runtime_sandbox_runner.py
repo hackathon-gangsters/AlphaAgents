@@ -93,7 +93,7 @@ def test_run_in_sandbox_success_and_run_args():
     assert float(kw["environment"][ENV_YFINANCE_TIMEOUT]) > 0
     assert int(kw["environment"][ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS]) >= 1
     assert ENV_REDIS_URL not in kw["environment"]
-    assert kw["labels"] == {"k2.job_id": "job-1", "k2.run_id": "run-1"}
+    assert kw["labels"] == {"alphaagent.job_id": "job-1", "alphaagent.run_id": "run-1"}
     assert kw["cap_drop"] == ["ALL"]
     assert kw["read_only"] is False  # relaxed for the Antigravity SDK
     assert container.removed is True  # --rm cleanup

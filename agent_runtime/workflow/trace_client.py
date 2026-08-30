@@ -1,4 +1,4 @@
-"""Neutral trace client — runs inside the k2-workflow sandbox.
+"""Neutral trace client — runs inside the alphaagent-workflow sandbox.
 
 Backends push activity events to the runtime-api collector
 (``POST {TRACE_COLLECTOR_URL}/internal/trace/{K2_JOB_ID}``).  It is best-effort:

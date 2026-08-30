@@ -1,6 +1,6 @@
 services:
   backend:
-    image: ghcr.io/${GITHUB_REPO:-your-org/k2-quant}-backend:latest
+    image: ghcr.io/${GITHUB_REPO:-your-org/alphaagent}-backend:latest
     ports:
       - "8000:8000"
     env_file: .env
@@ -10,7 +10,7 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: ghcr.io/${GITHUB_REPO:-your-org/k2-quant}-frontend:latest
+    image: ghcr.io/${GITHUB_REPO:-your-org/alphaagent}-frontend:latest
     ports:
       - "80:80"
     depends_on:
@@ -55,7 +55,7 @@ services:
     restart: unless-stopped
 
   runtime-api:
-    image: ghcr.io/${GITHUB_REPO:-your-org/k2-quant}-runtime:latest
+    image: ghcr.io/${GITHUB_REPO:-your-org/alphaagent}-runtime:latest
     command:
       ["uvicorn", "agent_runtime.api.app:app", "--host", "0.0.0.0", "--port", "8100"]
     environment:
@@ -68,8 +68,8 @@ services:
       INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY}
       INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY}
       DOCKER_HOST: tcp://docker-socket-proxy:2375
-      WORKFLOW_IMAGE: ghcr.io/${GITHUB_REPO:-your-org/k2-quant}-workflow:latest
-      WORKFLOW_NETWORK: k2-workflow-net
+      WORKFLOW_IMAGE: ghcr.io/${GITHUB_REPO:-your-org/alphaagent}-workflow:latest
+      WORKFLOW_NETWORK: alphaagent-workflow-net
       SANDBOX_TIMEOUT_SECONDS: "600"
       SANDBOX_CONCURRENCY: "3"
       YFINANCE_TIMEOUT_SECONDS: "20"
@@ -84,14 +84,14 @@ services:
       - docker-socket-proxy
     networks:
       - default
-      - k2-workflow-net
+      - alphaagent-workflow-net
     restart: unless-stopped
 
 volumes:
   redis-data:
 
 networks:
-  k2-workflow-net:
-    name: k2-workflow-net
+  alphaagent-workflow-net:
+    name: alphaagent-workflow-net
     driver: bridge
     internal: false

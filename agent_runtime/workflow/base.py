@@ -3,7 +3,7 @@
 ``run_workflow`` is the seam the sandbox process invokes per job.  It routes a
 job to the existing Analyst Team, the typed Validation Team, or the typed
 Research campaign and returns a versioned transport envelope.  It runs inside the per-job
-``k2-workflow`` container, so the injected ``secrets`` (including
+``alphaagent-workflow`` container, so the injected ``secrets`` (including
 ``GEMINI_API_KEY``) are already in the environment for the SDK to read.
 """
 
@@ -14,7 +14,6 @@ from datetime import date
 
 from agent_runtime.models import (
     AnalystBundleResult,
-    AnalystTextResult,
     JobResultEnvelope,
     JobSpec,
     TraceEvent,
@@ -58,7 +57,9 @@ def run_workflow(
             kind="analyst_bundle",
             payload=AnalystBundleResult(
                 research_question=bundle.research_question,
-                analyst_reports=[r.model_dump(mode="json") for r in bundle.analyst_reports],
+                analyst_reports=[
+                    r.model_dump(mode="json") for r in bundle.analyst_reports
+                ],
                 evidence=[e.model_dump(mode="json") for e in bundle.evidence],
             ),
         )

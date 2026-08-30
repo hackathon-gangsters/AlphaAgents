@@ -1,0 +1,12 @@
+# Fronts runtime-api with automatic HTTPS (Let's Encrypt via the nip.io domain)
+# and a shared-secret gate so only the Cloud Run frontend can reach it.
+{$RUNTIME_DOMAIN} {
+	# Reject any request that doesn't carry the shared secret the frontend sends.
+	@unauthorized not header X-Runtime-Secret {$RUNTIME_SHARED_SECRET}
+	respond @unauthorized "forbidden" 403
+
+	reverse_proxy runtime-api:8100 {
+		# Stream Server-Sent Events immediately (live trace panel).
+		flush_interval -1
+	}
+}

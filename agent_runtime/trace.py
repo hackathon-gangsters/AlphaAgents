@@ -1,6 +1,6 @@
 """Redis Streams helpers for job trace events.
 
-One stream per job (``k2:runtime:trace:{job_id}``).  ``append_event`` XADDs
+One stream per job (``alphaagent:runtime:trace:{job_id}``).  ``append_event`` XADDs
 (capped + TTL); ``read_all`` XRANGEs the whole history; ``stream_events``
 replays then live-tails (XREAD BLOCK) until a terminal ``done`` event.
 """

@@ -16,14 +16,14 @@ dev:
 
 # ----------------------------------------------------------------------
 # Agent runtime service (agent_runtime/): redis + inngest + docker-socket-proxy
-# + runtime-api, plus the per-job k2-workflow sandbox image.
+# + runtime-api, plus the per-job alphaagent-workflow sandbox image.
 # Requires Docker and a .env (copy from .env.example; set GEMINI_API_KEY).
 # ----------------------------------------------------------------------
 RUNTIME_SERVICES = redis inngest docker-socket-proxy runtime-api
 
 # Build the per-job workflow sandbox image (the agents run inside this).
 runtime-build:
-	docker build -f Dockerfile.workflow -t k2-workflow:latest .
+	docker build -f Dockerfile.workflow -t alphaagent-workflow:latest .
 
 # Bring up the agent runtime stack (builds images first).
 runtime-up: runtime-build
@@ -50,7 +50,7 @@ runtime-ps:
 
 # ----------------------------------------------------------------------
 # Full alpha_agents stack (everything in docker-compose.yml): backend + frontend
-# + redis + inngest + docker-socket-proxy + runtime-api, and the k2-workflow
+# + redis + inngest + docker-socket-proxy + runtime-api, and the alphaagent-workflow
 # sandbox image. Requires Docker and a .env (see .env.example).
 # ----------------------------------------------------------------------
 stack-up: runtime-build
