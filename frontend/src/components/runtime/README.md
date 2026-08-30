@@ -1,31 +1,80 @@
 # Runtime UI
 
-The runtime UI is the product-facing view of agent execution. The Admin pages
-remain a separate low-level console for raw jobs and traces.
+The runtime UI is the product-facing view of agent execution. Admin pages stay
+separate as a low-level console for raw jobs, requests, results, and traces.
 
 ## Data flow
 
 1. `runtimeClient.ts` owns HTTP and SSE transport.
-2. `useRuntimeWorkspace.ts` owns polling, trace subscription, submission, and
-   React Query cache updates.
-3. `runtimeWorkflowAdapter.ts` converts API jobs and trace events into the
-   presentation-neutral types in `runtimeWorkflowTypes.ts`.
-4. `RuntimeWorkspace.tsx` coordinates routing and selects the start, loading,
-   unavailable, or active-run view.
-5. Components in this directory render the workflow and selected-agent report.
+2. `useRuntimeWorkspace.ts` owns polling, trace subscription, full-flow
+   submission, and React Query cache updates.
+3. `runtimeWorkflowTopology.ts` is the single mapping from backend stage names
+   to product-facing teams, labels, descriptions, and ordering.
+4. `runtimeWorkflowAdapter.ts` folds a job, its trace, and its typed result
+   envelope into the presentation-neutral types in `runtimeWorkflowTypes.ts`.
+5. Components in this directory render the vertical pipeline and selected
+   stage. Product-facing campaign and validation documents live in `reports/`;
+   their sticky navigation and collapsible detail preserve the complete typed
+   result without falling back to Admin styling.
 
-Keep parsing and layout calculations outside React components. Structured tool
-measurements belong in `evidenceMetrics.ts`; fan-out geometry belongs in
-`workflowLayout.ts`.
+Keep backend stage-name knowledge in the topology and adapter. Keep parsing and
+layout calculations outside React components.
 
-## Workflow graph scaling
+## Full-flow topology
 
-The current graph supports any number of direct orchestrator children without
-breaking: its canvas grows linearly and the panel scrolls horizontally. It is
-best suited to roughly two to six visible subagents.
+The main submission route uses the runtime's `full` workflow:
 
-It does not yet represent nested delegation. The current trace contract does
-not provide a stable parent execution identifier, so the adapter assigns every
-subagent to the orchestrator. Supporting large or multi-level workflows should
-add parent/run identifiers to trace events, then replace the one-level fan-out
-layout with a layered tree/DAG layout and viewport controls or virtualization.
+```text
+Analyst Team → Analyst handoff → Research Team
+             → Validation Team (one group per finalist) → Campaign result
+```
+
+Analyst specialists are created only when their asynchronous lifecycle events
+arrive. Their structured JSON text is attached by the payload's `analyst`
+identifier (including the `market_research` compatibility alias), so concurrent
+Analyst completion does not depend on whichever stage happened to be active
+last. Direct Analyst and Validation investigator runs apply task-local actor
+context to their trace events, allowing concurrent tool calls to remain
+attached to their originating specialist. Research stages are known workflow boundaries. Each
+`finalist_validation; <hypothesis_id>` event creates an independent Validation
+Team group, so the current maximum of two sequential finalists does not merge
+their final reports.
+
+Unreached stages become `skipped` when a campaign ends at an evidence boundary.
+
+## Claims and evidence
+
+The selected-agent UI reads evidence from the existing job document returned by
+`GET /jobs/{job_id}`; it does not make a second evidence request. Analyst
+findings join `finding.evidence_id` to the Analyst bundle or typed Research
+input record with the same `evidence_id`. Thesis supporting and conflicting
+references use that same evidence collection. Strategy Selector reasons resolve
+their registered `diagnostics.<candidate_id>.<field>` paths against campaign
+discovery diagnostics. Validation conclusions join each `evidence_refs` entry
+to `report.views[].evidence_ref`, whose `data` is the deterministic compiled
+evidence view.
+
+Keep these joins exact. An unresolved reference is displayed as unavailable;
+it must not be guessed from nearby trace activity or tool order.
+
+## Contract limitations
+
+The current trace event has no event ID, parent execution ID, sequence number,
+or actor context on older backend-generated tool/text events. Self-identifying
+Analyst reports and uniquely owned Analyst or Validation tool names are safe
+compatibility exceptions. New direct specialist traces carry task-local actor
+context. Stage lifecycle events identify their actor, so team progress is
+reliable. Truly ambiguous legacy activity stays on the workflow coordinator
+rather than being misattributed.
+
+For arbitrary nested or concurrent delegation, extend the backend trace with:
+
+- stable `event_id` and monotonic `sequence`;
+- `execution_id`, `parent_execution_id`, and `workflow_stage_id`;
+- actor-scoped tool/text events;
+- explicit artifact/result events.
+
+The runtime's `full` workflow is currently a competition/demo shortcut. It
+adapts Analyst claims into Research evidence and disables evidence-date cutoff
+enforcement. The UI surfaces that limitation and must not present it as
+leakage-safe research.

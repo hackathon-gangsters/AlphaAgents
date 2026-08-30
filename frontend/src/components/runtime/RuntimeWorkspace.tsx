@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useRuntimeWorkspace } from '@/hooks/useRuntimeWorkspace'
 import { AgentInspector } from './AgentInspector'
 import { ResearchHeader } from './ResearchHeader'
+import { RuntimeSplitPane } from './RuntimeSplitPane'
 import { RuntimeStartScreen } from './RuntimeStartScreen'
 import { RuntimeStateScreen } from './RuntimeStateScreen'
 import { WorkflowPanel } from './WorkflowPanel'
@@ -68,8 +69,8 @@ export function RuntimeWorkspace() {
         <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-primary">Research question</p>
         <p className="mt-1 max-w-5xl text-sm font-medium leading-6 text-content-secondary">{runtime.workflow.question}</p>
       </section>
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[42%_58%] lg:overflow-hidden">
-        <div className="min-h-[30rem] lg:h-full lg:min-h-0 lg:overflow-hidden">
+      <RuntimeSplitPane
+        workflowPane={(
           <WorkflowPanel
             workflow={runtime.workflow}
             jobs={runtime.jobs}
@@ -77,11 +78,9 @@ export function RuntimeWorkspace() {
             onSelectAgent={(agentId) => setAgentSelection({ jobId: runtime.workflow!.id, agentId })}
             onSelectRun={selectRun}
           />
-        </div>
-        <div className="min-h-[30rem] lg:h-full lg:min-h-0 lg:overflow-hidden">
-          <AgentInspector workflow={runtime.workflow} agent={selectedAgent} />
-        </div>
-      </div>
+        )}
+        detailPane={<AgentInspector workflow={runtime.workflow} agent={selectedAgent} />}
+      />
     </main>
   )
 }

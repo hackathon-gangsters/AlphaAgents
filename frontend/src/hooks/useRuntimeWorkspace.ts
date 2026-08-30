@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getJob, listJobs, streamJobTrace, submitJob } from '@/api/runtimeClient'
+import { getJob, listJobEvidence, listJobs, streamJobTrace, submitJob } from '@/api/runtimeClient'
 import { runtimeQueryKeys } from '@/api/runtimeQueryKeys'
 import type { RuntimeJob, TraceEvent } from '@/api/runtimeTypes'
 import { mapRuntimeJobToWorkflow } from '@/api/runtimeWorkflowAdapter'
@@ -37,10 +37,27 @@ export function useRuntimeWorkspace(selectedJobId?: string) {
     },
   })
 
+  const shouldFetchEvidence = Boolean(
+    selectedJobId
+    && jobQuery.data
+    && (jobQuery.data.spec.workflow_kind === 'analyst' || jobQuery.data.spec.workflow_kind === 'full'),
+  )
+  const evidenceQuery = useQuery({
+    queryKey: runtimeQueryKeys.evidence(selectedJobId),
+    queryFn: () => listJobEvidence(selectedJobId!),
+    enabled: shouldFetchEvidence,
+    retry: 1,
+    refetchInterval: () => {
+      const status = jobQuery.data?.status
+      return status === 'succeeded' || status === 'failed' ? false : 2000
+    },
+  })
+
   const submitMutation = useMutation({
     mutationFn: (message: string) => submitJob({
       message,
       session_id: sessionIdRef.current,
+      workflow_kind: 'full',
     }),
     onSuccess: (job) => {
       queryClient.setQueryData(runtimeQueryKeys.job(job.job_id), job)
@@ -67,6 +84,7 @@ export function useRuntimeWorkspace(selectedJobId?: string) {
       },
       () => {
         void queryClient.invalidateQueries({ queryKey: runtimeQueryKeys.job(selectedJobId) })
+        void queryClient.invalidateQueries({ queryKey: runtimeQueryKeys.evidence(selectedJobId) })
         void queryClient.invalidateQueries({ queryKey: runtimeQueryKeys.jobs })
       },
     )
@@ -84,9 +102,25 @@ export function useRuntimeWorkspace(selectedJobId?: string) {
   }
 
   const trace = traceState.jobId === selectedJobId ? traceState.events : EMPTY_TRACE
+  const evidenceStatus = !shouldFetchEvidence
+    ? 'ready'
+    : evidenceQuery.isError
+      ? 'error'
+      : evidenceQuery.isPending || (jobQuery.data?.status !== 'succeeded' && jobQuery.data?.status !== 'failed')
+        ? 'loading'
+        : 'ready'
+  const evidenceError = evidenceQuery.error instanceof Error ? evidenceQuery.error.message : null
   const workflow = useMemo(
-    () => jobQuery.data ? mapRuntimeJobToWorkflow(jobQuery.data, trace) : null,
-    [jobQuery.data, trace],
+    () => jobQuery.data
+      ? mapRuntimeJobToWorkflow(
+          jobQuery.data,
+          trace,
+          evidenceQuery.data ?? [],
+          evidenceStatus,
+          evidenceError,
+        )
+      : null,
+    [evidenceError, evidenceQuery.data, evidenceStatus, jobQuery.data, trace],
   )
 
   return {

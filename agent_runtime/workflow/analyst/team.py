@@ -158,9 +158,10 @@ async def run_one_analyst(spec: SubagentSpec, prompt: str) -> dict[str, Any]:
         return report.model_copy(update={"analyst": analyst_key})
 
     try:
-        report = await run_agent_with_response_model(
-            config, prompt, AnalystReport, response_validator=_override_analyst_name
-        )
+        with trace_client.actor_scope(spec.name):
+            report = await run_agent_with_response_model(
+                config, prompt, AnalystReport, response_validator=_override_analyst_name
+            )
     except Exception as exc:  # noqa: BLE001
         logger.warning("analyst %s failed: %s", spec.name, exc)
         report = _placeholder_report(

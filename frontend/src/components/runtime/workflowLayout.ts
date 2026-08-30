@@ -12,16 +12,21 @@ export interface WorkflowFanoutLayout {
  * linearly and is intentionally consumed inside a horizontal scroll region.
  */
 export function createWorkflowFanoutLayout(childCount: number): WorkflowFanoutLayout {
+  const rowWidth = childCount * WORKFLOW_NODE_WIDTH
+    + Math.max(childCount - 1, 0) * WORKFLOW_NODE_GAP
   const graphWidth = Math.max(
-    childCount * WORKFLOW_NODE_WIDTH + Math.max(childCount - 1, 0) * WORKFLOW_NODE_GAP,
+    rowWidth,
     320,
   )
   const rootX = graphWidth / 2
+  const rowOffset = (graphWidth - rowWidth) / 2
 
   return {
     graphWidth,
     routeForIndex: (index: number) => {
-      const childX = index * (WORKFLOW_NODE_WIDTH + WORKFLOW_NODE_GAP) + WORKFLOW_NODE_WIDTH / 2
+      const childX = rowOffset
+        + index * (WORKFLOW_NODE_WIDTH + WORKFLOW_NODE_GAP)
+        + WORKFLOW_NODE_WIDTH / 2
       return `M ${rootX} 0 C ${rootX} 25, ${childX} 27, ${childX} ${WORKFLOW_ROUTE_HEIGHT}`
     },
   }

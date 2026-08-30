@@ -17,7 +17,19 @@ function summary(agent: WorkflowAgent): string {
   if (agent.summary) return agent.summary.replace(/\s+/g, ' ').trim()
   if (agent.status === 'running') return 'Activity in progress.'
   if (agent.status === 'pending') return 'Waiting to start.'
-  return 'No summary was reported.'
+  if (agent.status === 'skipped') return 'Not reached in this campaign.'
+  if (agent.status === 'completed' && agent.team === 'analyst') {
+    return 'Completed; no structured output was found in the loaded trace.'
+  }
+  if (agent.status === 'completed') return 'Completed successfully.'
+  return 'No stage summary is available.'
+}
+
+const KIND_LABEL: Record<WorkflowAgent['kind'], string> = {
+  orchestrator: 'Coordinator',
+  agent: 'Agent',
+  deterministic: 'Deterministic',
+  artifact: 'Artifact',
 }
 
 export function WorkflowNode({ agent, selected, onSelect }: WorkflowNodeProps) {
@@ -30,7 +42,7 @@ export function WorkflowNode({ agent, selected, onSelect }: WorkflowNodeProps) {
     >
       <div className="flex items-start justify-between gap-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-content-muted">
-          {agent.kind === 'orchestrator' ? 'Coordinator' : 'Agent'}
+          {KIND_LABEL[agent.kind]}
         </p>
         <WorkflowStatusBadge status={agent.status} />
       </div>

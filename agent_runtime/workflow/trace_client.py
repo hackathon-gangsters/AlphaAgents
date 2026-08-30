@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 import httpx
@@ -23,6 +26,17 @@ _JOB_ID = os.environ.get(ENV_JOB_ID, "")
 _COLLECTOR = os.environ.get(ENV_TRACE_COLLECTOR_URL, "").rstrip("/")
 
 _client: httpx.AsyncClient | None = None
+_actor: ContextVar[str | None] = ContextVar("trace_actor", default=None)
+
+
+@contextmanager
+def actor_scope(actor: str) -> Iterator[None]:
+    """Attach an actor to neutral trace events within one async task."""
+    token = _actor.set(actor)
+    try:
+        yield
+    finally:
+        _actor.reset(token)
 
 
 def _get_client() -> httpx.AsyncClient:
@@ -34,6 +48,9 @@ def _get_client() -> httpx.AsyncClient:
 
 async def emit(event: TraceEvent) -> None:
     """Best-effort POST of one event to the collector (no-op if unconfigured)."""
+    scoped_actor = _actor.get()
+    if scoped_actor and event.actor == "orchestrator":
+        event = event.model_copy(update={"actor": scoped_actor})
     if not _COLLECTOR or not _JOB_ID:
         return
     try:

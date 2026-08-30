@@ -434,12 +434,13 @@ async def _run_investigator_review(
         actor=investigator_name,
     )
     try:
-        report = await run_agent_with_response_model(
-            config,
-            prompt,
-            InvestigatorReport,
-            response_validator=validate_response,
-        )
+        with trace_client.actor_scope(investigator_name):
+            report = await run_agent_with_response_model(
+                config,
+                prompt,
+                InvestigatorReport,
+                response_validator=validate_response,
+            )
     except (
         AgentConfigurationError,
         AgentInvocationError,
@@ -500,13 +501,14 @@ async def _run_tool_free_investigator_fallback(
         "supplied compact evidence."
     )
     try:
-        report = await run_agent_with_response_model(
-            fallback_config,
-            fallback_prompt,
-            InvestigatorReport,
-            max_repairs=0,
-            response_validator=response_validator,
-        )
+        with trace_client.actor_scope(investigator_name):
+            report = await run_agent_with_response_model(
+                fallback_config,
+                fallback_prompt,
+                InvestigatorReport,
+                max_repairs=0,
+                response_validator=response_validator,
+            )
     except Exception as fallback_error:
         await _emit_validation_stage(
             fallback_stage,

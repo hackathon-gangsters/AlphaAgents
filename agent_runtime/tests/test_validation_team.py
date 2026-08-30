@@ -272,6 +272,52 @@ async def test_investigator_reports_run_concurrently_and_retry_only_invalid_role
     assert review.investigator_reports == reports
 
 
+async def test_investigator_tool_traces_use_their_specialist_actor(monkeypatch):
+    context = _completed_context()
+    posted: list[dict] = []
+
+    class _Response:
+        status_code = 204
+
+    class _Client:
+        async def post(self, _url, *, content, headers):
+            del headers
+            posted.append(json.loads(content))
+            return _Response()
+
+    async def _fake_run_agent(config, prompt):
+        del prompt
+        tool_names = {tool.__name__ for tool in config.tools}
+        if "calculate_attribution" in tool_names:
+            domain, tool_name = "performance", "calculate_attribution"
+        elif "calculate_tail_metrics" in tool_names:
+            domain, tool_name = "risk", "calculate_tail_metrics"
+        else:
+            domain, tool_name = "robustness", "compare_subperiods"
+        await validation_team.trace_client.emit(
+            validation_team.TraceEvent(kind="tool_call", name=tool_name)
+        )
+        return json.dumps(_report(domain))
+
+    monkeypatch.setattr(validation_team.trace_client, "_COLLECTOR", "http://runtime")
+    monkeypatch.setattr(validation_team.trace_client, "_JOB_ID", "job-1")
+    monkeypatch.setattr(validation_team.trace_client, "_client", _Client())
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+
+    await run_investigator_reviews(context)
+
+    tool_actors = {
+        event["name"]: event["actor"]
+        for event in posted
+        if event["kind"] == "tool_call"
+    }
+    assert tool_actors == {
+        "calculate_attribution": "performance_investigator",
+        "calculate_tail_metrics": "risk_investigator",
+        "compare_subperiods": "robustness_investigator",
+    }
+
+
 async def test_investigator_fallback_rebuilds_context_without_tools(monkeypatch):
     context = _completed_context()
     emitted = []

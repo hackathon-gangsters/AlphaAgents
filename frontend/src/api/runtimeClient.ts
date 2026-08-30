@@ -1,5 +1,6 @@
 import { env } from '@/config/env'
 import type {
+  AnalystEvidenceRecord,
   Message,
   ResearchJobRequest,
   RuntimeJob,
@@ -69,6 +70,10 @@ export async function listJobs(limit = 50): Promise<RuntimeJob[]> {
 
 export async function getJob(id: string): Promise<RuntimeJob> {
   return requestJson<RuntimeJob>(`/jobs/${id}`, 'Get job')
+}
+
+export async function listJobEvidence(id: string): Promise<AnalystEvidenceRecord[]> {
+  return requestJson<AnalystEvidenceRecord[]>(`/jobs/${encodeURIComponent(id)}/evidence`, 'Load job evidence')
 }
 
 /**

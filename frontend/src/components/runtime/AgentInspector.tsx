@@ -5,6 +5,7 @@ import { AgentOutput } from './AgentOutput'
 import { DisclosureSummary } from './DisclosureSummary'
 import { ToolCalls } from './ToolCalls'
 import { WorkflowStatusBadge } from './WorkflowStatusBadge'
+import { AnalystReportCard, WorkflowResultDetails } from './WorkflowResultDetails'
 
 function durationLabel(seconds?: number): string {
   if (seconds === undefined) return 'In progress'
@@ -12,12 +13,25 @@ function durationLabel(seconds?: number): string {
   return `${Math.round(seconds)} seconds`
 }
 
-function summary(agent: WorkflowAgent, isRoot: boolean): string {
+function summary(
+  agent: WorkflowAgent,
+  isRoot: boolean,
+): string {
   if (agent.status === 'pending') return 'The job is queued and waiting to begin.'
   if (agent.status === 'running') return 'Execution is in progress. New activity will appear as it is reported.'
   if (agent.status === 'failed') return 'Execution stopped before a summary was produced.'
+  if (agent.status === 'skipped') {
+    return agent.summary ?? 'This stage was not reached before the campaign ended.'
+  }
   if (isRoot) return 'The research workflow is complete. Review the final synthesis and the supporting execution record below.'
-  return `${agent.displayName} completed its assignment with ${agent.tools.length} tool ${agent.tools.length === 1 ? 'call' : 'calls'}. Review the analyst report and supporting evidence below.`
+  if (agent.analystReport) {
+    const { findings, limitations } = agent.analystReport
+    return `${agent.displayName} returned ${findings.length} evidence ${findings.length === 1 ? 'finding' : 'findings'} and ${limitations.length} ${limitations.length === 1 ? 'limitation' : 'limitations'}.`
+  }
+  if (agent.team === 'analyst' && !agent.summary) {
+    return 'This Analyst stage completed, but no structured output was found in the currently loaded trace.'
+  }
+  return `${agent.displayName} completed its assignment with ${agent.tools.length} tool ${agent.tools.length === 1 ? 'call' : 'calls'}. Review its report and supporting evidence below.`
 }
 
 interface AgentInspectorProps {
@@ -27,6 +41,7 @@ interface AgentInspectorProps {
 
 export function AgentInspector({ workflow, agent }: AgentInspectorProps) {
   const isRoot = agent.id === workflow.rootAgentId
+  const isCampaignReport = isRoot && workflow.resultEnvelope?.kind === 'research_campaign'
   const output = isRoot ? workflow.result : agent.summary
   const error = isRoot ? workflow.error : agent.status === 'failed' ? agent.summary : null
 
@@ -36,13 +51,11 @@ export function AgentInspector({ workflow, agent }: AgentInspectorProps) {
         <header className="flex items-start justify-between gap-4">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-primary">
-              {agent.kind === 'orchestrator' ? 'Research workflow' : 'Analyst team'}
+              {agent.groupLabel}
             </p>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight text-content">{agent.displayName}</h2>
             <p className="mt-2 text-sm text-content-muted">
-              {agent.kind === 'orchestrator'
-                ? 'Coordinates the research request and delegates work to available analysts.'
-                : 'Observable execution details reported by the runtime.'}
+              {agent.description}
             </p>
           </div>
           <WorkflowStatusBadge status={agent.status} />
@@ -71,13 +84,30 @@ export function AgentInspector({ workflow, agent }: AgentInspectorProps) {
           </div>
         </details>
 
-        <AgentOutput
-          title={isRoot ? 'Final synthesis' : 'Analyst report'}
-          output={output}
-          error={error}
-          running={agent.status === 'running' || agent.status === 'pending'}
-        />
-        <AgentEvidenceSummary tools={agent.tools} />
+        {agent.analystReport ? (
+          <AnalystReportCard
+            reports={[agent.analystReport]}
+            evidence={workflow.evidence}
+            evidenceStatus={workflow.evidenceStatus}
+            evidenceError={workflow.evidenceError}
+          />
+        ) : workflow.resultEnvelope && workflow.resultEnvelope.kind !== 'analyst_text' ? (
+          <WorkflowResultDetails
+            result={workflow.resultEnvelope}
+            agent={agent}
+            evidence={workflow.evidence}
+            evidenceStatus={workflow.evidenceStatus}
+            evidenceError={workflow.evidenceError}
+          />
+        ) : (
+          <AgentOutput
+            title={isRoot ? 'Final synthesis' : 'Stage output'}
+            output={output}
+            error={error}
+            running={agent.status === 'running' || agent.status === 'pending'}
+          />
+        )}
+        {!isCampaignReport ? <AgentEvidenceSummary tools={agent.tools} /> : null}
         <ToolCalls tools={agent.tools} />
         <ActivityTimeline activities={agent.activities} />
       </div>

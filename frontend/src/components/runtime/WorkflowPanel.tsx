@@ -18,11 +18,8 @@ export function WorkflowPanel({
   onSelectAgent,
   onSelectRun,
 }: WorkflowPanelProps) {
-  const root = workflow.agents.find((agent) => agent.id === workflow.rootAgentId)!
-  const children = workflow.agents.filter((agent) => agent.parentId === root.id)
-
   return (
-    <section className="flex h-full min-h-0 flex-col border-r border-border bg-canvas">
+    <section className="flex h-full min-h-0 flex-col border-b border-border bg-canvas lg:border-b-0">
       <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-primary">Live workflow</p>
@@ -35,11 +32,11 @@ export function WorkflowPanel({
           <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-content-subtle" />Pending</span>
           <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-primary" />Running</span>
           <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-success" />Completed</span>
+          <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-border-strong" />Skipped</span>
           <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-danger" />Failed</span>
         </div>
         <WorkflowConnections
-          root={root}
-          children={children}
+          workflow={workflow}
           selectedAgentId={selectedAgentId}
           onSelectAgent={onSelectAgent}
         />
