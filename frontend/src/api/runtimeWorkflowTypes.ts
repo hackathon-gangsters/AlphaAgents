@@ -1,4 +1,10 @@
-import type { AnalystOutput, JobResultEnvelope, TraceKind, WorkflowKind } from '@/api/runtimeTypes'
+import type {
+  AnalystOutput,
+  JobResultEnvelope,
+  ResearchTeamInput,
+  TraceKind,
+  WorkflowKind,
+} from '@/api/runtimeTypes'
 
 export type WorkflowStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipped'
 
@@ -55,6 +61,7 @@ export interface WorkflowAgent {
   status: WorkflowStatus
   summary: string | null
   analystReport?: AnalystOutput
+  handoffPayload?: ResearchTeamInput
   startedAt: number
   completedAt?: number
   durationSeconds?: number

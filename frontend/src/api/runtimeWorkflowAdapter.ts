@@ -4,6 +4,7 @@ import type {
   JobResultEnvelope,
   JobStatus,
   ResearchCampaignResult,
+  ResearchTeamInput,
   RuntimeJob,
   TraceEvent,
   ValidationRunResult,
@@ -109,6 +110,14 @@ function parseAnalystReport(text: string): AnalystOutput | null {
   const limitations = value.limitations.filter((item): item is string => typeof item === 'string')
 
   return { analyst: value.analyst, findings, limitations }
+}
+
+function parseResearchHandoffPayload(text: string): ResearchTeamInput | null {
+  const value = parseStructuredRecord(text)
+  if (!value) return null
+  if (typeof value.research_question !== 'string') return null
+  if (!Array.isArray(value.analyst_reports) || !Array.isArray(value.evidence)) return null
+  return value as unknown as ResearchTeamInput
 }
 
 function structuredEventSummary(text: string): string {
@@ -628,6 +637,16 @@ export function mapRuntimeJobToWorkflow(
             specialist.status = 'skipped'
           }
         }
+      }
+
+      const handoffPayload = parseResearchHandoffPayload(event.text)
+      if (handoffPayload) {
+        const target = agents.get('analyst_handoff')
+        if (target) {
+          target.handoffPayload = handoffPayload
+          if (activity) target.activities.push(activity)
+        }
+        return
       }
 
       const report = parseAnalystReport(event.text)

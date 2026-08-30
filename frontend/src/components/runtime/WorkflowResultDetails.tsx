@@ -16,6 +16,7 @@ import { Card } from '@/components/ui'
 import {
   ClaimEvidenceDisclosure,
   ClaimEvidenceList,
+  EvidenceValue,
   type ClaimEvidenceItem,
 } from './ClaimEvidenceList'
 import { DisclosureSummary } from './DisclosureSummary'
@@ -41,7 +42,7 @@ function EmptyResult({ children }: { children: string }) {
   return <p className="text-sm leading-6 text-content-muted">{children}</p>
 }
 
-function StageSummary({ agent }: { agent: WorkflowAgent }) {
+export function StageSummary({ agent }: { agent: WorkflowAgent }) {
   return (
     <Card className="overflow-hidden">
       <div className="border-b border-border px-5 py-4">
@@ -54,6 +55,22 @@ function StageSummary({ agent }: { agent: WorkflowAgent }) {
         {agent.team === 'analyst' && !agent.analystReport ? (
           <p className="mt-3 text-xs leading-5 text-content-muted">
             No structured Analyst output was found in the currently loaded trace.
+          </p>
+        ) : null}
+        {agent.team === 'handoff' && agent.handoffPayload ? (
+          <details className="group mt-4 overflow-hidden rounded-lg border border-border bg-canvas">
+            <DisclosureSummary className="px-3 py-2.5">
+              <span className="text-xs font-semibold text-content-secondary">
+                View adapted Research input
+              </span>
+            </DisclosureSummary>
+            <div className="border-t border-border p-3">
+              <EvidenceValue value={agent.handoffPayload} />
+            </div>
+          </details>
+        ) : agent.team === 'handoff' && agent.status === 'completed' ? (
+          <p className="mt-3 text-xs leading-5 text-content-muted">
+            The adapted Research input was not found in the currently loaded trace.
           </p>
         ) : null}
       </div>

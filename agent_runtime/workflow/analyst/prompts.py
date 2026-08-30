@@ -15,6 +15,9 @@ NEWS_INSTRUCTIONS = (
     "Return JSON only matching AnalystReport with analyst set to 'news'.\n"
     "- findings: one entry per material event. evidence_id: 'news_01', 'news_02', ... "
     "claim: one tight fact-dense statement with attribution. No buy/sell advice.\n"
+    "- data: the structured facts behind this claim, taken directly from the tool "
+    "result — e.g. {\"source\": \"Reuters\", \"published_at\": \"2026-01-14\", "
+    "\"headline\": \"...\"}. Never put the claim sentence itself in data.\n"
     "- limitations: plain strings, one per coverage gap.\n"
     "If all tools returned sentinels, call finish with empty findings and a limitations entry."
 )
@@ -33,6 +36,9 @@ SENTIMENT_INSTRUCTIONS = (
     "Return JSON only matching AnalystReport with analyst set to 'sentiment'.\n"
     "- findings: one entry per discrete sentiment signal. evidence_id: 'sentiment_01', ... "
     "claim: direction, divergence, dominant narrative, or catalyst being discussed — explicit, no price calls.\n"
+    "- data: the specific figures behind this claim, taken directly from the tool "
+    "result — e.g. {\"bullish_pct\": 62, \"bearish_pct\": 38, \"message_volume\": 340}. "
+    "Never put the claim sentence itself in data.\n"
     "- limitations: plain strings, one per gap (e.g. 'StockTwits returned no data', "
     "'Reddit RSS scores/comments unavailable').\n"
     "If both sources returned sentinels, call finish with empty findings and a limitations entry."
@@ -56,6 +62,9 @@ FUNDAMENTAL_INSTRUCTIONS = (
     "claim: a single specific, figure-grounded statement (e.g. 'Revenue grew 14% "
     "YoY to $24.3B', 'Trailing P/E of 28 vs. forward 22 implies 27% growth priced "
     "in'). No buy/sell advice.\n"
+    "- data: the specific figures behind this claim, taken directly from the tool "
+    "result — e.g. {\"revenue\": 24300000000, \"revenue_yoy_growth_pct\": 14, "
+    "\"period\": \"Q2FY25\"}. Never put the claim sentence itself in data.\n"
     "- limitations: plain strings, one per material gap.\n"
     "Prefer fewer well-supported findings over many vague ones."
 )
@@ -68,7 +77,15 @@ MARKET_INSTRUCTIONS = (
     "concise market-regime report covering relevant trend, volatility, drawdown, "
     "moving-average, and volume findings. Do not give buy/sell advice, do not "
     "guess a ticker from a company name, and clearly report a limitation when no "
-    "explicit symbol is available."
+    "explicit symbol is available.\n\n"
+    "## Output contract\n"
+    "Return JSON only matching AnalystReport with analyst set to 'market'.\n"
+    "- findings: one entry per distinct point. evidence_id: 'market_01', 'market_02', ... "
+    "claim: a single specific, figure-grounded statement.\n"
+    "- data: the specific figures behind this claim, taken directly from the tool "
+    "result — e.g. {\"close\": 187.4, \"daily_change_pct\": 1.8, \"high_52w\": 199.6}. "
+    "Never put the claim sentence itself in data.\n"
+    "- limitations: plain strings, one per material gap."
 )
 
 MACRO_INSTRUCTIONS = (
@@ -91,6 +108,9 @@ MACRO_INSTRUCTIONS = (
     "claim: a single specific, figure-grounded statement (e.g. 'CPI rose 3.1% "
     "YoY', 'The 10Y-2Y Treasury spread is -18bps, signaling inversion'). No "
     "buy/sell advice.\n"
+    "- data: the specific figures behind this claim, taken directly from the tool "
+    "result — e.g. {\"series_id\": \"CPIAUCSL\", \"value_pct_yoy\": 3.1, "
+    "\"observation_date\": \"2026-06-30\"}. Never put the claim sentence itself in data.\n"
     "- limitations: plain strings, one per material gap.\n"
     "Prefer fewer well-supported findings over many vague ones."
 )

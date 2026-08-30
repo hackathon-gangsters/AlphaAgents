@@ -5,7 +5,7 @@ import { AgentOutput } from './AgentOutput'
 import { DisclosureSummary } from './DisclosureSummary'
 import { ToolCalls } from './ToolCalls'
 import { WorkflowStatusBadge } from './WorkflowStatusBadge'
-import { AnalystReportCard, WorkflowResultDetails } from './WorkflowResultDetails'
+import { AnalystReportCard, StageSummary, WorkflowResultDetails } from './WorkflowResultDetails'
 
 function durationLabel(seconds?: number): string {
   if (seconds === undefined) return 'In progress'
@@ -91,6 +91,8 @@ export function AgentInspector({ workflow, agent }: AgentInspectorProps) {
             evidenceStatus={workflow.evidenceStatus}
             evidenceError={workflow.evidenceError}
           />
+        ) : agent.team === 'handoff' ? (
+          <StageSummary agent={agent} />
         ) : workflow.resultEnvelope && workflow.resultEnvelope.kind !== 'analyst_text' ? (
           <WorkflowResultDetails
             result={workflow.resultEnvelope}
