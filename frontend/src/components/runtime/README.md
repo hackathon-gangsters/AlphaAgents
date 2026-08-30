@@ -7,7 +7,8 @@ separate as a low-level console for raw jobs, requests, results, and traces.
 
 1. `runtimeClient.ts` owns HTTP and SSE transport.
 2. `useRuntimeWorkspace.ts` owns polling, trace subscription, full-flow
-   submission, and React Query cache updates.
+   submission, conditional stored-evidence retrieval, and React Query cache
+   updates.
 3. `runtimeWorkflowTopology.ts` is the single mapping from backend stage names
    to product-facing teams, labels, descriptions, and ordering.
 4. `runtimeWorkflowAdapter.ts` folds a job, its trace, and its typed result
@@ -19,6 +20,20 @@ separate as a low-level console for raw jobs, requests, results, and traces.
 
 Keep backend stage-name knowledge in the topology and adapter. Keep parsing and
 layout calculations outside React components.
+
+## Where to make a change
+
+- Change the runtime HTTP or SSE transport in `src/api/runtimeClient.ts`.
+- Change frontend wire contracts in `src/api/runtimeTypes.ts`, alongside the
+  matching backend model.
+- Change stage aliases, labels, team grouping, or ordering in
+  `src/api/runtimeWorkflowTopology.ts`.
+- Change trace attribution, result summaries, or evidence joins in
+  `src/api/runtimeWorkflowAdapter.ts`.
+- Change polling, selected-job state, or the product full-flow submission in
+  `src/hooks/useRuntimeWorkspace.ts`.
+- Change visual layout and interaction in this directory; campaign and
+  validation report layouts live in `reports/`.
 
 ## Full-flow topology
 
@@ -44,14 +59,15 @@ Unreached stages become `skipped` when a campaign ends at an evidence boundary.
 
 ## Claims and evidence
 
-The selected-agent UI reads evidence from the existing job document returned by
-`GET /jobs/{job_id}`; it does not make a second evidence request. Analyst
-findings join `finding.evidence_id` to the Analyst bundle or typed Research
-input record with the same `evidence_id`. Thesis supporting and conflicting
-references use that same evidence collection. Strategy Selector reasons resolve
-their registered `diagnostics.<candidate_id>.<field>` paths against campaign
-discovery diagnostics. Validation conclusions join each `evidence_refs` entry
-to `report.views[].evidence_ref`, whose `data` is the deterministic compiled
+The selected-agent UI reads the job document from `GET /jobs/{job_id}` and, for
+Analyst and full workflows, retrieves the stored evidence collection from
+`GET /jobs/{job_id}/evidence`. Analyst findings join `finding.evidence_id` to
+the Analyst bundle or typed Research input record with the same `evidence_id`.
+Thesis supporting and conflicting references use that same evidence collection.
+Strategy Selector reasons resolve their registered
+`diagnostics.<candidate_id>.<field>` paths against campaign discovery
+diagnostics. Validation conclusions join each `evidence_refs` entry to
+`report.views[].evidence_ref`, whose `data` is the deterministic compiled
 evidence view.
 
 Keep these joins exact. An unresolved reference is displayed as unavailable;
