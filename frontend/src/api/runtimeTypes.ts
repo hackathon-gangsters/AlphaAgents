@@ -45,6 +45,11 @@ export interface AnalystOutput {
   limitations: string[]
 }
 
+export interface AnalystEvidenceRecord {
+  evidence_id: string
+  data: Record<string, unknown>
+}
+
 export interface ResearchEvidence {
   evidence_id: string
   observation_end_date: string
@@ -82,10 +87,7 @@ export interface AnalystTextResult {
 export interface AnalystBundleResult {
   research_question: string
   analyst_reports: AnalystOutput[]
-  evidence: Array<{
-    evidence_id: string
-    data: Record<string, unknown>
-  }>
+  evidence: AnalystEvidenceRecord[]
 }
 
 export interface SymbolCoverage {

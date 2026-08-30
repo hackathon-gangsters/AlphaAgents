@@ -5,6 +5,7 @@ from __future__ import annotations
 import fakeredis
 import pytest
 from fastapi.testclient import TestClient
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from agent_runtime.api import deps
 from agent_runtime.api.app import app
@@ -66,6 +67,33 @@ async def test_stream_events_replays_then_stops_on_done():
     async for ev in store.stream_events("j2", block_ms=50):
         seen.append(ev.kind)
     assert seen == ["text", "done"]  # replay then terminate on done
+
+
+async def test_stream_events_keeps_tailing_after_redis_socket_timeout():
+    class TimeoutThenDoneRedis:
+        def __init__(self):
+            self.reads = 0
+
+        async def xrange(self, _key):
+            return []
+
+        async def xread(self, _streams, *, block, count):
+            assert block == 50
+            assert count == 50
+            self.reads += 1
+            if self.reads == 1:
+                raise RedisTimeoutError("socket timeout")
+            done = TraceEvent(kind="done").model_dump_json()
+            return [(b"trace", [(b"1-0", {b"e": done.encode()})])]
+
+    redis = TimeoutThenDoneRedis()
+    store = TraceStore(redis)
+    seen = []
+    async for event in store.stream_events("j3", block_ms=50):
+        seen.append(event.kind)
+
+    assert seen == ["done"]
+    assert redis.reads == 2
 
 
 # --- API ---

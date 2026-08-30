@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from agent_runtime.workflow import trace_client
 
 
@@ -16,6 +18,56 @@ async def test_emit_is_noop_when_unconfigured(monkeypatch):
 def test_truncate_caps_length():
     assert trace_client.truncate("abcdef", 3) == "abc"
     assert trace_client.truncate({"a": 1}) == "{'a': 1}"
+
+
+async def test_actor_scope_labels_default_trace_events(monkeypatch):
+    posted: list[dict] = []
+
+    class _Response:
+        status_code = 204
+
+    class _Client:
+        async def post(self, _url, *, content, headers):
+            del headers
+            posted.append(json.loads(content))
+            return _Response()
+
+    monkeypatch.setattr(trace_client, "_COLLECTOR", "http://runtime")
+    monkeypatch.setattr(trace_client, "_JOB_ID", "job-1")
+    monkeypatch.setattr(trace_client, "_client", _Client())
+
+    with trace_client.actor_scope("news_analyst"):
+        await trace_client.emit(trace_client.TraceEvent(kind="tool_call", name="get_news"))
+
+    assert posted[0]["actor"] == "news_analyst"
+
+
+async def test_actor_scope_preserves_explicit_trace_actor(monkeypatch):
+    posted: list[dict] = []
+
+    class _Response:
+        status_code = 204
+
+    class _Client:
+        async def post(self, _url, *, content, headers):
+            del headers
+            posted.append(json.loads(content))
+            return _Response()
+
+    monkeypatch.setattr(trace_client, "_COLLECTOR", "http://runtime")
+    monkeypatch.setattr(trace_client, "_JOB_ID", "job-1")
+    monkeypatch.setattr(trace_client, "_client", _Client())
+
+    with trace_client.actor_scope("news_analyst"):
+        await trace_client.emit(
+            trace_client.TraceEvent(
+                kind="workflow_stage",
+                actor="analyst_orchestrator",
+                name="analyst_selection",
+            )
+        )
+
+    assert posted[0]["actor"] == "analyst_orchestrator"
 
 
 def test_trace_client_has_no_sdk_import():

@@ -1,12 +1,169 @@
-import type { JobResultEnvelope, JobStatus, RuntimeJob, TraceEvent } from '@/api/runtimeTypes'
+import type {
+  AnalystEvidenceRecord,
+  AnalystOutput,
+  JobResultEnvelope,
+  JobStatus,
+  ResearchCampaignResult,
+  RuntimeJob,
+  TraceEvent,
+  ValidationRunResult,
+} from '@/api/runtimeTypes'
+import {
+  createValidationStageDefinitions,
+  createWorkflowAgent,
+  humanizeWorkflowName,
+  initialStageDefinitions,
+  RESEARCH_STAGE_ALIASES,
+  ROOT_AGENT_ID,
+  VALIDATION_STAGE_ALIASES,
+} from '@/api/runtimeWorkflowTopology'
 import type {
   RuntimeWorkflowViewModel,
   WorkflowActivity,
   WorkflowAgent,
+  WorkflowEvidenceRecord,
+  WorkflowEvidenceStatus,
   WorkflowStatus,
 } from '@/api/runtimeWorkflowTypes'
 
-const ROOT_AGENT_ID = 'orchestrator'
+const ANALYST_REPORT_STAGES: Record<string, string> = {
+  news: 'news_analyst',
+  news_analyst: 'news_analyst',
+  sentiment: 'sentiment_analyst',
+  sentiment_analyst: 'sentiment_analyst',
+  fundamental: 'fundamental_analyst',
+  fundamental_analyst: 'fundamental_analyst',
+  market: 'market_analyst',
+  market_analyst: 'market_analyst',
+  market_research: 'market_analyst',
+  macro: 'macro_analyst',
+  macro_analyst: 'macro_analyst',
+}
+
+const ANALYST_TOOL_STAGES: Record<string, string> = {
+  get_news: 'news_analyst',
+  get_global_news: 'news_analyst',
+  search_news: 'news_analyst',
+  get_stocktwits_messages: 'sentiment_analyst',
+  get_reddit_posts: 'sentiment_analyst',
+  get_sentiment_metrics: 'sentiment_analyst',
+  get_company_overview: 'fundamental_analyst',
+  get_income_statement: 'fundamental_analyst',
+  get_balance_sheet: 'fundamental_analyst',
+  get_cash_flow: 'fundamental_analyst',
+  get_derived_fundamentals: 'fundamental_analyst',
+  get_market_snapshot: 'market_analyst',
+  calculate_market_metrics: 'market_analyst',
+  get_economic_series: 'macro_analyst',
+  search_macro_series: 'macro_analyst',
+  get_macro_releases: 'macro_analyst',
+  get_derived_macro_measures: 'macro_analyst',
+}
+
+const VALIDATION_TOOL_ROLES: Record<string, 'performance' | 'risk' | 'robustness'> = {
+  calculate_attribution: 'performance',
+  calculate_rolling_performance: 'performance',
+  calculate_concentration: 'performance',
+  calculate_drawdown_episodes: 'risk',
+  calculate_tail_metrics: 'risk',
+  calculate_worst_periods: 'risk',
+  compare_parameter_variants: 'robustness',
+  compare_subperiods: 'robustness',
+  compare_execution_assumptions: 'robustness',
+  summarize_liquidity_costs: 'robustness',
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function parseStructuredRecord(text: string): Record<string, unknown> | null {
+  const unfenced = text.trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+
+  let value: unknown
+  try {
+    value = JSON.parse(unfenced)
+  } catch {
+    return null
+  }
+
+  return isRecord(value) ? value : null
+}
+
+function parseAnalystReport(text: string): AnalystOutput | null {
+  const value = parseStructuredRecord(text)
+
+  if (!value || typeof value.analyst !== 'string') return null
+  if (!Array.isArray(value.findings) || !Array.isArray(value.limitations)) return null
+
+  const findings = value.findings.flatMap((finding) => {
+    if (!isRecord(finding) || typeof finding.claim !== 'string') return []
+    return [{
+      evidence_id: typeof finding.evidence_id === 'string' ? finding.evidence_id : 'unlabeled_evidence',
+      claim: finding.claim,
+    }]
+  })
+  const limitations = value.limitations.filter((item): item is string => typeof item === 'string')
+
+  return { analyst: value.analyst, findings, limitations }
+}
+
+function structuredEventSummary(text: string): string {
+  const value = parseStructuredRecord(text)
+  if (!value) return text
+
+  const selectedAnalysts = Array.isArray(value.selected_analysts)
+    ? value.selected_analysts.filter((item): item is string => typeof item === 'string')
+    : []
+  if (selectedAnalysts.length > 0) {
+    const names = selectedAnalysts.map(humanizeWorkflowName).join(', ')
+    return `Selected ${selectedAnalysts.length} specialist ${selectedAnalysts.length === 1 ? 'analyst' : 'analysts'}: ${names}.`
+  }
+
+  if (Array.isArray(value.theses)) {
+    return `Produced ${value.theses.length} evidence-backed research ${value.theses.length === 1 ? 'thesis' : 'theses'}.`
+  }
+  if (Array.isArray(value.families)) {
+    return `Designed ${value.families.length} strategy ${value.families.length === 1 ? 'family' : 'families'} for deterministic preflight.`
+  }
+  if (Array.isArray(value.selections)) {
+    return `Selected ${value.selections.length} discovery ${value.selections.length === 1 ? 'baseline' : 'baselines'} for validation.`
+  }
+  if (Array.isArray(value.conclusions)) {
+    return `Reported ${value.conclusions.length} evidence-backed ${value.conclusions.length === 1 ? 'conclusion' : 'conclusions'}.`
+  }
+  if (typeof value.outcome === 'string') {
+    return `${humanizeWorkflowName(value.outcome)} outcome reported.`
+  }
+  return 'Structured stage output received.'
+}
+
+function analystStage(report: AnalystOutput): string {
+  const key = report.analyst
+    .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toLowerCase()
+  return ANALYST_REPORT_STAGES[key]
+    ?? `${key.replace(/_research$/, '').replace(/_analyst$/, '')}_analyst`
+}
+
+function analystSummary(report: AnalystOutput): string {
+  const findingCount = report.findings.length
+  const limitationCount = report.limitations.length
+  if (findingCount > 0) {
+    const noun = findingCount === 1 ? 'finding' : 'findings'
+    return `${findingCount} ${noun}. ${report.findings[0]?.claim ?? ''}`.trim()
+  }
+  if (limitationCount > 0) {
+    const noun = limitationCount === 1 ? 'limitation' : 'limitations'
+    return `No evidence findings; ${limitationCount} ${noun}. ${report.limitations[0] ?? ''}`.trim()
+  }
+  return 'No evidence findings or limitations were reported.'
+}
 
 function workflowStatus(status: JobStatus): WorkflowStatus {
   if (status === 'queued') return 'pending'
@@ -15,14 +172,14 @@ function workflowStatus(status: JobStatus): WorkflowStatus {
   return 'failed'
 }
 
-function humanizeName(value: string): string {
-  return value
-    .replace(/^ask_/, '')
-    .replace(/_subagent$/, '')
-    .split('_')
-    .filter(Boolean)
-    .map((part) => `${part[0]?.toUpperCase() ?? ''}${part.slice(1)}`)
-    .join(' ')
+function eventStatus(event: TraceEvent): string {
+  return event.text?.split(';', 1)[0]?.trim() ?? ''
+}
+
+function eventDetail(event: TraceEvent): string | null {
+  const separator = event.text?.indexOf(';') ?? -1
+  if (!event.text || separator < 0) return null
+  return event.text.slice(separator + 1).trim() || null
 }
 
 function agentNameFromEvent(event: TraceEvent, fallbackIndex: number): string {
@@ -58,18 +215,173 @@ function resultText(result: JobResultEnvelope | null): string | null {
     return `Validation run completed: ${result.payload.verdict.outcome}.`
   }
   if (result.kind === 'analyst_bundle') {
-    return `Analyst team completed: ${result.payload.analyst_reports.length} report(s), ${result.payload.evidence.length} finding(s).`
+    return `Analyst team completed: ${result.payload.analyst_reports.length} report(s), ${result.payload.evidence.length} evidence record(s).`
   }
-  return `Research campaign completed: ${result.payload.outcome}.`
+  return `Research campaign completed: ${result.payload.outcome.replaceAll('_', ' ')}.`
+}
+
+function rootDescription(kind: RuntimeJob['spec']['workflow_kind']): string {
+  if (kind === 'full') return 'Coordinates the Analyst, Research, and Validation teams from one research question.'
+  if (kind === 'research') return 'Coordinates a typed Research campaign through discovery and finalist validation.'
+  if (kind === 'validation') return 'Coordinates a frozen validation experiment and its independent investigators.'
+  return 'Selects and coordinates the analysts needed for the research request.'
+}
+
+function validationSummary(result: ValidationRunResult): string {
+  return `${result.verdict.outcome.replaceAll('_', ' ')} — ${result.verdict.reasoning}`
+}
+
+function campaignValidation(
+  campaign: ResearchCampaignResult,
+  executionId?: string,
+): ValidationRunResult | undefined {
+  if (executionId) {
+    return campaign.validations.find((item) => item.hypothesis_id === executionId)?.result
+  }
+  return campaign.validations.length === 1 ? campaign.validations[0]?.result : undefined
+}
+
+function applyValidationSummaries(
+  agents: Iterable<WorkflowAgent>,
+  resultForAgent: (agent: WorkflowAgent) => ValidationRunResult | undefined,
+): void {
+  for (const agent of agents) {
+    if (agent.team !== 'validation') continue
+    const result = resultForAgent(agent)
+    if (!result) continue
+
+    if (agent.id.includes('performance') || agent.id.includes('risk') || agent.id.includes('robustness')) {
+      const domain = agent.id.includes('performance')
+        ? 'performance'
+        : agent.id.includes('robustness') ? 'robustness' : 'risk'
+      const report = result.investigator_reports.find((item) => item.investigator === domain)
+      if (report) agent.summary = report.conclusions.map((item) => item.text).join(' ')
+    } else if (agent.id.includes('verdict')) {
+      agent.summary = validationSummary(result)
+    } else {
+      agent.summary = `${result.experiment.status.replaceAll('_', ' ')} · ${result.experiment.experiment_id}`
+    }
+  }
+}
+
+function applyResultSummaries(agents: Map<string, WorkflowAgent>, result: JobResultEnvelope | null): void {
+  if (!result) return
+
+  if (result.kind === 'analyst_bundle') {
+    for (const report of result.payload.analyst_reports) {
+      const agent = agents.get(analystStage(report)) ?? agents.get(report.analyst)
+      if (!agent) continue
+      agent.analystReport = report
+      agent.summary = analystSummary(report)
+    }
+    return
+  }
+
+  if (result.kind === 'validation_run') {
+    applyValidationSummaries(agents.values(), () => result.payload)
+    return
+  }
+
+  if (result.kind !== 'research_campaign') return
+  const campaign = result.payload
+  const thesisAgent = agents.get('thesis_researcher')
+  if (thesisAgent && campaign.theses.length > 0) {
+    thesisAgent.summary = campaign.theses.map((thesis) => thesis.claim).join(' ')
+  }
+  const strategyAgent = agents.get('strategy_researcher')
+  if (strategyAgent && campaign.strategy_families.length > 0) {
+    strategyAgent.summary = `${campaign.strategy_families.length} strategy ${campaign.strategy_families.length === 1 ? 'family' : 'families'} frozen for discovery.`
+  }
+  const preflightAgent = agents.get('strategy_preflight')
+  if (preflightAgent && campaign.strategy_families.length > 0) {
+    preflightAgent.summary = `${campaign.strategy_families.length} strategy ${campaign.strategy_families.length === 1 ? 'family passed' : 'families passed'} deterministic preflight.`
+  }
+  const discoveryAgent = agents.get('discovery_backtests')
+  if (discoveryAgent && campaign.discovery) {
+    const completed = campaign.discovery.candidates.filter((candidate) => candidate.status === 'COMPLETED').length
+    discoveryAgent.summary = `${completed} of ${campaign.discovery.candidates.length} discovery candidates completed.`
+  }
+  const selectorAgent = agents.get('strategy_selector')
+  if (selectorAgent) {
+    const count = campaign.selection?.selections.length ?? 0
+    selectorAgent.summary = count > 0
+      ? `${count} frozen ${count === 1 ? 'baseline was' : 'baselines were'} selected for validation.`
+      : 'No eligible validation baseline was selected.'
+  }
+  const campaignAgent = agents.get('final_gate')
+  if (campaignAgent) campaignAgent.summary = `Campaign outcome: ${campaign.outcome.replaceAll('_', ' ')}.`
+  applyValidationSummaries(agents.values(), (agent) => campaignValidation(campaign, agent.executionId))
+}
+
+function workflowEvidence(
+  job: RuntimeJob,
+  storedEvidence: AnalystEvidenceRecord[],
+): WorkflowEvidenceRecord[] {
+  const records = new Map<string, WorkflowEvidenceRecord>()
+
+  if (job.result?.kind === 'analyst_bundle') {
+    for (const evidence of job.result.payload.evidence) {
+      records.set(evidence.evidence_id, {
+        evidenceId: evidence.evidence_id,
+        data: evidence.data,
+      })
+    }
+  }
+
+  for (const evidence of job.spec.research_request?.research_input.evidence ?? []) {
+    records.set(evidence.evidence_id, {
+      evidenceId: evidence.evidence_id,
+      observationEndDate: evidence.observation_end_date,
+      data: evidence.data,
+    })
+  }
+
+  for (const evidence of storedEvidence) {
+    const existing = records.get(evidence.evidence_id)
+    records.set(evidence.evidence_id, {
+      ...existing,
+      evidenceId: evidence.evidence_id,
+      data: evidence.data,
+    })
+  }
+
+  return [...records.values()]
+}
+
+function reconcileTerminalState(
+  agents: Iterable<WorkflowAgent>,
+  jobState: WorkflowStatus,
+  completedAt: number,
+): void {
+  if (jobState !== 'completed' && jobState !== 'failed') return
+
+  for (const agent of agents) {
+    if (agent.status === 'running') {
+      agent.status = jobState === 'failed' ? 'failed' : 'completed'
+      agent.completedAt = completedAt
+      agent.durationSeconds = duration(agent.startedAt, completedAt)
+    } else if (agent.id !== ROOT_AGENT_ID && agent.status === 'pending') {
+      agent.status = 'skipped'
+    }
+
+    for (const tool of agent.tools) {
+      if (tool.status !== 'running') continue
+      tool.status = 'unresolved'
+      tool.completedAt = completedAt
+    }
+  }
 }
 
 export function mapRuntimeJobToWorkflow(
   job: RuntimeJob,
   trace: TraceEvent[],
+  storedEvidence: AnalystEvidenceRecord[] = [],
+  evidenceStatus: WorkflowEvidenceStatus = 'ready',
+  evidenceError: string | null = null,
 ): RuntimeWorkflowViewModel {
   const orderedTrace = [...trace].sort((left, right) => left.ts - right.ts)
-  const jobStatus = workflowStatus(job.status)
-  const rootCompletedAt = jobStatus === 'completed' || jobStatus === 'failed'
+  const jobState = workflowStatus(job.status)
+  const rootCompletedAt = jobState === 'completed' || jobState === 'failed'
     ? job.updated_at
     : undefined
   const result = resultText(job.result)
@@ -77,9 +389,15 @@ export function mapRuntimeJobToWorkflow(
   const root: WorkflowAgent = {
     id: ROOT_AGENT_ID,
     name: ROOT_AGENT_ID,
-    displayName: 'Orchestrator',
+    displayName: job.spec.workflow_kind === 'full' ? 'Full Research Workflow' : 'Orchestrator',
     kind: 'orchestrator',
-    status: jobStatus,
+    stage: 'workflow',
+    team: 'workflow',
+    groupId: 'workflow',
+    groupLabel: 'Research workflow',
+    description: rootDescription(job.spec.workflow_kind),
+    order: 0,
+    status: jobState,
     summary: result ?? job.error,
     startedAt: job.created_at,
     completedAt: rootCompletedAt,
@@ -89,69 +407,244 @@ export function mapRuntimeJobToWorkflow(
   }
 
   const agents = new Map<string, WorkflowAgent>([[root.id, root]])
-  const activeAgents: string[] = []
+  for (const definition of initialStageDefinitions(job.spec.workflow_kind)) {
+    agents.set(definition.id, createWorkflowAgent(definition, job.created_at))
+  }
 
-  const ensureAgent = (name: string, startedAt: number): WorkflowAgent => {
+  const genericValidation = createValidationStageDefinitions()
+  if (job.spec.workflow_kind !== 'analyst') {
+    for (const definition of genericValidation) {
+      agents.set(definition.id, createWorkflowAgent(definition, job.created_at))
+    }
+  }
+
+  const activeStageKeys = new Map<string, Set<string>>()
+  const activeAgentIds: string[] = []
+  const validationGroups = new Map<string, Record<string, string>>()
+  let activeValidationExecutionId: string | undefined
+  let analystOrder = 0
+
+  const ensureDynamicAnalyst = (name: string, startedAt: number): WorkflowAgent => {
     const id = name.replace(/^ask_/, '')
     const existing = agents.get(id)
     if (existing) return existing
 
-    const agent: WorkflowAgent = {
+    const agent = createWorkflowAgent({
       id,
-      name: id,
-      displayName: humanizeName(id),
+      stage: id,
+      displayName: humanizeWorkflowName(id),
       kind: 'agent',
-      parentId: ROOT_AGENT_ID,
-      status: 'running',
-      summary: null,
-      startedAt,
-      activities: [],
-      tools: [],
-    }
+      team: 'analyst',
+      groupId: 'analyst',
+      groupLabel: 'Analyst Team',
+      description: 'Runs specialist analysis selected for this research question.',
+      order: 11 + analystOrder,
+    }, startedAt, 'running')
+    analystOrder += 1
     agents.set(id, agent)
     return agent
+  }
+
+  const ensureValidationGroup = (executionId: string): Record<string, string> => {
+    const existing = validationGroups.get(executionId)
+    if (existing) return existing
+
+    if (job.spec.workflow_kind !== 'validation') {
+      for (const definition of genericValidation) agents.delete(definition.id)
+    }
+
+    const definitions = createValidationStageDefinitions(executionId, validationGroups.size)
+    const roles: Record<string, string> = {}
+    for (const definition of definitions) {
+      const role = definition.id.match(/^validation_(\w+)_\d+$/)?.[1]
+      if (role) roles[role] = definition.id
+      agents.set(definition.id, createWorkflowAgent(definition, job.created_at, 'pending', executionId))
+    }
+    validationGroups.set(executionId, roles)
+    return roles
+  }
+
+  const validationNodeId = (role: string): string | undefined => {
+    if (activeValidationExecutionId) {
+      return validationGroups.get(activeValidationExecutionId)?.[role]
+    }
+    return `validation_${role}`
+  }
+
+  const stageNode = (event: TraceEvent): WorkflowAgent | undefined => {
+    const stage = event.name ?? ''
+    if (stage === 'analyst_selection' || stage === 'analyst_handoff') return agents.get(stage)
+    if (stage.endsWith('_analyst') && !stage.includes('orchestrator')) {
+      return ensureDynamicAnalyst(stage, event.ts)
+    }
+
+    const researchId = RESEARCH_STAGE_ALIASES[stage]
+    if (researchId) return agents.get(researchId)
+
+    const validationRole = VALIDATION_STAGE_ALIASES[stage]
+    if (validationRole) {
+      const id = validationNodeId(validationRole)
+      return id ? agents.get(id) : undefined
+    }
+    return undefined
+  }
+
+  const actorNode = (actor: string): WorkflowAgent | undefined => {
+    const normalized = actor.replace(/^ask_/, '')
+    if (normalized === ROOT_AGENT_ID) return undefined
+    const direct = agents.get(normalized)
+    if (direct) return direct
+
+    const researchId = RESEARCH_STAGE_ALIASES[normalized]
+    if (researchId) return agents.get(researchId)
+
+    const validationRole = VALIDATION_STAGE_ALIASES[normalized]
+    if (validationRole) {
+      const id = validationNodeId(validationRole)
+      if (id) return agents.get(id)
+    }
+
+    if (normalized === 'research_orchestrator') {
+      return [...activeAgentIds].reverse()
+        .map((id) => agents.get(id))
+        .find((agent) => agent?.team === 'research')
+    }
+    if (normalized === 'validation_orchestrator') {
+      const id = validationNodeId('experiment')
+      return id ? agents.get(id) : undefined
+    }
+    if (normalized === 'full_flow_orchestrator') return agents.get('analyst_handoff')
+    return undefined
+  }
+
+  const activate = (agent: WorkflowAgent, stageKey: string, ts: number) => {
+    let active = activeStageKeys.get(agent.id)
+    if (!active) {
+      active = new Set()
+      activeStageKeys.set(agent.id, active)
+    }
+    if (agent.status === 'pending' || agent.status === 'skipped') agent.startedAt = ts
+    agent.status = 'running'
+    agent.completedAt = undefined
+    agent.durationSeconds = undefined
+    active.add(stageKey)
+    if (!activeAgentIds.includes(agent.id)) activeAgentIds.push(agent.id)
+  }
+
+  const finish = (agent: WorkflowAgent, stageKey: string, ts: number, status: WorkflowStatus) => {
+    const active = activeStageKeys.get(agent.id)
+    active?.delete(stageKey)
+    if (status === 'failed') {
+      agent.status = 'failed'
+    } else if (agent.status !== 'failed' && (!active || active.size === 0)) {
+      agent.status = status
+    }
+    if (!active || active.size === 0) {
+      agent.completedAt = ts
+      agent.durationSeconds = duration(agent.startedAt, ts)
+      const index = activeAgentIds.lastIndexOf(agent.id)
+      if (index >= 0) activeAgentIds.splice(index, 1)
+    }
   }
 
   orderedTrace.forEach((event, index) => {
     const activity = makeActivity(event, index, job.created_at)
     if (activity) root.activities.push(activity)
 
+    if (event.kind === 'workflow_stage' && event.name === 'finalist_validation') {
+      const status = eventStatus(event)
+      const executionId = eventDetail(event)
+      if (status === 'started' && executionId) {
+        activeValidationExecutionId = executionId
+        ensureValidationGroup(executionId)
+      } else if (executionId && !validationGroups.has(executionId)) {
+        ensureValidationGroup(executionId)
+        activeValidationExecutionId = executionId
+      }
+    }
+
+    if (event.kind === 'workflow_stage') {
+      const target = stageNode(event)
+      if (target) {
+        if (activity) target.activities.push(activity)
+        const status = eventStatus(event)
+        const stageKey = event.name ?? target.stage
+        if (status === 'started' || status === 'repair_started') {
+          activate(target, stageKey, event.ts)
+        } else if (status === 'failed') {
+          finish(target, stageKey, event.ts, 'failed')
+        } else if (status === 'skipped') {
+          finish(target, stageKey, event.ts, 'skipped')
+        } else if (status === 'completed') {
+          finish(target, stageKey, event.ts, 'completed')
+        }
+        const detail = eventDetail(event)
+        if (detail && event.name !== 'finalist_validation') target.summary = detail
+      }
+
+      if (event.name === 'finalist_validation' && eventStatus(event) !== 'started') {
+        activeValidationExecutionId = undefined
+      }
+      return
+    }
+
     if (event.kind === 'subagent_start') {
       const name = agentNameFromEvent(event, agents.size)
-      const agent = ensureAgent(name, event.ts)
-      agent.status = 'running'
-      if (activity) agent.activities.push(activity)
-      activeAgents.push(agent.id)
+      const target = ensureDynamicAnalyst(name, event.ts)
+      activate(target, 'subagent', event.ts)
+      if (activity) target.activities.push(activity)
       return
     }
 
     if (event.kind === 'subagent_end') {
       const directName = event.name?.replace(/^ask_/, '')
-      const namedAgent = directName && agents.has(directName) ? directName : undefined
-      const agentId = namedAgent ?? activeAgents.at(-1)
-      if (!agentId) return
-
-      const agent = agents.get(agentId)
-      if (!agent) return
-      agent.status = 'completed'
-      agent.summary = event.text
-      agent.completedAt = event.ts
-      agent.durationSeconds = duration(agent.startedAt, event.ts)
-      if (activity) agent.activities.push(activity)
-      const stackIndex = activeAgents.lastIndexOf(agentId)
-      if (stackIndex >= 0) activeAgents.splice(stackIndex, 1)
+      const target = (directName ? agents.get(directName) : undefined)
+        ?? agents.get(activeAgentIds.at(-1) ?? '')
+      if (target) {
+        if (activity) target.activities.push(activity)
+        target.summary = event.text ? structuredEventSummary(event.text) : null
+        finish(target, 'subagent', event.ts, 'completed')
+      }
       return
     }
 
-    const eventActor = event.actor && event.actor !== ROOT_AGENT_ID
-      ? event.actor.replace(/^ask_/, '')
-      : undefined
-    const targetId = eventActor ?? activeAgents.at(-1) ?? ROOT_AGENT_ID
-    const target = targetId === ROOT_AGENT_ID
-      ? root
-      : ensureAgent(targetId, event.ts)
+    if (event.kind === 'text' && event.text) {
+      const report = parseAnalystReport(event.text)
+      if (report) {
+        const traceActor = actorNode(event.actor)
+        const target = traceActor?.team === 'analyst'
+          ? traceActor
+          : ensureDynamicAnalyst(analystStage(report), event.ts)
+        target.analystReport = report
+        target.summary = analystSummary(report)
+        if (activity) target.activities.push(activity)
+        return
+      }
+    }
 
+    const uniqueActiveIds = [...new Set(activeAgentIds)]
+    const unambiguousActiveAgent = uniqueActiveIds.length === 1
+      ? agents.get(uniqueActiveIds[0] ?? '')
+      : undefined
+    const analystToolStage = event.name ? ANALYST_TOOL_STAGES[event.name] : undefined
+    const analystToolAgent = analystToolStage
+      ? ensureDynamicAnalyst(analystToolStage, event.ts)
+      : undefined
+    const validationToolRole = event.name ? VALIDATION_TOOL_ROLES[event.name] : undefined
+    const validationToolId = validationToolRole
+      ? validationNodeId(validationToolRole)
+      : undefined
+    const validationToolAgent = validationToolId
+      ? agents.get(validationToolId)
+      : undefined
+    const target = actorNode(event.actor)
+      ?? analystToolAgent
+      ?? validationToolAgent
+      ?? unambiguousActiveAgent
+      ?? root
     if (target !== root && activity) target.activities.push(activity)
+
+    if (event.kind === 'text' && event.text) target.summary = structuredEventSummary(event.text)
 
     if (event.kind === 'tool_call') {
       target.tools.push({
@@ -179,21 +672,23 @@ export function mapRuntimeJobToWorkflow(
     }
   })
 
-  if (jobStatus === 'failed') {
-    for (const agent of agents.values()) {
-      if (agent.status === 'running') agent.status = 'failed'
-    }
-  }
+  applyResultSummaries(agents, job.result)
+  reconcileTerminalState(agents.values(), jobState, job.updated_at)
 
   return {
     id: job.job_id,
     question: job.spec.message,
-    status: jobStatus,
+    workflowKind: job.spec.workflow_kind,
+    status: jobState,
     createdAt: job.created_at,
     updatedAt: job.updated_at,
     result,
+    resultEnvelope: job.result,
+    evidence: workflowEvidence(job, storedEvidence),
+    evidenceStatus,
+    evidenceError,
     error: job.error,
     rootAgentId: ROOT_AGENT_ID,
-    agents: [...agents.values()],
+    agents: [...agents.values()].sort((left, right) => left.order - right.order),
   }
 }

@@ -6,6 +6,7 @@ const STATUS_TONE = {
   running: 'primary',
   completed: 'success',
   failed: 'danger',
+  skipped: 'neutral',
 } as const
 
 const STATUS_LABEL = {
@@ -13,6 +14,7 @@ const STATUS_LABEL = {
   running: 'Running',
   completed: 'Completed',
   failed: 'Failed',
+  skipped: 'Skipped',
 } as const
 
 export function WorkflowStatusBadge({ status }: { status: WorkflowStatus }) {

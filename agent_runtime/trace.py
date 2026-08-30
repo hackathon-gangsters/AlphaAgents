@@ -10,6 +10,8 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
+from redis.exceptions import TimeoutError as RedisTimeoutError
+
 from agent_runtime.constants import (
     TRACE_MAXLEN,
     TRACE_TTL_SECONDS,
@@ -78,7 +80,15 @@ class TraceStore:
                 return
 
         while True:
-            resp = await self._r.xread({key: last_id}, block=block_ms, count=50)
+            try:
+                resp = await self._r.xread(
+                    {key: last_id}, block=block_ms, count=50
+                )
+            except RedisTimeoutError:
+                # Some deployments configure the Redis socket timeout at the
+                # same duration as this blocking read. Treat that race like an
+                # empty poll so the SSE response stays alive for the next event.
+                continue
             if not resp:
                 continue  # block timeout — keep waiting for new events
             for _stream, entries in resp:
