@@ -20,6 +20,7 @@ from agent_runtime.constants import (
     DEFAULT_SANDBOX_TIMEOUT_SECONDS,
     DEFAULT_SKILLS_DIR,
     DEFAULT_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
+    DEFAULT_VERTEX_MODEL,
     DEFAULT_WORKFLOW_IMAGE,
     DEFAULT_YFINANCE_TIMEOUT_SECONDS,
     ENV_AGENT_BACKEND,
@@ -38,6 +39,7 @@ from agent_runtime.constants import (
     ENV_TRACE_COLLECTOR_URL,
     ENV_USE_VERTEX,
     ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
+    ENV_VERTEX_MODEL,
     ENV_WORKFLOW_IMAGE,
     ENV_WORKFLOW_NETWORK,
     ENV_YFINANCE_TIMEOUT,
@@ -104,6 +106,8 @@ SKILLS_DIR: str = os.getenv(ENV_SKILLS_DIR, DEFAULT_SKILLS_DIR)
 USE_VERTEX: bool = os.getenv(ENV_USE_VERTEX, "").lower() in ("1", "true", "yes")
 GCP_PROJECT: str | None = os.getenv(ENV_GCP_PROJECT) or None
 GCP_LOCATION: str = os.getenv(ENV_GCP_LOCATION, DEFAULT_GCP_LOCATION)
+# Model id for Vertex.
+VERTEX_MODEL: str = os.getenv(ENV_VERTEX_MODEL, DEFAULT_VERTEX_MODEL)
 # Host path to a service-account key (ADC) bind-mounted
 GCP_CREDENTIALS_FILE: str | None = os.getenv(ENV_GOOGLE_APP_CREDS) or None
 

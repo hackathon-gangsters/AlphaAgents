@@ -96,6 +96,7 @@ def _model_backend_kwargs() -> dict[str, Any]:
         "vertex": True,
         "project": config.GCP_PROJECT,
         "location": config.GCP_LOCATION,
+        "model": config.VERTEX_MODEL,
     }
 
 

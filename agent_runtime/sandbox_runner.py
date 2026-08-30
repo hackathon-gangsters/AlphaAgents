@@ -17,6 +17,7 @@ from agent_runtime.config import (
     GCP_CREDENTIALS_FILE,
     SANDBOX_TIMEOUT_SECONDS,
     TRACE_COLLECTOR_URL,
+    USE_VERTEX,
     VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     WORKFLOW_IMAGE,
     WORKFLOW_NETWORK,
@@ -159,23 +160,50 @@ def _raise_wait_transport_error(exc: Exception, started_at: float) -> None:
     ) from exc
 
 
+def _default_adc_path() -> str:
+    """Well-known gcloud Application Default Credentials path on the host.
+
+    Written by ``gcloud auth application-default login``. Honors CLOUDSDK_CONFIG
+    when set, otherwise falls back to ``~/.config/gcloud``.
+    """
+    base = os.environ.get("CLOUDSDK_CONFIG") or os.path.join(
+        os.path.expanduser("~"), ".config", "gcloud"
+    )
+    return os.path.join(base, "application_default_credentials.json")
+
+
 def _gcp_credentials_mount(
     secrets: dict[str, str], environment: dict[str, str]
 ) -> dict[str, dict[str, str]] | None:
-    """Bind-mount the GCP service-account key into the sandbox"""
-    host_path = secrets.get(ENV_GOOGLE_APP_CREDS) or GCP_CREDENTIALS_FILE
-    if not host_path:
+    """Bind-mount GCP credentials into the sandbox for Vertex AI auth.
+
+    Resolution order (first existing file wins):
+      1. ``GOOGLE_APPLICATION_CREDENTIALS`` (forwarded secret or service config)
+         — a service-account key, preferred for CI/production.
+      2. The host's user ADC file from ``gcloud auth application-default login``
+         — convenient for local dev without a service account.
+
+    The chosen file is mounted read-only at a fixed in-container path and
+    ``GOOGLE_APPLICATION_CREDENTIALS`` is rewritten so ADC resolves inside the
+    container. Returns ``None`` when Vertex is disabled or no credential exists.
+    """
+    if not USE_VERTEX:
         return None
+
+    explicit = secrets.get(ENV_GOOGLE_APP_CREDS) or GCP_CREDENTIALS_FILE
+    host_path = explicit or _default_adc_path()
     if not os.path.isfile(host_path):
         logger.warning(
-            "GOOGLE_APPLICATION_CREDENTIALS=%s not found on host; "
-            "skipping credentials mount (Vertex jobs may fail to auth)",
+            "No GCP credentials found for the Vertex sandbox (checked %s). "
+            "Set GOOGLE_APPLICATION_CREDENTIALS to a service-account key or run "
+            "`gcloud auth application-default login`; Vertex jobs will fail to auth.",
             host_path,
         )
         return None
 
-    # Override the env var so the child reads the key at the mounted path.
+    # Override the env var so the child reads the credential at the mounted path.
     environment[ENV_GOOGLE_APP_CREDS] = SANDBOX_GCP_CREDS_PATH
+    logger.info("Mounting GCP credentials into sandbox from %s", host_path)
     return {
         os.path.abspath(host_path): {
             "bind": SANDBOX_GCP_CREDS_PATH,
