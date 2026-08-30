@@ -104,7 +104,18 @@ def _family(
         strategy_code=STRATEGY_CODE,
         warmup_trading_days=30,
         max_positions=2,
-        parameter_sets=(
+        baseline=StrategyParameterSet(
+            parameter_set_id="baseline",
+            parameters={
+                "lookback": ScalarParameter(
+                    value=30,
+                    description="Evidence-backed base lookback.",
+                    unit="trading_days",
+                )
+            },
+            rationale="Evidence-backed base lookback.",
+        ),
+        sensitivity_variants=(
             StrategyParameterSet(
                 parameter_set_id="low",
                 parameters={
@@ -115,17 +126,6 @@ def _family(
                     )
                 },
                 rationale="Short neighboring lookback.",
-            ),
-            StrategyParameterSet(
-                parameter_set_id="base",
-                parameters={
-                    "lookback": ScalarParameter(
-                        value=30,
-                        description="Trailing return lookback.",
-                        unit="trading_days",
-                    )
-                },
-                rationale="Evidence-backed base lookback.",
             ),
             StrategyParameterSet(
                 parameter_set_id="high",
@@ -244,33 +244,31 @@ def test_evidence_data_rejects_non_json_safe_values():
         )
 
 
-def test_thesis_result_requires_exactly_two_completed_theses():
+def test_thesis_result_allows_one_to_four_completed_theses():
     result = ThesisResearchResult(
         status="COMPLETED",
         theses=(_thesis("thesis-1"), _thesis("thesis-2")),
     )
     assert len(result.theses) == 2
 
-    with pytest.raises(ValidationError, match="exactly two"):
-        ThesisResearchResult(status="COMPLETED", theses=(_thesis("thesis-1"),))
-    with pytest.raises(ValidationError, match="fewer than two"):
+    assert ThesisResearchResult(status="COMPLETED", theses=(_thesis("thesis-1"),)).theses
+    with pytest.raises(ValidationError, match="at least one"):
+        ThesisResearchResult(status="COMPLETED")
+    with pytest.raises(ValidationError, match="cannot contain theses"):
         ThesisResearchResult(
             status="INSUFFICIENT_EVIDENCE",
             theses=(_thesis("thesis-1"), _thesis("thesis-2")),
         )
 
 
-def test_strategy_family_requires_ordered_distinct_parameter_neighborhoods():
+def test_strategy_family_requires_a_distinct_baseline_and_sensitivities():
     family = _family()
-    assert [item.parameter_set_id for item in family.parameter_sets] == [
-        "low",
-        "base",
-        "high",
-    ]
+    assert family.baseline.parameter_set_id == "baseline"
+    assert [item.parameter_set_id for item in family.sensitivity_variants] == ["low", "high"]
     assert family.family_hash is None
 
     mismatched_names = family.model_dump()
-    mismatched_names["parameter_sets"][2]["parameters"] = {
+    mismatched_names["sensitivity_variants"][1]["parameters"] = {
         "different_parameter": {
             "value": 40,
             "description": "A different parameter.",
@@ -280,7 +278,7 @@ def test_strategy_family_requires_ordered_distinct_parameter_neighborhoods():
         StrategyFamilySpec.model_validate(mismatched_names)
 
     duplicated_values = family.model_dump()
-    duplicated_values["parameter_sets"][2]["parameters"]["lookback"]["value"] = 30
+    duplicated_values["sensitivity_variants"][1]["parameters"]["lookback"]["value"] = 30
     with pytest.raises(ValidationError, match="every pair"):
         StrategyFamilySpec.model_validate(duplicated_values)
 
@@ -314,14 +312,14 @@ def test_family_and_discovery_spec_hashes_are_canonical_and_round_trip():
 
     windows = build_campaign_windows(date(2026, 1, 1))
     candidate = DiscoveryCandidateSpec(
-        candidate_id="momentum-base",
+        candidate_id="momentum-baseline",
         family_id=frozen_family.family_id,
         family_hash=frozen_family.family_hash,
         thesis_id=frozen_family.thesis_id,
-        parameter_set_id="base",
+        parameter_set_id="baseline",
         universe=frozen_family.universe,
         benchmark=frozen_family.benchmark,
-        parameters=frozen_family.parameter_sets[1].parameters,
+        parameters=frozen_family.baseline.parameters,
         strategy_code=frozen_family.strategy_code,
         warmup_trading_days=frozen_family.warmup_trading_days,
         max_positions=frozen_family.max_positions,

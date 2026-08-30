@@ -117,7 +117,7 @@ def extract_static_parameter_keys(code: str) -> tuple[frozenset[str], tuple[str,
 def preflight_strategy_research(
     strategy_result: StrategyResearchResult,
 ) -> StrategyPreflightReport:
-    """Check all six proposed configurations without acquiring market data."""
+    """Check each proposed baseline and sensitivity without acquiring market data."""
     family_reports = tuple(
         _preflight_family(family) for family in strategy_result.families
     )
@@ -207,8 +207,11 @@ def _preflight_family(family: StrategyFamilySpec) -> PreflightFamilyReport:
             f"{access}; use a literal string key instead"
         )
 
+    parameter_sets = (family.baseline, *family.sensitivity_variants)
     configuration_reports: list[PreflightConfigurationReport] = []
-    for parameter_set in family.parameter_sets:
+    valid_variants = []
+    rejected_variants: list[str] = []
+    for parameter_set in parameter_sets:
         errors = _configuration_errors(
             family,
             parameter_set_id=parameter_set.parameter_set_id,
@@ -223,11 +226,18 @@ def _preflight_family(family: StrategyFamilySpec) -> PreflightFamilyReport:
             )
         )
 
+        if parameter_set.parameter_set_id != "baseline" and not errors:
+            valid_variants.append(parameter_set)
+        elif parameter_set.parameter_set_id != "baseline" and errors:
+            rejected_variants.append(parameter_set.parameter_set_id)
+
     family_errors = _unique(family_errors)
-    has_errors = bool(family_errors) or any(
-        report.errors for report in configuration_reports
+    baseline_errors = next(
+        report.errors
+        for report in configuration_reports
+        if report.parameter_set_id == "baseline"
     )
-    if has_errors:
+    if family_errors or baseline_errors:
         return PreflightFamilyReport(
             family_id=family.family_id,
             status=PreflightFamilyStatus.REJECTED,
@@ -235,12 +245,18 @@ def _preflight_family(family: StrategyFamilySpec) -> PreflightFamilyReport:
             configurations=tuple(configuration_reports),
         )
 
-    frozen_family = freeze_strategy_family(family)
+    surviving_family = family.model_copy(
+        update={"sensitivity_variants": tuple(valid_variants)}
+    )
+    frozen_family = freeze_strategy_family(surviving_family)
     return PreflightFamilyReport(
         family_id=family.family_id,
         status=PreflightFamilyStatus.ACCEPTED,
-        configurations=tuple(configuration_reports),
+        configurations=tuple(
+            report for report in configuration_reports if not report.errors
+        ),
         frozen_family=frozen_family,
+        rejected_variants=tuple(rejected_variants),
     )
 
 
@@ -320,10 +336,10 @@ def _family_contract_errors(family: StrategyFamilySpec) -> list[str]:
             (name, parameter.value)
             for name, parameter in sorted(parameter_set.parameters.items())
         )
-        for parameter_set in family.parameter_sets
+        for parameter_set in (family.baseline, *family.sensitivity_variants)
     )
     if len(values_by_set) != len(set(values_by_set)):
-        errors.append("low, base, and high parameter bundles must be distinct")
+        errors.append("baseline and sensitivity parameter bundles must be distinct")
     return errors
 
 
@@ -353,7 +369,7 @@ def _configuration_errors(
         name: parameter.value
         for name, parameter in next(
             item.parameters
-            for item in family.parameter_sets
+            for item in (family.baseline, *family.sensitivity_variants)
             if item.parameter_set_id == parameter_set_id
         ).items()
     }

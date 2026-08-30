@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 
 import pytest
+from requests.exceptions import ChunkedEncodingError, ReadTimeout
 
 from agent_runtime import sandbox_runner
 from agent_runtime.config import WORKFLOW_IMAGE
@@ -38,13 +39,24 @@ def _analyst_result(text: str = "# out") -> JobResultEnvelope:
 
 
 class FakeContainer:
-    def __init__(self, status: int, stdout: bytes = b"", stderr: bytes = b"") -> None:
+    def __init__(
+        self,
+        status: int,
+        stdout: bytes = b"",
+        stderr: bytes = b"",
+        wait_error: Exception | None = None,
+    ) -> None:
         self._status = status
         self._stdout = stdout
         self._stderr = stderr
+        self._wait_error = wait_error
         self.removed = False
+        self.wait_timeout: int | None = None
 
     def wait(self, timeout=None):
+        self.wait_timeout = timeout
+        if self._wait_error is not None:
+            raise self._wait_error
         return {"StatusCode": self._status}
 
     def logs(self, stdout=True, stderr=False):
@@ -97,6 +109,7 @@ def test_run_in_sandbox_success_and_run_args():
     assert kw["cap_drop"] == ["ALL"]
     assert kw["read_only"] is False  # relaxed for the Antigravity SDK
     assert container.removed is True  # --rm cleanup
+    assert container.wait_timeout == sandbox_runner.SANDBOX_TIMEOUT_SECONDS
 
 
 def test_run_in_sandbox_mounts_gcp_credentials(tmp_path):
@@ -145,6 +158,52 @@ def test_run_in_sandbox_nonzero_exit_raises():
         sandbox_runner.run_in_sandbox(
             JobSpec(session_id="s1", message="hi"), [], {}, "j", "r", client=client
         )
+    assert container.removed is True
+
+
+@pytest.mark.parametrize(
+    "wait_error", [ReadTimeout("wait"), ChunkedEncodingError("wait")]
+)
+def test_run_in_sandbox_classifies_deadline_transport_failures_as_timeouts(
+    monkeypatch, wait_error
+):
+    container = FakeContainer(0, wait_error=wait_error)
+    client = FakeClient(container)
+    monkeypatch.setattr(sandbox_runner, "SANDBOX_TIMEOUT_SECONDS", 1_800)
+    monotonic_values = iter((100.0, 1_899.5))
+    monkeypatch.setattr(
+        sandbox_runner.time, "monotonic", lambda: next(monotonic_values)
+    )
+
+    with pytest.raises(
+        sandbox_runner.SandboxTimeoutError,
+        match="sandbox exceeded the 1800-second wall-clock limit",
+    ):
+        sandbox_runner.run_in_sandbox(
+            JobSpec(session_id="s1", message="hi"), [], {}, "j", "r", client=client
+        )
+
+    assert container.wait_timeout == 1_800
+    assert container.removed is True
+
+
+def test_run_in_sandbox_preserves_early_chunked_response_as_transport_failure(monkeypatch):
+    container = FakeContainer(0, wait_error=ChunkedEncodingError("connection closed"))
+    client = FakeClient(container)
+    monkeypatch.setattr(sandbox_runner, "SANDBOX_TIMEOUT_SECONDS", 1_800)
+    monotonic_values = iter((100.0, 101.0))
+    monkeypatch.setattr(
+        sandbox_runner.time, "monotonic", lambda: next(monotonic_values)
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="sandbox wait transport failed before the wall-clock limit.*ChunkedEncodingError",
+    ):
+        sandbox_runner.run_in_sandbox(
+            JobSpec(session_id="s1", message="hi"), [], {}, "j", "r", client=client
+        )
+
     assert container.removed is True
 
 

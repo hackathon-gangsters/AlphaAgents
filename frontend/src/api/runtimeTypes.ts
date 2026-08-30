@@ -193,7 +193,7 @@ export interface CandidateThesis {
 }
 
 export interface StrategyParameterSet {
-  parameter_set_id: 'low' | 'base' | 'high'
+  parameter_set_id: string
   parameters: Record<string, ScalarParameter>
   rationale: string
 }
@@ -211,7 +211,8 @@ export interface StrategyFamilySpec {
   strategy_code: string
   warmup_trading_days: number
   max_positions: number
-  parameter_sets: StrategyParameterSet[]
+  baseline: StrategyParameterSet
+  sensitivity_variants: StrategyParameterSet[]
   limitations: string[]
   family_hash: string | null
 }
@@ -296,6 +297,8 @@ export interface SelectedStrategy {
 
 export interface StrategySelection {
   selections: SelectedStrategy[]
+  method: 'ALL_ELIGIBLE' | 'AGENT' | 'DETERMINISTIC_FALLBACK'
+  fallback_reason: string | null
 }
 
 export interface ParameterVariantSpec {
@@ -316,7 +319,7 @@ export interface ValidationCandidate {
   }
 }
 
-export interface FinalistValidationResult {
+export interface CandidateValidationResult {
   hypothesis_id: string
   result: ValidationRunResult
 }
@@ -324,19 +327,56 @@ export interface FinalistValidationResult {
 export type CampaignOutcome =
   | 'COMPLETED'
   | 'INSUFFICIENT_RESEARCH_EVIDENCE'
+  | 'NO_EXECUTABLE_STRATEGIES'
   | 'DISCOVERY_INSUFFICIENT_EVIDENCE'
-  | 'NO_ELIGIBLE_FINALISTS'
+  | 'NO_ELIGIBLE_STRATEGIES'
+
+export interface ThesisArtifactRecord {
+  slot_id: string
+  status: 'ACCEPTED' | 'REJECTED'
+  thesis: CandidateThesis | null
+  errors: string[]
+  repair_attempted: boolean
+}
+
+export interface StrategyFamilyArtifactRecord {
+  slot_id: string
+  thesis_id: string
+  status: 'ACCEPTED' | 'REJECTED'
+  family: StrategyFamilySpec | null
+  errors: string[]
+  rejected_variants: string[]
+  repair_attempted: boolean
+}
+
+export interface ThesisStrategyRecord {
+  thesis_id: string
+  status: 'COMPLETED' | 'NO_EXECUTABLE_FAMILY' | 'REJECTED'
+  family_records: StrategyFamilyArtifactRecord[]
+  limitations: string[]
+}
 
 export interface ResearchCampaignResult {
+  schema_version: '2'
   outcome: CampaignOutcome
   campaign_id: string
+  policy: {
+    version: string
+    max_theses: number
+    max_families_per_thesis: number
+    max_families: number
+    max_sensitivity_variants_per_family: number
+    max_validation_candidates: number
+    item_contract_repair_attempts: number
+    family_preflight_repair_attempts: number
+  }
   windows: CampaignWindows
-  theses: CandidateThesis[]
-  strategy_families: StrategyFamilySpec[]
+  thesis_records: ThesisArtifactRecord[]
+  strategy_records: ThesisStrategyRecord[]
   discovery: DiscoveryResult | null
   selection: StrategySelection | null
-  finalists: ValidationCandidate[]
-  validations: FinalistValidationResult[]
+  validation_candidates: ValidationCandidate[]
+  candidate_validations: CandidateValidationResult[]
   limitations: string[]
 }
 

@@ -85,7 +85,7 @@ function JobDetailView({ id }: { id: string }) {
     job?.spec.workflow_kind === 'full'
       && job.result?.kind === 'research_campaign'
       && job.result.payload.outcome === 'COMPLETED'
-      && job.result.payload.validations.length > 0,
+      && job.result.payload.candidate_validations.length > 0,
   )
 
   useEffect(() => {

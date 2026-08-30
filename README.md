@@ -211,7 +211,7 @@ environment variables. The most important settings are:
 | `INNGEST_EVENT_KEY` | Inngest event authentication | empty; production only |
 | `INNGEST_SIGNING_KEY` | Inngest request signing | empty; production only |
 | `WORKFLOW_IMAGE` | Per-job agent image | `k2-workflow:latest` |
-| `SANDBOX_TIMEOUT_SECONDS` | Runtime job wall-clock limit | `600` |
+| `SANDBOX_TIMEOUT_SECONDS` | Runtime job wall-clock limit | `1800` |
 | `SANDBOX_CONCURRENCY` | Maximum concurrent sandbox jobs | `3` |
 
 Inngest event and signing keys are required only for production mode. See the

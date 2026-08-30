@@ -18,6 +18,8 @@ from agent_runtime.models import TraceEvent
 from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.research.experiment import run_discovery_experiment
 from agent_runtime.workflow.research.models import (
+    ADAPTIVE_RESEARCH_POLICY,
+    ArtifactStatus,
     CampaignOutcome,
     CampaignWindows,
     DiscoveryCandidateSpec,
@@ -27,10 +29,14 @@ from agent_runtime.workflow.research.models import (
     ResearchJobRequest,
     ResearchTeamInput,
     StrategyFamilySpec,
+    StrategyFamilyArtifactRecord,
     StrategyPreflightReport,
     StrategyResearchResult,
     StrategySelection,
     ThesisResearchResult,
+    ThesisArtifactRecord,
+    ThesisStrategyRecord,
+    StrategyResearchStatus,
 )
 from agent_runtime.workflow.research.preflight import run_strategy_preflight
 from agent_runtime.workflow.research.results import run_validation_campaign
@@ -90,13 +96,19 @@ async def run_research_campaign(
     strategy_runner = strategy_researcher or run_strategy_researcher
 
     thesis_result = await thesis_runner(request.research_input)
-    if thesis_result.status == "INSUFFICIENT_EVIDENCE":
+    thesis_records = _thesis_records(thesis_result)
+    accepted_theses = tuple(
+        record.thesis
+        for record in thesis_records
+        if record.status is ArtifactStatus.ACCEPTED and record.thesis is not None
+    )
+    if not accepted_theses:
         return await _complete_campaign(
             ResearchCampaignResult(
                 outcome=CampaignOutcome.INSUFFICIENT_RESEARCH_EVIDENCE,
                 campaign_id=campaign_id,
                 windows=windows,
-                theses=thesis_result.theses,
+                thesis_records=thesis_records,
                 limitations=_limitations(
                     thesis_result.limitations,
                     "Thesis research returned insufficient evidence.",
@@ -104,24 +116,31 @@ async def run_research_campaign(
             )
         )
 
-    strategy_result = await strategy_runner(request.research_input, thesis_result)
-    preflight = await run_strategy_preflight(
-        request.research_input,
-        thesis_result,
-        strategy_result,
-        strategy_researcher=_repair_strategy_researcher(strategy_runner),
+    per_thesis_results = await asyncio.gather(
+        *(
+            strategy_runner(
+                request.research_input,
+                ThesisResearchResult(status="COMPLETED", theses=(thesis,)),
+            )
+            for thesis in accepted_theses
+        )
     )
-    frozen_families = preflight.accepted_families
+    proposals = _admit_family_proposals(accepted_theses, per_thesis_results)
+    strategy_records, _family_records, frozen_families = await _preflight_proposals(
+        request.research_input,
+        accepted_theses,
+        proposals,
+        strategy_runner,
+    )
     if not frozen_families:
         return await _complete_campaign(
             ResearchCampaignResult(
-                outcome=CampaignOutcome.INSUFFICIENT_RESEARCH_EVIDENCE,
+                outcome=CampaignOutcome.NO_EXECUTABLE_STRATEGIES,
                 campaign_id=campaign_id,
                 windows=windows,
-                theses=thesis_result.theses,
-                strategy_families=strategy_result.families,
+                thesis_records=thesis_records,
+                strategy_records=strategy_records,
                 limitations=_limitations(
-                    _preflight_limitations(preflight),
                     "No strategy family passed deterministic preflight.",
                 ),
             )
@@ -137,8 +156,8 @@ async def run_research_campaign(
     common = {
         "campaign_id": campaign_id,
         "windows": windows,
-        "theses": thesis_result.theses,
-        "strategy_families": frozen_families,
+        "thesis_records": thesis_records,
+        "strategy_records": strategy_records,
         "discovery": discovery,
     }
     if discovery.failure is not None:
@@ -152,11 +171,11 @@ async def run_research_campaign(
 
     selector = strategy_selector or run_strategy_selector
     selection = await selector(discovery)
-    finalists = (
+    validation_candidates = (
         build_validation_candidates(
             selection,
             discovery,
-            thesis_result.theses,
+            accepted_theses,
             frozen_families,
         )
         if selection is not None
@@ -164,17 +183,123 @@ async def run_research_campaign(
     )
     campaign = await run_validation_campaign(
         selection=selection,
-        finalists=finalists,
+        validation_candidates=validation_candidates,
         as_of_date=request.as_of_date,
         **common,
     )
     return await _complete_campaign(campaign)
 
 
+def _thesis_records(result: ThesisResearchResult) -> tuple[ThesisArtifactRecord, ...]:
+    """Turn the adaptive thesis response into immutable, ordered audit records."""
+    return tuple(
+        ThesisArtifactRecord(
+            slot_id=f"thesis-{index + 1}",
+            status=ArtifactStatus.ACCEPTED,
+            thesis=thesis,
+        )
+        for index, thesis in enumerate(result.theses[: ADAPTIVE_RESEARCH_POLICY.max_theses])
+    )
+
+
+def _admit_family_proposals(
+    theses,
+    results: tuple[StrategyResearchResult, ...],
+) -> tuple[tuple[object, StrategyFamilySpec], ...]:
+    """Admit at most four proposals, preserving breadth before second variants."""
+    per_thesis: list[list[StrategyFamilySpec]] = []
+    for thesis, result in zip(theses, results, strict=True):
+        per_thesis.append(
+            [family for family in result.families if family.thesis_id == thesis.thesis_id]
+        )
+    admitted: list[tuple[object, StrategyFamilySpec]] = []
+    for family_index in range(ADAPTIVE_RESEARCH_POLICY.max_families_per_thesis):
+        for thesis, families in zip(theses, per_thesis, strict=True):
+            if len(admitted) >= ADAPTIVE_RESEARCH_POLICY.max_families:
+                return tuple(admitted)
+            if family_index < len(families):
+                admitted.append((thesis, families[family_index]))
+    return tuple(admitted)
+
+
+async def _preflight_proposals(
+    research_input: ResearchTeamInput,
+    theses,
+    proposals: tuple[tuple[object, StrategyFamilySpec], ...],
+    strategy_runner: StrategyResearcher,
+) -> tuple[
+    tuple[ThesisStrategyRecord, ...],
+    tuple[StrategyFamilyArtifactRecord, ...],
+    tuple[StrategyFamilySpec, ...],
+]:
+    """Preflight one family at a time so a rejected item cannot alter siblings."""
+    by_thesis: dict[str, list[StrategyFamilyArtifactRecord]] = {
+        thesis.thesis_id: [] for thesis in theses
+    }
+    frozen: list[StrategyFamilySpec] = []
+    for index, (thesis, family) in enumerate(proposals, start=1):
+        single_thesis = ThesisResearchResult(status="COMPLETED", theses=(thesis,))
+        single_result = StrategyResearchResult(families=(family,))
+        report = await run_strategy_preflight(
+            research_input,
+            single_thesis,
+            single_result,
+            strategy_researcher=_repair_strategy_researcher(strategy_runner),
+        )
+        matching = next((item for item in report.families if item.family_id == family.family_id), None)
+        slot_id = f"family-{index}"
+        if matching is None or matching.frozen_family is None:
+            errors = _preflight_limitations(report) or ("Family did not survive preflight.",)
+            by_thesis[thesis.thesis_id].append(
+                StrategyFamilyArtifactRecord(
+                    slot_id=slot_id,
+                    thesis_id=thesis.thesis_id,
+                    status=ArtifactStatus.REJECTED,
+                    errors=errors,
+                    repair_attempted=report.repair_attempted,
+                )
+            )
+            continue
+        frozen_family = matching.frozen_family
+        frozen.append(frozen_family)
+        by_thesis[thesis.thesis_id].append(
+            StrategyFamilyArtifactRecord(
+                slot_id=slot_id,
+                thesis_id=thesis.thesis_id,
+                status=ArtifactStatus.ACCEPTED,
+                family=frozen_family,
+                rejected_variants=matching.rejected_variants,
+                repair_attempted=report.repair_attempted,
+            )
+        )
+    records = tuple(
+        ThesisStrategyRecord(
+            thesis_id=thesis.thesis_id,
+            status=(
+                StrategyResearchStatus.COMPLETED
+                if any(record.status is ArtifactStatus.ACCEPTED for record in by_thesis[thesis.thesis_id])
+                else StrategyResearchStatus.NO_EXECUTABLE_FAMILY
+            ),
+            family_records=tuple(by_thesis[thesis.thesis_id]),
+            limitations=(
+                ()
+                if by_thesis[thesis.thesis_id]
+                else ("No executable family was proposed for this thesis.",)
+            ),
+        )
+        for thesis in theses
+    )
+    family_records = tuple(record for record in records for record in record.family_records)
+    return records, family_records, tuple(frozen)
+
+
 def build_research_campaign_id(request: ResearchJobRequest) -> str:
     """Return the stable job-input identity used by every downstream artifact."""
     canonical_request = json.dumps(
-        request.model_dump(mode="json"),
+        {
+            "request": request.model_dump(mode="json"),
+            "policy_version": ADAPTIVE_RESEARCH_POLICY.version,
+        },
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
@@ -192,8 +317,8 @@ def build_discovery_experiment_spec(
     """Freeze the one older-data discovery specification after preflight only."""
     if not families:
         raise ValueError("discovery requires at least one preflight-approved family")
-    if len(families) > 2:
-        raise ValueError("a research campaign may contain at most two families")
+    if len(families) > ADAPTIVE_RESEARCH_POLICY.max_families:
+        raise ValueError("a research campaign exceeded the family policy limit")
     if any(family.family_hash is None for family in families):
         raise ValueError("discovery families require runtime-owned family hashes")
 
@@ -212,10 +337,11 @@ def build_discovery_experiment_spec(
             max_positions=family.max_positions,
         )
         for family in families
-        for parameter_set in family.parameter_sets
+        for parameter_set in (family.baseline, *family.sensitivity_variants)
     )
     return DiscoveryExperimentSpec(
         campaign_id=campaign_id,
+        policy_version=ADAPTIVE_RESEARCH_POLICY.version,
         market_data=MarketDataRequest(
             test_start_date=windows.discovery_start_date,
             test_end_date=windows.discovery_end_date,

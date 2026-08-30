@@ -13,11 +13,16 @@ from agent_runtime.workflow.research import results as research_results
 from agent_runtime.workflow.research.models import (
     CampaignOutcome,
     CampaignWindows,
-    FinalistValidationResult,
+    ArtifactStatus,
+    CandidateValidationResult,
     ResearchCampaignResult,
     SelectedStrategy,
     SelectionReason,
     StrategySelection,
+    StrategyFamilyArtifactRecord,
+    StrategyResearchStatus,
+    ThesisArtifactRecord,
+    ThesisStrategyRecord,
 )
 from agent_runtime.workflow.research.results import run_validation_campaign
 from agent_runtime.workflow.research.selection import (
@@ -46,21 +51,21 @@ def _inputs(*, two_finalists: bool = True):
     prepared = add_selection_diagnostics(discovery)
     selections = [
         selection_fixtures._selection(
-            "momentum-base",
+            "momentum-baseline",
             "momentum",
-            "diagnostics.momentum-base.positive_subperiod_count",
+            "diagnostics.momentum-baseline.positive_subperiod_count",
         ).selections[0]
     ]
     if two_finalists:
         selections.append(
             SelectedStrategy(
-                candidate_id="volume-low",
+                candidate_id="volume-baseline",
                 family_id="volume",
                 reasons=(
                     SelectionReason(
                         text="The second family also meets the fixed gates.",
                         evidence_refs=(
-                            "diagnostics.volume-low.positive_subperiod_count",
+                            "diagnostics.volume-baseline.positive_subperiod_count",
                         ),
                     ),
                 ),
@@ -122,7 +127,7 @@ def _validation_result(hypothesis_id: str, outcome: str) -> ValidationRunResult:
 def _completed_campaign_result() -> ResearchCampaignResult:
     discovery, families, theses, selection, finalists = _inputs()
     validations = tuple(
-        FinalistValidationResult(
+        CandidateValidationResult(
             hypothesis_id=finalist.hypothesis.hypothesis_id,
             result=_validation_result(finalist.hypothesis.hypothesis_id, "SUPPORTED"),
         )
@@ -132,18 +137,43 @@ def _completed_campaign_result() -> ResearchCampaignResult:
         outcome=CampaignOutcome.COMPLETED,
         campaign_id=discovery.specification.campaign_id,
         windows=_windows(),
-        theses=theses,
-        strategy_families=families,
+        thesis_records=_thesis_records(theses),
+        strategy_records=_strategy_records(families),
         discovery=discovery,
         selection=selection,
-        finalists=finalists,
-        validations=validations,
+        validation_candidates=finalists,
+        candidate_validations=validations,
     )
 
 
 @lru_cache(maxsize=1)
 def _base_review():
     return _review()
+
+
+def _thesis_records(theses):
+    return tuple(
+        ThesisArtifactRecord(slot_id=f"thesis-{index}", status=ArtifactStatus.ACCEPTED, thesis=thesis)
+        for index, thesis in enumerate(theses, start=1)
+    )
+
+
+def _strategy_records(families):
+    return tuple(
+        ThesisStrategyRecord(
+            thesis_id=family.thesis_id,
+            status=StrategyResearchStatus.COMPLETED,
+            family_records=(
+                StrategyFamilyArtifactRecord(
+                    slot_id=f"family-{index}",
+                    thesis_id=family.thesis_id,
+                    status=ArtifactStatus.ACCEPTED,
+                    family=family,
+                ),
+            ),
+        )
+        for index, family in enumerate(families, start=1)
+    )
 
 
 async def test_campaign_runs_two_finalists_sequentially_and_preserves_verdicts():
@@ -166,26 +196,26 @@ async def test_campaign_runs_two_finalists_sequentially_and_preserves_verdicts()
     campaign = await run_validation_campaign(
         campaign_id=discovery.specification.campaign_id,
         windows=_windows(),
-        theses=theses,
-        strategy_families=families,
+        thesis_records=_thesis_records(theses),
+        strategy_records=_strategy_records(families),
         discovery=discovery,
         selection=selection,
-        finalists=finalists,
+        validation_candidates=finalists,
         as_of_date=date(2026, 8, 27),
-        validate_finalist=fake_validate,
+        validate_candidate=fake_validate,
     )
 
     assert calls == [item.hypothesis.hypothesis_id for item in finalists]
     assert campaign.outcome is CampaignOutcome.COMPLETED
-    assert [item.result.verdict.outcome for item in campaign.validations] == [
+    assert [item.result.verdict.outcome for item in campaign.candidate_validations] == [
         "MIXED",
         "SUPPORTED",
     ]
     assert (
-        campaign.validations[0].result is results[finalists[0].hypothesis.hypothesis_id]
+        campaign.candidate_validations[0].result is results[finalists[0].hypothesis.hypothesis_id]
     )
     assert (
-        campaign.validations[1].result is results[finalists[1].hypothesis.hypothesis_id]
+        campaign.candidate_validations[1].result is results[finalists[1].hypothesis.hypothesis_id]
     )
 
 
@@ -202,18 +232,18 @@ async def test_campaign_keeps_going_after_insufficient_validation():
     campaign = await run_validation_campaign(
         campaign_id=discovery.specification.campaign_id,
         windows=_windows(),
-        theses=theses,
-        strategy_families=families,
+        thesis_records=_thesis_records(theses),
+        strategy_records=_strategy_records(families),
         discovery=discovery,
         selection=selection,
-        finalists=finalists,
+        validation_candidates=finalists,
         as_of_date=date(2026, 1, 1),
-        validate_finalist=fake_validate,
+        validate_candidate=fake_validate,
     )
 
     assert calls == [item.hypothesis.hypothesis_id for item in finalists]
     assert campaign.outcome is CampaignOutcome.COMPLETED
-    assert [item.result.verdict.outcome for item in campaign.validations] == [
+    assert [item.result.verdict.outcome for item in campaign.candidate_validations] == [
         "INSUFFICIENT_EVIDENCE",
         "MIXED",
     ]
@@ -229,18 +259,18 @@ async def test_campaign_completes_when_a_finalist_is_not_supported():
     campaign = await run_validation_campaign(
         campaign_id=discovery.specification.campaign_id,
         windows=_windows(),
-        theses=theses,
-        strategy_families=families,
+        thesis_records=_thesis_records(theses),
+        strategy_records=_strategy_records(families),
         discovery=discovery,
         selection=selection,
-        finalists=finalists,
+        validation_candidates=finalists,
         as_of_date=date(2026, 1, 1),
-        validate_finalist=fake_validate,
+        validate_candidate=fake_validate,
     )
 
     assert campaign.outcome is CampaignOutcome.COMPLETED
-    assert len(campaign.validations) == 1
-    assert campaign.validations[0].result.verdict.outcome == "NOT_SUPPORTED"
+    assert len(campaign.candidate_validations) == 1
+    assert campaign.candidate_validations[0].result.verdict.outcome == "NOT_SUPPORTED"
 
 
 async def test_no_finalist_short_circuits_before_validation():
@@ -256,20 +286,20 @@ async def test_no_finalist_short_circuits_before_validation():
     campaign = await run_validation_campaign(
         campaign_id=discovery.specification.campaign_id,
         windows=_windows(),
-        theses=theses,
-        strategy_families=families,
+        thesis_records=_thesis_records(theses),
+        strategy_records=_strategy_records(families),
         discovery=discovery,
         selection=None,
-        finalists=(),
+        validation_candidates=(),
         as_of_date=date(2026, 1, 1),
-        validate_finalist=should_not_run,
+        validate_candidate=should_not_run,
     )
 
-    assert campaign.outcome is CampaignOutcome.NO_ELIGIBLE_FINALISTS
-    assert campaign.validations == ()
+    assert campaign.outcome is CampaignOutcome.NO_ELIGIBLE_STRATEGIES
+    assert campaign.candidate_validations == ()
 
 
-async def test_finalist_validation_passes_frozen_parameter_variants(monkeypatch):
+async def test_candidate_validation_passes_frozen_parameter_variants(monkeypatch):
     _, _, _, _, finalists = _inputs(two_finalists=False)
     finalist = finalists[0]
     seen: dict[str, object] = {}
@@ -282,7 +312,7 @@ async def test_finalist_validation_passes_frozen_parameter_variants(monkeypatch)
 
     monkeypatch.setattr(research_results, "run_validation_pipeline", fake_pipeline)
 
-    result = await research_results._run_finalist_validation(finalist, date(2026, 1, 1))
+    result = await research_results._run_candidate_validation(finalist, date(2026, 1, 1))
 
     assert seen == {
         "hypothesis": finalist.hypothesis,
@@ -303,28 +333,28 @@ async def test_campaign_rejects_an_as_of_date_with_different_windows():
         await run_validation_campaign(
             campaign_id=discovery.specification.campaign_id,
             windows=_windows(),
-            theses=theses,
-            strategy_families=families,
+            thesis_records=_thesis_records(theses),
+            strategy_records=_strategy_records(families),
             discovery=discovery,
             selection=selection,
-            finalists=finalists,
+            validation_candidates=finalists,
             as_of_date=date(2025, 1, 1),
-            validate_finalist=should_not_run,
+            validate_candidate=should_not_run,
         )
 
 
 def test_completed_campaign_rejects_missing_or_duplicate_validation_records():
     campaign = _completed_campaign_result()
 
-    with pytest.raises(ValueError, match="every ordered finalist"):
+    with pytest.raises(ValueError, match="every ordered validation candidate"):
         ResearchCampaignResult.model_validate(
-            {**campaign.model_dump(), "validations": campaign.validations[:1]}
+            {**campaign.model_dump(), "candidate_validations": campaign.candidate_validations[:1]}
         )
     with pytest.raises(ValueError, match="validation hypothesis IDs must be unique"):
         ResearchCampaignResult.model_validate(
             {
                 **campaign.model_dump(),
-                "validations": (campaign.validations[0], campaign.validations[0]),
+                "candidate_validations": (campaign.candidate_validations[0], campaign.candidate_validations[0]),
             }
         )
 
@@ -332,23 +362,23 @@ def test_completed_campaign_rejects_missing_or_duplicate_validation_records():
 def test_completed_campaign_rejects_reordered_or_cross_campaign_records():
     campaign = _completed_campaign_result()
 
-    with pytest.raises(ValueError, match="every ordered finalist"):
+    with pytest.raises(ValueError, match="every ordered validation candidate"):
         ResearchCampaignResult.model_validate(
-            {**campaign.model_dump(), "validations": tuple(reversed(campaign.validations))}
+            {**campaign.model_dump(), "candidate_validations": tuple(reversed(campaign.candidate_validations))}
         )
 
-    first_finalist = campaign.finalists[0]
-    cross_campaign_finalist = first_finalist.model_copy(
+    first_candidate = campaign.validation_candidates[0]
+    cross_campaign_candidate = first_candidate.model_copy(
         update={
-            "discovery_lineage": first_finalist.discovery_lineage.model_copy(
+            "discovery_lineage": first_candidate.discovery_lineage.model_copy(
                 update={"campaign_id": "other-campaign"}
             )
         }
     )
-    with pytest.raises(ValueError, match="finalist lineage"):
+    with pytest.raises(ValueError, match="validation candidate lineage"):
         ResearchCampaignResult.model_validate(
             {
                 **campaign.model_dump(),
-                "finalists": (cross_campaign_finalist, campaign.finalists[1]),
+                "validation_candidates": (cross_campaign_candidate, campaign.validation_candidates[1]),
             }
         )

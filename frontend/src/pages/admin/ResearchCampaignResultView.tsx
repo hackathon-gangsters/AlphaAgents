@@ -10,8 +10,9 @@ import { ValidationResultView } from '@/pages/admin/ValidationResultView'
 const OUTCOME_STYLE: Record<ResearchCampaignResult['outcome'], string> = {
   COMPLETED: 'border-emerald-700 bg-emerald-950/40 text-emerald-200',
   INSUFFICIENT_RESEARCH_EVIDENCE: 'border-amber-700 bg-amber-950/40 text-amber-200',
+  NO_EXECUTABLE_STRATEGIES: 'border-amber-700 bg-amber-950/40 text-amber-200',
   DISCOVERY_INSUFFICIENT_EVIDENCE: 'border-rose-800 bg-rose-950/40 text-rose-200',
-  NO_ELIGIBLE_FINALISTS: 'border-amber-700 bg-amber-950/40 text-amber-200',
+  NO_ELIGIBLE_STRATEGIES: 'border-amber-700 bg-amber-950/40 text-amber-200',
 }
 
 const VERDICT_ORDER = ['SUPPORTED', 'MIXED', 'NOT_SUPPORTED', 'INSUFFICIENT_EVIDENCE'] as const
@@ -74,7 +75,7 @@ function StrategyFamilyCard({ family }: { family: StrategyFamilySpec }) {
         <Metric label="Max positions" value={String(family.max_positions)} />
       </dl>
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        {family.parameter_sets.map((parameterSet) => (
+        {[family.baseline, ...family.sensitivity_variants].map((parameterSet) => (
           <section key={parameterSet.parameter_set_id} className="rounded border border-zinc-800 p-3">
             <h4 className="font-mono text-xs uppercase text-zinc-400">{parameterSet.parameter_set_id}</h4>
             <p className="mt-2 text-sm text-zinc-300">{parameterSet.rationale}</p>
@@ -208,7 +209,9 @@ function DiscoveryView({ result }: { result: ResearchCampaignResult }) {
 }
 
 export function ResearchCampaignResultView({ result }: { result: ResearchCampaignResult }) {
-  const validations = result.validations
+  const validations = result.candidate_validations
+  const theses = result.thesis_records.flatMap((record) => record.thesis ? [record.thesis] : [])
+  const strategyFamilies = result.strategy_records.flatMap((record) => record.family_records.flatMap((familyRecord) => familyRecord.family ? [familyRecord.family] : []))
   const verdictCounts = validations.reduce<Record<string, number>>((counts, validation) => {
     const outcome = validation.result.verdict.outcome
     counts[outcome] = (counts[outcome] ?? 0) + 1
@@ -229,6 +232,9 @@ export function ResearchCampaignResultView({ result }: { result: ResearchCampaig
           <Metric label="Research cutoff" value={result.windows.research_cutoff_date} />
           <Metric label="Discovery" value={`${result.windows.discovery_start_date} to ${result.windows.discovery_end_date}`} />
           <Metric label="Validation" value={`${result.windows.validation_start_date} to ${result.windows.validation_end_date}`} />
+          <Metric label="Policy" value={result.policy.version} />
+          <Metric label="Adaptive limits" value={`up to ${result.policy.max_theses} theses · ${result.policy.max_families} families · ${result.policy.max_sensitivity_variants_per_family} sensitivities/family · ${result.policy.max_validation_candidates} validation candidates`} />
+          <Metric label="Surviving artifacts" value={`${theses.length} theses · ${strategyFamilies.length} executable families · ${result.validation_candidates.length} validation candidates`} />
         </dl>
         {validations.length > 0 && (
           <div className="mt-4 border-t border-current/20 pt-4">
@@ -244,11 +250,11 @@ export function ResearchCampaignResultView({ result }: { result: ResearchCampaig
         {result.limitations.length > 0 && <div className="mt-4"><h2 className="text-sm font-medium">Limitations</h2><List items={result.limitations} /></div>}
       </section>
 
-      {result.theses.length > 0 && (
+      {result.thesis_records.length > 0 && (
         <section className="rounded border border-zinc-800 bg-zinc-900/50 p-4">
           <h2 className="font-medium text-zinc-100">Theses</h2>
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
-            {result.theses.map((thesis) => (
+            {theses.map((thesis) => (
               <article key={thesis.thesis_id} className="rounded border border-zinc-800 bg-zinc-950/60 p-4">
                 <h3 className="font-medium text-indigo-200">{thesis.claim}</h3>
                 <p className="mt-2 text-sm text-zinc-300">{thesis.mechanism}</p>
@@ -260,14 +266,16 @@ export function ResearchCampaignResultView({ result }: { result: ResearchCampaig
                 <div className="mt-3"><h4 className="text-xs font-medium text-zinc-400">Falsification criteria</h4><List items={thesis.falsification_criteria} /></div>
               </article>
             ))}
+            {result.thesis_records.filter((record) => !record.thesis).map((record) => <article key={record.slot_id} className="rounded border border-amber-900 bg-amber-950/20 p-4"><h3 className="font-medium text-amber-200">Rejected thesis proposal</h3><List items={record.errors} /></article>)}
           </div>
         </section>
       )}
 
-      {result.strategy_families.length > 0 && (
+      {result.strategy_records.length > 0 && (
         <section className="rounded border border-zinc-800 bg-zinc-900/50 p-4">
           <h2 className="font-medium text-zinc-100">Strategy families</h2>
-          <div className="mt-3 space-y-3">{result.strategy_families.map((family) => <StrategyFamilyCard key={family.family_id} family={family} />)}</div>
+          <div className="mt-3 space-y-3">{strategyFamilies.map((family) => <StrategyFamilyCard key={family.family_id} family={family} />)}</div>
+          {result.strategy_records.flatMap((record) => record.family_records).filter((record) => !record.family).map((record) => <div key={record.slot_id} className="mt-3 rounded border border-amber-900 bg-amber-950/20 p-3"><p className="text-sm text-amber-200">Rejected family proposal</p><List items={record.errors} /></div>)}
         </section>
       )}
 
@@ -276,6 +284,7 @@ export function ResearchCampaignResultView({ result }: { result: ResearchCampaig
       {result.selection && (
         <section className="rounded border border-zinc-800 bg-zinc-900/50 p-4">
           <h2 className="font-medium text-zinc-100">Discovery-selected validation baselines</h2>
+          <p className="mt-1 text-xs text-zinc-500">Selection: {result.selection.method.replaceAll('_', ' ')}{result.selection.fallback_reason ? ` — ${result.selection.fallback_reason}` : ''}</p>
           <div className="mt-3 space-y-3">
             {result.selection.selections.map((selection) => (
               <article key={selection.candidate_id} className="rounded border border-zinc-800 bg-zinc-950/60 p-3">
@@ -295,16 +304,16 @@ export function ResearchCampaignResultView({ result }: { result: ResearchCampaig
         </section>
       )}
 
-      {result.finalists.length > 0 && (
+      {result.validation_candidates.length > 0 && (
         <section className="rounded border border-zinc-800 bg-zinc-900/50 p-4">
           <h2 className="font-medium text-zinc-100">Frozen validation baselines</h2>
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
-            {result.finalists.map((finalist) => (
-              <article key={finalist.hypothesis.hypothesis_id} className="rounded border border-zinc-800 bg-zinc-950/60 p-3">
-                <h3 className="font-medium text-indigo-200">{finalist.hypothesis.hypothesis_id}</h3>
-                <p className="mt-2 text-sm text-zinc-300">{finalist.hypothesis.thesis}</p>
-                <p className="mt-2 text-xs text-zinc-500">{finalist.discovery_lineage.selected_candidate_id} · {finalist.discovery_lineage.family_id}</p>
-                {finalist.parameter_variants.length > 0 && <p className="mt-2 text-xs text-zinc-400">Sensitivity variants: {finalist.parameter_variants.map((variant) => variant.variant_id).join(', ')}</p>}
+            {result.validation_candidates.map((candidate) => (
+              <article key={candidate.hypothesis.hypothesis_id} className="rounded border border-zinc-800 bg-zinc-950/60 p-3">
+                <h3 className="font-medium text-indigo-200">{candidate.hypothesis.hypothesis_id}</h3>
+                <p className="mt-2 text-sm text-zinc-300">{candidate.hypothesis.thesis}</p>
+                <p className="mt-2 text-xs text-zinc-500">{candidate.discovery_lineage.selected_candidate_id} · {candidate.discovery_lineage.family_id}</p>
+                {candidate.parameter_variants.length > 0 && <p className="mt-2 text-xs text-zinc-400">Sensitivity variants: {candidate.parameter_variants.map((variant) => variant.variant_id).join(', ')}</p>}
               </article>
             ))}
           </div>

@@ -45,13 +45,39 @@ if TYPE_CHECKING:
 
 
 _HASH_PATTERN = r"^[a-f0-9]{64}$"
-_PARAMETER_SET_IDS = ("low", "base", "high")
 
 
 class FrozenResearchModel(BaseModel):
     """Strict, immutable base for every persisted Research artifact."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class ResearchCampaignPolicy(FrozenResearchModel):
+    """Runtime-owned limits for the adaptive Research campaign."""
+
+    version: Literal["adaptive-v1"] = "adaptive-v1"
+    max_theses: int = Field(default=4, ge=1, le=4)
+    max_families_per_thesis: int = Field(default=2, ge=1, le=2)
+    max_families: int = Field(default=4, ge=1, le=4)
+    max_sensitivity_variants_per_family: int = Field(default=2, ge=0, le=2)
+    max_validation_candidates: int = Field(default=2, ge=1, le=2)
+    item_contract_repair_attempts: int = Field(default=1, ge=0, le=1)
+    family_preflight_repair_attempts: int = Field(default=1, ge=0, le=1)
+
+
+ADAPTIVE_RESEARCH_POLICY = ResearchCampaignPolicy()
+
+
+class ArtifactStatus(str, Enum):
+    ACCEPTED = "ACCEPTED"
+    REJECTED = "REJECTED"
+
+
+class StrategyResearchStatus(str, Enum):
+    COMPLETED = "COMPLETED"
+    NO_EXECUTABLE_FAMILY = "NO_EXECUTABLE_FAMILY"
+    REJECTED = "REJECTED"
 
 
 def _validate_nonblank(value: str, *, field_name: str) -> str:
@@ -273,10 +299,10 @@ class CandidateThesis(FrozenResearchModel):
 
 
 class ThesisResearchResult(FrozenResearchModel):
-    """The Thesis Researcher's complete or evidence-limited response."""
+    """Adaptive Thesis Researcher output; surviving theses may proceed alone."""
 
     status: Literal["COMPLETED", "INSUFFICIENT_EVIDENCE"]
-    theses: tuple[CandidateThesis, ...] = ()
+    theses: tuple[CandidateThesis, ...] = Field(max_length=4, default=())
     limitations: tuple[str, ...] = ()
 
     @field_validator("limitations")
@@ -291,19 +317,36 @@ class ThesisResearchResult(FrozenResearchModel):
         thesis_ids = [thesis.thesis_id for thesis in self.theses]
         if len(thesis_ids) != len(set(thesis_ids)):
             raise ValueError("thesis IDs must be unique")
-        if self.status == "COMPLETED" and len(self.theses) != 2:
-            raise ValueError("completed thesis research requires exactly two theses")
-        if self.status == "INSUFFICIENT_EVIDENCE" and len(self.theses) >= 2:
-            raise ValueError(
-                "insufficient thesis research must contain fewer than two theses"
-            )
+        if self.status == "COMPLETED" and not self.theses:
+            raise ValueError("completed thesis research requires at least one thesis")
+        if self.status == "INSUFFICIENT_EVIDENCE" and self.theses:
+            raise ValueError("insufficient thesis research cannot contain theses")
+        return self
+
+
+class ThesisArtifactRecord(FrozenResearchModel):
+    """One ordered thesis slot, retained whether it succeeds or is rejected."""
+
+    slot_id: str = Field(min_length=1)
+    status: ArtifactStatus
+    thesis: CandidateThesis | None = None
+    errors: tuple[str, ...] = ()
+    repair_attempted: bool = False
+
+    @model_validator(mode="after")
+    def payload_must_match_status(self) -> ThesisArtifactRecord:
+        if self.status is ArtifactStatus.ACCEPTED:
+            if self.thesis is None or self.errors:
+                raise ValueError("accepted thesis records require a thesis and no errors")
+        elif self.thesis is not None or not self.errors:
+            raise ValueError("rejected thesis records require errors and no thesis")
         return self
 
 
 class StrategyParameterSet(FrozenResearchModel):
-    """One of the three fixed neighboring configurations in a strategy family."""
+    """One named baseline or sensitivity configuration in a strategy family."""
 
-    parameter_set_id: Literal["low", "base", "high"]
+    parameter_set_id: str = Field(min_length=1)
     parameters: dict[str, ScalarParameter] = Field(min_length=1)
     rationale: str = Field(min_length=1)
 
@@ -319,9 +362,14 @@ class StrategyParameterSet(FrozenResearchModel):
     def rationale_must_not_be_blank(cls, value: str) -> str:
         return _validate_nonblank(value, field_name="rationale")
 
+    @field_validator("parameter_set_id")
+    @classmethod
+    def id_must_not_be_blank(cls, value: str) -> str:
+        return _validate_nonblank(value, field_name="parameter_set_id")
+
 
 class StrategyFamilySpec(FrozenResearchModel):
-    """One fixed OHLCV mechanism with exactly low/base/high parameters.
+    """One fixed OHLCV mechanism with one baseline and optional sensitivities.
 
     ``family_hash`` is ``None`` while an agent response awaits preflight.  The
     deterministic preflight stage uses ``freeze_strategy_family`` to populate
@@ -340,7 +388,8 @@ class StrategyFamilySpec(FrozenResearchModel):
     strategy_code: str = Field(min_length=1)
     warmup_trading_days: int = Field(ge=0)
     max_positions: int = Field(gt=0)
-    parameter_sets: tuple[StrategyParameterSet, ...] = Field(min_length=3, max_length=3)
+    baseline: StrategyParameterSet
+    sensitivity_variants: tuple[StrategyParameterSet, ...] = Field(max_length=2, default=())
     limitations: tuple[str, ...] = ()
     family_hash: str | None = Field(default=None, pattern=_HASH_PATTERN)
 
@@ -383,20 +432,25 @@ class StrategyFamilySpec(FrozenResearchModel):
 
     @model_validator(mode="after")
     def parameter_sets_must_form_one_neighborhood(self) -> StrategyFamilySpec:
-        received_ids = tuple(item.parameter_set_id for item in self.parameter_sets)
-        if received_ids != _PARAMETER_SET_IDS:
-            raise ValueError("parameter sets must be ordered low, base, high")
+        if self.baseline.parameter_set_id != "baseline":
+            raise ValueError("the required baseline parameter_set_id must be 'baseline'")
+        parameter_sets = (self.baseline, *self.sensitivity_variants)
+        ids = [item.parameter_set_id for item in parameter_sets]
+        if len(ids) != len(set(ids)):
+            raise ValueError("baseline and sensitivity variant IDs must be unique")
+        if "baseline" in {item.parameter_set_id for item in self.sensitivity_variants}:
+            raise ValueError("sensitivity variants cannot use the baseline ID")
 
-        expected_names = set(self.parameter_sets[0].parameters)
-        for parameter_set in self.parameter_sets[1:]:
+        expected_names = set(self.baseline.parameters)
+        for parameter_set in self.sensitivity_variants:
             if set(parameter_set.parameters) != expected_names:
                 raise ValueError(
-                    "low, base, and high parameter sets must use identical "
+                    "baseline and sensitivity variants must use identical "
                     "parameter names"
                 )
 
-        for left_index, left in enumerate(self.parameter_sets):
-            for right in self.parameter_sets[left_index + 1 :]:
+        for left_index, left in enumerate(parameter_sets):
+            for right in parameter_sets[left_index + 1 :]:
                 if all(
                     left.parameters[name].value == right.parameters[name].value
                     for name in expected_names
@@ -422,19 +476,47 @@ class StrategyFamilySpec(FrozenResearchModel):
 
 
 class StrategyResearchResult(FrozenResearchModel):
-    """The Strategy Researcher's one-family-per-thesis response."""
+    """One thesis's adaptive family proposals."""
 
-    families: tuple[StrategyFamilySpec, ...] = Field(min_length=2, max_length=2)
+    families: tuple[StrategyFamilySpec, ...] = Field(max_length=2, default=())
+    limitations: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def families_must_be_distinct(self) -> StrategyResearchResult:
         family_ids = [family.family_id for family in self.families]
-        thesis_ids = [family.thesis_id for family in self.families]
         if len(family_ids) != len(set(family_ids)):
             raise ValueError("strategy family IDs must be unique")
-        if len(thesis_ids) != len(set(thesis_ids)):
-            raise ValueError("a strategy result must contain one family per thesis")
         return self
+
+
+class StrategyFamilyArtifactRecord(FrozenResearchModel):
+    """One family proposal after item-level validation and preflight."""
+
+    slot_id: str = Field(min_length=1)
+    thesis_id: str = Field(min_length=1)
+    status: ArtifactStatus
+    family: StrategyFamilySpec | None = None
+    errors: tuple[str, ...] = ()
+    rejected_variants: tuple[str, ...] = ()
+    repair_attempted: bool = False
+
+    @model_validator(mode="after")
+    def payload_must_match_status(self) -> StrategyFamilyArtifactRecord:
+        if self.status is ArtifactStatus.ACCEPTED:
+            if self.family is None or self.errors:
+                raise ValueError("accepted family records require a family and no errors")
+        elif self.family is not None or not self.errors:
+            raise ValueError("rejected family records require errors and no family")
+        return self
+
+
+class ThesisStrategyRecord(FrozenResearchModel):
+    """Per-thesis strategy production result, including a useful no-family state."""
+
+    thesis_id: str = Field(min_length=1)
+    status: StrategyResearchStatus
+    family_records: tuple[StrategyFamilyArtifactRecord, ...] = ()
+    limitations: tuple[str, ...] = ()
 
 
 class PreflightFamilyStatus(str, Enum):
@@ -453,9 +535,9 @@ class PreflightOutcome(str, Enum):
 
 
 class PreflightConfigurationReport(FrozenResearchModel):
-    """Deterministic checks for one low, base, or high parameter bundle."""
+    """Deterministic checks for one baseline or sensitivity parameter bundle."""
 
-    parameter_set_id: Literal["low", "base", "high"]
+    parameter_set_id: str = Field(min_length=1)
     errors: tuple[str, ...] = ()
 
     @field_validator("errors")
@@ -477,10 +559,9 @@ class PreflightFamilyReport(FrozenResearchModel):
     family_id: str = Field(min_length=1)
     status: PreflightFamilyStatus
     family_errors: tuple[str, ...] = ()
-    configurations: tuple[PreflightConfigurationReport, ...] = Field(
-        min_length=3, max_length=3
-    )
+    configurations: tuple[PreflightConfigurationReport, ...] = Field(min_length=1, max_length=3)
     frozen_family: StrategyFamilySpec | None = None
+    rejected_variants: tuple[str, ...] = ()
 
     @field_validator("family_id")
     @classmethod
@@ -497,8 +578,8 @@ class PreflightFamilyReport(FrozenResearchModel):
     @model_validator(mode="after")
     def state_must_match_configuration_results(self) -> PreflightFamilyReport:
         parameter_set_ids = tuple(item.parameter_set_id for item in self.configurations)
-        if parameter_set_ids != _PARAMETER_SET_IDS:
-            raise ValueError("preflight configurations must be ordered low, base, high")
+        if not parameter_set_ids or parameter_set_ids[0] != "baseline":
+            raise ValueError("preflight configurations must begin with baseline")
 
         has_errors = bool(self.family_errors) or any(
             item.errors for item in self.configurations
@@ -522,7 +603,7 @@ class PreflightFamilyReport(FrozenResearchModel):
 class StrategyPreflightReport(FrozenResearchModel):
     """Complete deterministic preflight outcome before discovery may begin."""
 
-    families: tuple[PreflightFamilyReport, ...] = Field(min_length=1, max_length=2)
+    families: tuple[PreflightFamilyReport, ...] = Field(min_length=1, max_length=4)
     outcome: PreflightOutcome
     repair_attempted: bool = False
     initial_repair_errors: tuple[str, ...] = ()
@@ -597,7 +678,7 @@ class DiscoveryCandidateSpec(FrozenResearchModel):
     family_id: str = Field(min_length=1)
     family_hash: str = Field(pattern=_HASH_PATTERN)
     thesis_id: str = Field(min_length=1)
-    parameter_set_id: Literal["low", "base", "high"]
+    parameter_set_id: str = Field(min_length=1)
     universe: tuple[str, ...] = Field(min_length=1)
     benchmark: str = Field(min_length=1)
     parameters: dict[str, ScalarParameter] = Field(min_length=1)
@@ -642,9 +723,10 @@ class DiscoveryExperimentSpec(FrozenResearchModel):
     """The complete frozen discovery experiment and its canonical hash."""
 
     campaign_id: str = Field(min_length=1)
+    policy_version: Literal["adaptive-v1"] = "adaptive-v1"
     market_data: MarketDataRequest
     subperiods: tuple[SubperiodSpec, ...] = Field(min_length=4, max_length=4)
-    candidates: tuple[DiscoveryCandidateSpec, ...] = Field(min_length=1, max_length=6)
+    candidates: tuple[DiscoveryCandidateSpec, ...] = Field(min_length=1, max_length=12)
     portfolio: PortfolioSpec
     cost_stress: CostVariantSpec
     delay_stress: DelayVariantSpec
@@ -903,10 +985,18 @@ class SelectedStrategy(FrozenResearchModel):
         return _validate_nonblank(value, field_name=info.field_name)
 
 
+class SelectionMethod(str, Enum):
+    ALL_ELIGIBLE = "ALL_ELIGIBLE"
+    AGENT = "AGENT"
+    DETERMINISTIC_FALLBACK = "DETERMINISTIC_FALLBACK"
+
+
 class StrategySelection(FrozenResearchModel):
     """Evidence-cited baseline choices, at most one per eligible family."""
 
     selections: tuple[SelectedStrategy, ...] = Field(min_length=1, max_length=2)
+    method: SelectionMethod = SelectionMethod.AGENT
+    fallback_reason: str | None = None
 
     @model_validator(mode="after")
     def selections_must_have_unique_families(self) -> StrategySelection:
@@ -931,7 +1021,7 @@ class StrategySelectorCandidateContext(FrozenResearchModel):
     candidate_id: str = Field(min_length=1)
     family_id: str = Field(min_length=1)
     thesis_id: str = Field(min_length=1)
-    parameter_set_id: Literal["low", "base", "high"]
+    parameter_set_id: str = Field(min_length=1)
     eligible: bool
     warnings: tuple[str, ...] = ()
     eligibility_failures: tuple[str, ...] = ()
@@ -965,9 +1055,7 @@ class StrategySelectorContext(FrozenResearchModel):
 
     campaign_id: str = Field(min_length=1)
     discovery_spec_hash: str = Field(pattern=_HASH_PATTERN)
-    candidates: tuple[StrategySelectorCandidateContext, ...] = Field(
-        min_length=1, max_length=6
-    )
+    candidates: tuple[StrategySelectorCandidateContext, ...] = Field(min_length=1, max_length=12)
 
     @field_validator("campaign_id")
     @classmethod
@@ -1028,11 +1116,12 @@ class CampaignOutcome(str, Enum):
 
     COMPLETED = "COMPLETED"
     INSUFFICIENT_RESEARCH_EVIDENCE = "INSUFFICIENT_RESEARCH_EVIDENCE"
+    NO_EXECUTABLE_STRATEGIES = "NO_EXECUTABLE_STRATEGIES"
     DISCOVERY_INSUFFICIENT_EVIDENCE = "DISCOVERY_INSUFFICIENT_EVIDENCE"
-    NO_ELIGIBLE_FINALISTS = "NO_ELIGIBLE_FINALISTS"
+    NO_ELIGIBLE_STRATEGIES = "NO_ELIGIBLE_STRATEGIES"
 
 
-class FinalistValidationResult(FrozenResearchModel):
+class CandidateValidationResult(FrozenResearchModel):
     """One complete Validation Team result tied to a frozen baseline."""
 
     hypothesis_id: str = Field(min_length=1)
@@ -1047,15 +1136,17 @@ class FinalistValidationResult(FrozenResearchModel):
 class ResearchCampaignResult(FrozenResearchModel):
     """Self-contained final payload of the complete Research campaign."""
 
+    schema_version: Literal["2"] = "2"
     outcome: CampaignOutcome
     campaign_id: str = Field(min_length=1)
+    policy: ResearchCampaignPolicy = ADAPTIVE_RESEARCH_POLICY
     windows: CampaignWindows
-    theses: tuple[CandidateThesis, ...] = ()
-    strategy_families: tuple[StrategyFamilySpec, ...] = ()
+    thesis_records: tuple[ThesisArtifactRecord, ...] = ()
+    strategy_records: tuple[ThesisStrategyRecord, ...] = ()
     discovery: DiscoveryResult | None = None
     selection: StrategySelection | None = None
-    finalists: tuple[ValidationCandidate, ...] = Field(max_length=2, default=())
-    validations: tuple[FinalistValidationResult, ...] = Field(max_length=2, default=())
+    validation_candidates: tuple[ValidationCandidate, ...] = Field(max_length=2, default=())
+    candidate_validations: tuple[CandidateValidationResult, ...] = Field(max_length=2, default=())
     limitations: tuple[str, ...] = ()
 
     @field_validator("campaign_id")
@@ -1072,64 +1163,66 @@ class ResearchCampaignResult(FrozenResearchModel):
 
     @model_validator(mode="after")
     def campaign_references_must_be_consistent(self) -> ResearchCampaignResult:
-        finalist_ids = [
-            finalist.hypothesis.hypothesis_id for finalist in self.finalists
+        candidate_ids = [
+            candidate.hypothesis.hypothesis_id for candidate in self.validation_candidates
         ]
-        if len(finalist_ids) != len(set(finalist_ids)):
-            raise ValueError("finalist hypothesis IDs must be unique")
-        validation_ids = [validation.hypothesis_id for validation in self.validations]
+        if len(candidate_ids) != len(set(candidate_ids)):
+            raise ValueError("validation candidate hypothesis IDs must be unique")
+        validation_ids = [validation.hypothesis_id for validation in self.candidate_validations]
         if len(validation_ids) != len(set(validation_ids)):
             raise ValueError("validation hypothesis IDs must be unique")
-        if set(validation_ids) - set(finalist_ids):
-            raise ValueError("every validation result must belong to a finalist")
-        finalists_by_id = {
-            finalist.hypothesis.hypothesis_id: finalist for finalist in self.finalists
+        if set(validation_ids) - set(candidate_ids):
+            raise ValueError("every validation result must belong to a validation candidate")
+        candidates_by_id = {
+            candidate.hypothesis.hypothesis_id: candidate for candidate in self.validation_candidates
         }
         validations_by_id = {
-            validation.hypothesis_id: validation for validation in self.validations
+            validation.hypothesis_id: validation
+            for validation in self.candidate_validations
         }
         for hypothesis_id, validation in validations_by_id.items():
             if validation.result.experiment.hypothesis_id != hypothesis_id:
                 raise ValueError(
-                    "validation result hypothesis_id must match its finalist"
+                    "validation result hypothesis_id must match its candidate"
                 )
 
         if self.selection is None:
-            if self.finalists or self.validations:
+            if self.validation_candidates or self.candidate_validations:
                 raise ValueError(
-                    "finalists and validations require a strategy selection"
+                    "validation candidates and results require a strategy selection"
                 )
         else:
             selected_ids = tuple(
                 item.candidate_id for item in self.selection.selections
             )
-            if tuple(finalist_ids) != selected_ids:
+            if tuple(candidate_ids) != selected_ids:
                 raise ValueError(
-                    "finalists must exactly match the ordered strategy selection"
+                    "validation candidates must exactly match the ordered strategy selection"
                 )
             if tuple(validation_ids) != selected_ids:
                 raise ValueError(
-                    "every ordered finalist requires one validation result"
+                    "every ordered validation candidate requires one validation result"
                 )
-            for hypothesis_id, finalist in finalists_by_id.items():
+            for hypothesis_id, candidate in candidates_by_id.items():
                 if (
-                    finalist.discovery_lineage.selected_candidate_id != hypothesis_id
-                    or finalist.discovery_lineage.campaign_id != self.campaign_id
+                    candidate.discovery_lineage.selected_candidate_id != hypothesis_id
+                    or candidate.discovery_lineage.campaign_id != self.campaign_id
                 ):
                     raise ValueError(
-                        "finalist lineage must match its campaign and baseline"
+                        "validation candidate lineage must match its campaign and baseline"
                     )
 
         if self.outcome is CampaignOutcome.COMPLETED:
-            if not self.validations:
-                raise ValueError("a completed campaign requires finalist validations")
+            if not self.candidate_validations:
+                raise ValueError("a completed campaign requires candidate validations")
             if self.selection is None:
                 raise ValueError("a completed campaign requires a strategy selection")
         return self
+
 
 
 # Resolve the only forward import after ValidationRunResult has imported its
 # validation dependencies.  This keeps research models importable on their own.
 from agent_runtime.workflow.validation.results import ValidationRunResult  # noqa: E402
 
-FinalistValidationResult.model_rebuild()
+CandidateValidationResult.model_rebuild()

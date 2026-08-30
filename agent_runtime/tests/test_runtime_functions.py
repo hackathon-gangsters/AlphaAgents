@@ -7,6 +7,7 @@ is covered by ``test_runtime_sandbox_runner.py``.
 from __future__ import annotations
 
 from agent_runtime.inngest_function import agent_workflow as fx
+from agent_runtime.sandbox_runner import SandboxTimeoutError
 from agent_runtime.models import (
     AnalystTextResult,
     JobRecord,
@@ -71,6 +72,21 @@ async def test_execute_job_sandbox_error(monkeypatch):
     saved = await fx.store.get(rec.job_id)
     assert saved.status is JobStatus.FAILED
     assert "kaboom" in saved.error
+
+
+async def test_execute_job_persists_sandbox_timeout_error(monkeypatch):
+    def boom(*args, **kwargs):
+        raise SandboxTimeoutError("sandbox exceeded the 1800-second wall-clock limit")
+
+    monkeypatch.setattr(fx, "run_in_sandbox", boom)
+    rec = await _new_job()
+    out = await fx.execute_job(rec.job_id)
+
+    assert out == {"job_id": rec.job_id, "status": "failed"}
+    saved = await fx.store.get(rec.job_id)
+    assert saved.error == (
+        "SandboxTimeoutError: sandbox exceeded the 1800-second wall-clock limit"
+    )
 
 
 async def test_execute_validation_job_persists_complete_api_payload(monkeypatch):

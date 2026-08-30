@@ -117,7 +117,18 @@ def _family(
         strategy_code=strategy_code,
         warmup_trading_days=30,
         max_positions=2,
-        parameter_sets=(
+        baseline=StrategyParameterSet(
+            parameter_set_id="baseline",
+            parameters={
+                "lookback": ScalarParameter(
+                    value=30,
+                    description="Trailing window.",
+                    unit="trading_days",
+                )
+            },
+            rationale="Evidence-motivated base window.",
+        ),
+        sensitivity_variants=(
             StrategyParameterSet(
                 parameter_set_id="low",
                 parameters={
@@ -128,17 +139,6 @@ def _family(
                     )
                 },
                 rationale="Short neighboring window.",
-            ),
-            StrategyParameterSet(
-                parameter_set_id="base",
-                parameters={
-                    "lookback": ScalarParameter(
-                        value=30,
-                        description="Trailing window.",
-                        unit="trading_days",
-                    )
-                },
-                rationale="Evidence-motivated base window.",
             ),
             StrategyParameterSet(
                 parameter_set_id="high",
@@ -307,9 +307,7 @@ async def test_strategy_researcher_rejects_unavailable_thesis_evidence_before_ag
 
 async def test_strategy_researcher_repairs_incomplete_parameter_sets(monkeypatch):
     invalid = _strategies().model_dump(mode="json")
-    invalid["families"][0]["parameter_sets"] = invalid["families"][0]["parameter_sets"][
-        :-1
-    ]
+    invalid["families"][0].pop("baseline")
     responses = iter([json.dumps(invalid), _strategies().model_dump_json()])
     prompts: list[str] = []
 
@@ -327,7 +325,7 @@ async def test_strategy_researcher_repairs_incomplete_parameter_sets(monkeypatch
     assert result == _strategies()
     assert len(prompts) == 2
     assert "previous final response was invalid" in prompts[1]
-    assert "at least 3 items" in prompts[1]
+    assert "baseline" in prompts[1]
 
 
 async def test_strategy_researcher_repairs_duplicate_source_families(monkeypatch):

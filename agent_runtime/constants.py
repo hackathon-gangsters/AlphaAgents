@@ -80,7 +80,7 @@ ENV_YFINANCE_TIMEOUT = "YFINANCE_TIMEOUT_SECONDS"
 ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS = "VALIDATION_ACQUISITION_MAX_ATTEMPTS"
 
 DEFAULT_WORKFLOW_IMAGE = "k2-workflow:latest"
-DEFAULT_SANDBOX_TIMEOUT_SECONDS = 600
+DEFAULT_SANDBOX_TIMEOUT_SECONDS = 1_800
 DEFAULT_SANDBOX_CONCURRENCY = 3
 # These are adapter/runtime controls, rather than planner-controlled research
 # inputs.  They are forwarded explicitly into each per-job workflow container.

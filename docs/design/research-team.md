@@ -18,11 +18,11 @@ in the [Research Team reliability backlog](research-team-reliability.md). That
 page links every finding to its implementation and tests and should be updated
 as reliability work lands.
 
-The Research Team converts typed analyst evidence into two explicit investment
-theses, two executable strategy families, and up to two frozen validation
-baselines. It uses deterministic discovery experiments to choose a representative
-parameter configuration from each strategy without reusing discovery results as
-validation evidence.
+The Research Team converts typed analyst evidence into up to four explicit
+investment theses, up to four executable strategy families, and up to two frozen
+validation baselines. It is survivor-driven: a defensible thesis or executable
+family continues even when a sibling is rejected, and no stage creates filler to
+meet a quota.
 
 ## Input and Time Boundary
 
@@ -86,9 +86,9 @@ compatibility use the same `JobResultEnvelope` as the other workflows.
 
 | Agent | Responsibility |
 | --- | --- |
-| Thesis Researcher | Produces two falsifiable theses with supporting and conflicting evidence IDs |
-| Strategy Researcher | Produces one executable OHLCV strategy per thesis with low/base/high parameter sets |
-| Strategy Selector | Chooses one eligible configuration per surviving strategy from deterministic discovery evidence |
+| Thesis Researcher | Produces zero to four falsifiable theses with supporting and conflicting evidence IDs |
+| Strategy Researcher | Produces zero to two executable OHLCV families per thesis, subject to a four-family campaign cap |
+| Strategy Selector | Shortlists eligible fixed baselines only when more families survive than the validation budget |
 
 There is no Research Critic, Selection Auditor, parallel Strategy Researcher,
 or model-driven experiment planner. Ordinary workflow code sequences the three
@@ -100,7 +100,7 @@ agents and owns every retry, validation, date, calculation, and state transition
 | --- | --- |
 | Input validator | Resolves evidence IDs and enforces the research cutoff |
 | Strategy preflight | Validates schemas, code, parameters, OHLCV access, dry-runs, and prefix invariance |
-| Discovery specification builder | Freezes dates, six candidates, costs, delay, subperiods, and canonical hashes |
+| Discovery specification builder | Freezes dates, up to twelve baseline/sensitivity candidates, costs, delay, subperiods, and canonical hashes |
 | Discovery runner | Executes all accepted configurations from one older-data snapshot |
 | Eligibility and diagnostics | Calculates fixed gates, stability, execution sensitivity, and evidence paths |
 | Campaign summary | Preserves independent validation verdicts without ranking or selecting a strategy |
@@ -119,13 +119,13 @@ sequenceDiagram
     participant VT as Validation Campaign
 
     C->>TR: Typed ResearchTeamInput at research cutoff
-    TR-->>SR: Two theses with evidence and falsification criteria
-    SR-->>PF: Two strategy families x low/base/high settings
+    TR-->>SR: Zero to four thesis records; accepted theses continue
+    SR-->>PF: Up to four baseline-led strategy families
     alt Deterministic preflight errors
         PF-->>SR: Exact errors for one pre-result repair
         SR-->>PF: Complete repaired strategy result
     end
-    PF->>DR: Frozen discovery specification (up to six candidates)
+    PF->>DR: Frozen discovery specification (up to twelve candidates)
     DR->>DR: Backtest older window, costs, delay, and four subperiods
     DR-->>SS: Eligible candidates + compact diagnostics + evidence paths
     SS->>VC: Up to two ValidationCandidates in family order
@@ -134,22 +134,19 @@ sequenceDiagram
 
 | Stage | Primary input | Output |
 | --- | --- | --- |
-| Thesis Researcher | Full validated `ResearchTeamInput` | Exactly two evidence-cited theses, or structured insufficient evidence |
-| Strategy Researcher | Two theses and their referenced evidence | One strategy family per thesis, each with low/base/high parameter sets |
-| Deterministic preflight | Two strategy families | Valid frozen families, with one bounded pre-result repair if needed |
-| Discovery runner | Frozen candidates and older data window | Baseline, cost, delay, benchmark, and subperiod results for up to six candidates |
+| Thesis Researcher | Full validated `ResearchTeamInput` | Zero to four evidence-cited thesis proposals; accepted theses continue alone |
+| Strategy Researcher | One thesis and its referenced evidence | Zero to two baseline-led strategy families per thesis |
+| Deterministic preflight | One proposed family | A frozen family or rejected record, with one bounded family repair if needed |
+| Discovery runner | Frozen candidates and older data window | Baseline, cost, delay, benchmark, and subperiod results for up to twelve candidates |
 | Eligibility and diagnostics | Complete discovery results | Fixed eligibility failures and citable selection evidence |
-| Strategy Selector | Compact eligible results and diagnostics | One baseline per eligible family, in frozen family order |
+| Strategy Selector | Compact eligible results and diagnostics | All one/two eligible baselines, or exactly two from a larger set |
 | Validation campaign | Up to two `ValidationCandidate` records | Independent validation runs and a deterministic campaign summary |
 
 ## Strategy Construction
 
-Each thesis maps to one distinct strategy family. A family contains one fixed
-signal/entry/exit mechanism and exactly three coherent parameter bundles:
-
-- `low` — the shorter, looser, or less aggressive neighbor;
-- `base` — the evidence-backed default; and
-- `high` — the longer, stricter, or more aggressive neighbor.
+Each family has one fixed signal/entry/exit mechanism, one required `baseline`
+parameter bundle, and zero to two named sensitivity variants. Variants are
+preregistered robustness evidence, not replacement baselines.
 
 All three bundles use identical parameter names. Changing a scalar value stays
 inside the family; changing signal, entry, or exit logic creates a different
@@ -190,10 +187,11 @@ snapshot and the same assumptions:
 - one benchmark; and
 - four consecutive two-year subperiods.
 
-A parameter configuration is eligible only when all required runs complete, it
-has at least 20 completed baseline trades, its 20 bps cost-stress return remains
-positive, and at least three of four subperiod Sharpe ratios are positive. A
-family advances only when at least two of its three configurations are eligible.
+A baseline is eligible only when all required runs complete, it has at least 20
+completed trades, its 20 bps cost-stress return remains positive, and at least
+three of four subperiod Sharpe ratios are positive. A family advances when its
+fixed baseline is eligible; optional variants add robustness diagnostics but are
+never required and can never replace that baseline.
 
 Deterministic diagnostics flag subperiod concentration, neighbor disagreement,
 cost and delay degradation, maximum drawdown, and insufficient activity. The
@@ -238,13 +236,14 @@ investment recommendation.
 
 ## Failure Rules
 
-- Insufficient evidence for two defensible theses stops the campaign.
+- No defensible thesis stops the campaign; one surviving thesis is sufficient.
 - A family that still fails preflight after one repair is rejected without a
   replacement; the other valid family may continue.
 - Candidate execution failures are recorded and do not erase successful trials.
-- Fewer than two eligible families yields fewer than two validation baselines; gates are
-  never relaxed to fill a quota.
-- No eligible family skips validation and sets outcome `NO_ELIGIBLE_FINALISTS`.
+- One or two eligible families advance automatically; more than two are
+  shortlisted to the two-candidate budget using the Selector with a deterministic
+  stability-first fallback. Gates are never relaxed to fill a quota.
+- No eligible family skips validation and sets outcome `NO_ELIGIBLE_STRATEGIES`.
 - Validation verdicts, including `NOT_SUPPORTED` and `INSUFFICIENT_EVIDENCE`,
   remain independent research conclusions and do not prevent campaign completion.
 
@@ -256,8 +255,9 @@ investment recommendation.
 | --- | --- |
 | `COMPLETED` | Every selected baseline completed validation; inspect each independent verdict in the summary |
 | `INSUFFICIENT_RESEARCH_EVIDENCE` | Thesis research or deterministic strategy preflight could not produce a usable family |
+| `NO_EXECUTABLE_STRATEGIES` | At least one thesis survived, but no strategy family passed preflight |
 | `DISCOVERY_INSUFFICIENT_EVIDENCE` | The shared discovery snapshot or campaign-level execution could not complete |
-| `NO_ELIGIBLE_FINALISTS` | No family met the fixed discovery eligibility rules |
+| `NO_ELIGIBLE_STRATEGIES` | No fixed baseline met the discovery eligibility rules |
 
 Candidate execution failures remain attached to their own trials. Invalid or
 exhausted model responses fail the runtime job; expected evidence boundaries

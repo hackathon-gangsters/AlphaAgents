@@ -37,7 +37,7 @@ ResearchResultT = TypeVar("ResearchResultT")
 async def run_thesis_researcher(
     research_input: ResearchTeamInput,
 ) -> ThesisResearchResult:
-    """Produce two evidence-bound theses, or structured insufficient evidence.
+    """Produce up to four evidence-bound theses, or structured insufficient evidence.
 
     ``ResearchTeamInput`` has already validated that each analyst finding
     resolves to one supplied record.  The response validator repeats the
@@ -77,7 +77,7 @@ async def run_strategy_researcher(
     preflight_errors: tuple[str, ...] = (),
     previous_result: StrategyResearchResult | None = None,
 ) -> StrategyResearchResult:
-    """Translate two completed theses into one OHLCV family per thesis.
+    """Translate one completed thesis into zero to two OHLCV families.
 
     Only evidence explicitly cited by the theses enters the prompt.  This keeps
     the strategy-design input compact and prevents a model from treating an
@@ -193,17 +193,10 @@ def _validate_strategy_result(
     that can be established without acquiring market data or executing code.
     """
     received_thesis_ids = frozenset(family.thesis_id for family in result.families)
-    if received_thesis_ids != thesis_ids:
-        missing = sorted(thesis_ids - received_thesis_ids)
-        unexpected = sorted(received_thesis_ids - thesis_ids)
-        details: list[str] = []
-        if missing:
-            details.append("missing thesis IDs: " + ", ".join(missing))
-        if unexpected:
-            details.append("unknown thesis IDs: " + ", ".join(unexpected))
+    unexpected = sorted(received_thesis_ids - thesis_ids)
+    if unexpected:
         raise ValueError(
-            "strategy result must contain exactly one family for each completed "
-            "thesis (" + "; ".join(details) + ")"
+            "strategy result contains unknown thesis IDs: " + ", ".join(unexpected)
         )
 
     supplied_hashes = [

@@ -75,14 +75,19 @@ def _family(
             strategy_code=strategy_code,
             warmup_trading_days=20,
             max_positions=2,
-            parameter_sets=tuple(
+            baseline=StrategyParameterSet(
+                parameter_set_id="baseline",
+                parameters=_parameter(20),
+                rationale="Synthetic baseline setting.",
+            ),
+            sensitivity_variants=tuple(
                 StrategyParameterSet(
                     parameter_set_id=parameter_set_id,
                     parameters=_parameter(value),
                     rationale=f"Synthetic {parameter_set_id} setting.",
                 )
                 for parameter_set_id, value in zip(
-                    ("low", "base", "high"), (10, 20, 30)
+                    ("low", "high"), (10, 30)
                 )
             ),
             limitations=("Synthetic fixture only.",),
@@ -186,7 +191,7 @@ def _discovery(
             max_positions=family.max_positions,
         )
         for family in families
-        for parameter_set in family.parameter_sets
+        for parameter_set in (family.baseline, *family.sensitivity_variants)
     )
     start = date(2020, 1, 1)
     specification = DiscoveryExperimentSpec(
@@ -342,9 +347,9 @@ def test_selector_validation_requires_each_eligible_family_and_registered_paths(
     discovery, _, _ = _discovery()
     prepared = research_selection.add_selection_diagnostics(discovery)
     valid = _selection(
-        "momentum-base",
+        "momentum-baseline",
         "momentum",
-        "diagnostics.momentum-base.positive_subperiod_count",
+        "diagnostics.momentum-baseline.positive_subperiod_count",
     )
 
     assert research_selection.validate_strategy_selection(valid, prepared) == valid
@@ -357,44 +362,31 @@ def test_selector_validation_requires_each_eligible_family_and_registered_paths(
     with pytest.raises(ValueError, match="ineligible configuration"):
         research_selection.validate_strategy_selection(ineligible, prepared)
 
-    unauthorized = _selection("momentum-base", "momentum", "not.registered")
+    unauthorized = _selection("momentum-baseline", "momentum", "not.registered")
     with pytest.raises(ValueError, match="unregistered discovery evidence"):
         research_selection.validate_strategy_selection(unauthorized, prepared)
 
 
-async def test_strategy_selector_repairs_invalid_response_and_uses_tool_free_context(
+async def test_strategy_selector_skips_agent_when_all_eligible_families_fit_budget(
     monkeypatch,
 ):
     discovery, _, _ = _discovery()
-    invalid = _selection(
-        "momentum-high",
-        "momentum",
-        "diagnostics.momentum-high.positive_subperiod_count",
-    ).model_dump(mode="json")
-    valid = _selection(
-        "momentum-base",
-        "momentum",
-        "diagnostics.momentum-base.positive_subperiod_count",
-    ).model_dump_json()
-    responses = iter((json.dumps(invalid), valid))
     prompts: list[str] = []
 
     async def fake_run_agent(config, prompt):
         assert config.custom_tools == ()
         assert config.response_model is StrategySelection
         prompts.append(prompt)
-        return next(responses)
+        raise AssertionError("selector must not run when one eligible family fits")
 
     monkeypatch.setattr(agents, "run_agent", fake_run_agent)
 
     result = await research_selection.run_strategy_selector(discovery)
 
     assert result is not None
-    assert result.selections[0].candidate_id == "momentum-base"
-    assert len(prompts) == 2
-    assert "previous final response was invalid" in prompts[1]
-    assert "strategy_code" not in prompts[0]
-    assert "equity_curve" not in prompts[0]
+    assert result.selections[0].candidate_id == "momentum-baseline"
+    assert result.method.value == "ALL_ELIGIBLE"
+    assert prompts == []
 
 
 async def test_strategy_selector_short_circuits_when_no_family_is_eligible(monkeypatch):
@@ -418,9 +410,9 @@ def test_selected_baseline_builds_frozen_hypothesis_and_executed_variants_only()
     discovery, families, theses = _discovery(first_family_high_completed=True)
     prepared = research_selection.add_selection_diagnostics(discovery)
     selection = _selection(
-        "momentum-base",
+        "momentum-baseline",
         "momentum",
-        "diagnostics.momentum-base.cost_stress_degradation_pct",
+        "diagnostics.momentum-baseline.cost_stress_degradation_pct",
     )
 
     finalists = research_selection.build_validation_candidates(
@@ -432,13 +424,13 @@ def test_selected_baseline_builds_frozen_hypothesis_and_executed_variants_only()
 
     assert len(finalists) == 1
     finalist = finalists[0]
-    assert finalist.hypothesis.hypothesis_id == "momentum-base"
+    assert finalist.hypothesis.hypothesis_id == "momentum-baseline"
     assert finalist.hypothesis.parameters["lookback"].value == 20
     assert tuple(variant.variant_id for variant in finalist.parameter_variants) == (
         "low",
         "high",
     )
-    assert finalist.discovery_lineage.selected_candidate_id == "momentum-base"
+    assert finalist.discovery_lineage.selected_candidate_id == "momentum-baseline"
     assert finalist.discovery_lineage.family_hash == families[0].family_hash
 
     incomplete_discovery, incomplete_families, incomplete_theses = _discovery()
@@ -459,18 +451,18 @@ def test_two_eligible_families_require_two_family_ordered_selections():
     selection = StrategySelection(
         selections=(
             _selection(
-                "momentum-base",
+                "momentum-baseline",
                 "momentum",
-                "diagnostics.momentum-base.positive_subperiod_count",
+                "diagnostics.momentum-baseline.positive_subperiod_count",
             ).selections[0],
             SelectedStrategy(
-                candidate_id="volume-low",
+                    candidate_id="volume-baseline",
                 family_id="volume",
                 reasons=(
                     SelectionReason(
                         text="The second family remains stable in discovery.",
                         evidence_refs=(
-                            "diagnostics.volume-low.positive_subperiod_count",
+                                "diagnostics.volume-baseline.positive_subperiod_count",
                         ),
                     ),
                 ),
@@ -483,8 +475,8 @@ def test_two_eligible_families_require_two_family_ordered_selections():
     )
 
     assert [item.hypothesis.hypothesis_id for item in finalists] == [
-        "momentum-base",
-        "volume-low",
+        "momentum-baseline",
+            "volume-baseline",
     ]
 
 
@@ -493,21 +485,21 @@ def test_two_eligible_families_reject_reordered_selections():
     selection = StrategySelection(
         selections=(
             SelectedStrategy(
-                candidate_id="volume-low",
+                    candidate_id="volume-baseline",
                 family_id="volume",
                 reasons=(
                     SelectionReason(
                         text="The volume family remains stable in discovery.",
                         evidence_refs=(
-                            "diagnostics.volume-low.positive_subperiod_count",
+                                "diagnostics.volume-baseline.positive_subperiod_count",
                         ),
                     ),
                 ),
             ),
             _selection(
-                "momentum-base",
+                "momentum-baseline",
                 "momentum",
-                "diagnostics.momentum-base.positive_subperiod_count",
+                "diagnostics.momentum-baseline.positive_subperiod_count",
             ).selections[0],
         )
     )

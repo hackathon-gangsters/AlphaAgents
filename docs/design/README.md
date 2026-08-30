@@ -5,11 +5,11 @@ Validation workflows are implemented in `agent_runtime/`. The complete typed
 Analyst roster, Evidence Store, and automatic Analyst-to-Research handoff remain
 target architecture. Each team page states its own exact boundary.
 
-The Research Team implementation accepts a direct typed evidence bundle, runs
-one Thesis Researcher and one Strategy Researcher, freezes up to six discovery
-configurations, selects up to two family baselines, and sends them through the
-existing Validation Team. A deterministic campaign summary preserves every
-independent verdict. The
+The Research Team implementation accepts a direct typed evidence bundle, keeps
+up to four defensible theses and four executable families, freezes up to twelve
+discovery configurations, selects up to two fixed family baselines, and sends
+them through the existing Validation Team. A deterministic campaign summary
+preserves every independent verdict. The
 Validation Team also remains directly callable with a `FrozenHypothesis`.
 
 The durable Analyst workflow currently registers market, news/sentiment, and
@@ -37,7 +37,7 @@ route for the boundary you want to exercise:
 
 | Goal | Browser route | What runs |
 | --- | --- | --- |
-| Run a full Research campaign | `http://localhost:3000/admin/research` | Research Team, followed by independent Validation Team runs for up to two selected finalists |
+| Run a full Research campaign | `http://localhost:3000/admin/research` | Adaptive Research Team funnel, followed by independent Validation Team runs for up to two selected validation candidates |
 | Test the competition full flow | `http://localhost:3000/admin/full-flow` | Analyst Team, then the direct Research and Validation campaign in one job; cutoff enforcement is intentionally disabled |
 | Validate one frozen strategy directly | `http://localhost:3000/admin/validation` | Validation Team only |
 | Try the standalone Analyst workflow | `http://localhost:3000/admin/chat` | Implemented analyst orchestration without Research or Validation |
@@ -145,15 +145,15 @@ tool provenance by `evidence_id`, but it is not shown as a separate pipeline hop
 because current Research jobs receive the required dated evidence inside
 `ResearchTeamInput`.
 
-In the Research workflow, the Thesis Researcher produces two theses and a
-single Strategy Researcher produces one OHLCV strategy per thesis with
-low/base/high parameter settings. Deterministic preflight freezes the accepted
-candidates before a shared older-data snapshot is acquired. Discovery code
-tests up to six configurations, applies fixed eligibility and stability
-diagnostics, persists compact run summaries instead of full backtest series, and
-gives compact evidence to the Strategy Selector. The Selector advances at most
-one baseline per strategy; the other settings become preregistered validation
-sensitivity checks rather than replacement baselines. Runtime code derives
+In the Research workflow, the Thesis Researcher can retain one to four theses
+and Strategy Research runs independently per thesis, producing up to four OHLCV
+families. Each family has one baseline plus optional sensitivity variants.
+Deterministic preflight freezes accepted candidates before a shared older-data
+snapshot is acquired. Discovery code tests up to twelve configurations, applies
+fixed eligibility and stability diagnostics, persists compact run summaries
+instead of full backtest series, and gives compact evidence to the Strategy
+Selector only when more eligible families survive than the two-candidate
+validation budget. Runtime code derives
 campaign windows, hashes, eligibility, and the final outcome.
 
 Preflight can return deterministic errors to the same Strategy Researcher once,

@@ -283,10 +283,10 @@ export function ResearchSubmission() {
         <Link to="/admin" className="text-sm text-indigo-400 hover:underline">← All jobs</Link>
         <h1 className="mt-2 text-2xl font-semibold">New Research campaign</h1>
         <p className="mt-2 max-w-3xl text-sm text-zinc-400">
-          Submit dated, evidence-backed analyst input. The runtime forms theses, freezes strategy families, runs discovery, and independently validates up to two family baselines.
+          Submit dated, evidence-backed analyst input. The runtime keeps the defensible theses and executable strategy families it finds, runs discovery, and independently validates up to two fixed baselines.
         </p>
         <p className="mt-2 max-w-3xl text-sm text-amber-300/90">
-          A complete campaign requires enough distinct evidence for exactly two falsifiable theses. The populated example includes two supporting observations and one risk observation.
+          A campaign can progress with one defensible thesis; it never manufactures extra ideas simply to fill a quota. The populated example includes two supporting observations and one risk observation.
         </p>
       </header>
 

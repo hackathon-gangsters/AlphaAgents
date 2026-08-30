@@ -164,6 +164,6 @@ NVDA prompt is prefilled and editable, but edits only change the displayed
 question—the sample evidence remains deterministic NVDA fixture data.
 
 Out of scope for this competition slice: backend wiring, Analyst evidence
-redesign, authentication, persistence, multiple finalist visualization,
+redesign, authentication, persistence, multiple validation candidate visualization,
 follow-up chat, workflow editing, interactive graph navigation, and production
 trace-redaction policy.

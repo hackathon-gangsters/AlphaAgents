@@ -71,7 +71,7 @@ coverage as a limitation rather than inventing evidence.
 | Domain analyst | One focused task and its tool results | One `AnalystOutput` |
 | Analyst tool/runtime | Constrained retrieval or calculation request | An `evidence_id` and bounded result for the analyst; complete record and provenance in the Evidence Store |
 | Research Planner after collection | All requested `AnalystOutput` objects | One validated `ResearchTeamInput` |
-| Research Team | `ResearchTeamInput` | Two theses, two strategy families, discovery results, and up to two validation finalists |
+| Research Team | `ResearchTeamInput` | Up to four theses, four adaptive strategy families, discovery results, and up to two validation candidates |
 
 ## Tools and Data
 

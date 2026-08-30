@@ -57,11 +57,11 @@ reports, and dated data for every cited evidence ID. The runtime then:
 
 1. derives an eight-year discovery window followed by an untouched four-year
    validation window and rejects evidence beyond the discovery cutoff;
-2. asks tool-free typed Thesis and Strategy Researchers for two theses and one
-   low/base/high strategy family per thesis;
+2. asks tool-free typed Thesis and Strategy Researchers for up to four theses
+   and up to four baseline-led strategy families without filling unused slots;
 3. statically validates and dry-runs every strategy configuration, with one
    bounded pre-discovery repair;
-4. runs up to six candidates from one discovery snapshot with fixed baseline,
+4. runs up to twelve candidates from one discovery snapshot with fixed baseline,
    cost, delay, benchmark, and subperiod experiments;
 5. computes deterministic eligibility and diagnostics, then lets a tool-free
    Strategy Selector choose at most one eligible configuration per family;
@@ -137,6 +137,6 @@ Vite development or `http://localhost:3000/admin` in the full Docker stack.
 The frontend exposes Analyst jobs, a direct Validation form, a Research campaign
 form, typed result inspectors, and shared traces. The Research form validates
 dated analyst reports and evidence before submitting the runtime-owned campaign
-request. Its result view shows campaign stages, discovery diagnostics, finalist
+request. Its result view shows campaign stages, discovery diagnostics, validation-candidate
 selection, and nested Validation reports. Compiled evidence views remain labeled
 JSON rather than chart, metric-card, and table renderers.

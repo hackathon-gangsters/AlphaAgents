@@ -36,7 +36,7 @@ A reliable campaign should satisfy all of these properties:
 | `RT-R06` | P1 | Research evidence dates and provenance are caller assertions | Revised or future-known data can cross the cutoff |
 | `RT-R07` | P1 | Raw market snapshots and durable audit artifacts are not retained | Exact replay is impossible and results expire |
 | `RT-R08` | P1 | Market-data coverage validation is too weak | Partial histories and gaps make trials incomparable |
-| `RT-R09` | P1 | Model artifacts and repairs have large failure domains | One malformed item invalidates or changes valid siblings |
+| `RT-R09` | Resolved | Adaptive item isolation | Valid siblings survive a rejected thesis or family |
 | `RT-R10` | P1 | Selection and verdict agents are hard availability dependencies | Completed deterministic evidence can still become a failed job |
 | `RT-R11` | P2 | Inputs, universes, prompts, and result transport are insufficiently bounded | Oversized jobs fail at container, model, memory, or transport boundaries |
 | `RT-R12` | P2 | Campaign identity mixes deterministic input identity with nondeterministic runs | Different campaigns can share IDs and run namespaces |
@@ -48,14 +48,14 @@ A reliable campaign should satisfy all of these properties:
 ### RT-R01 — No durable stage checkpoints
 
 **Failure scenario:** thesis, strategy, discovery, selection, or the first
-finalist completes, then a later stage crashes or times out.
+validation candidate completes, then a later stage crashes or times out.
 
 **Current behavior:** all stage artifacts remain inside one sandbox process. The
 child emits one result only after the entire workflow returns. Validation results
-are accumulated in a local list, and an exception from any finalist is re-raised.
-The campaign model requires every selected finalist to have a validation result,
-so it cannot serialize partial progress. A failure while validating finalist B
-therefore discards the completed result for finalist A.
+are accumulated in a local list, and an exception from any validation candidate is re-raised.
+The campaign model requires every selected validation candidate to have a validation result,
+so it cannot serialize partial progress. A failure while validating validation candidate B
+therefore discards the completed result for validation candidate A.
 
 **Code context:**
 
@@ -64,22 +64,22 @@ therefore discards the completed result for finalist A.
 - [`workflow_runner.main()`](../../agent_runtime/workflow_runner.py#L22-L33)
   emits only one final base64 result and has no job-store access.
 - [`run_validation_campaign()`](../../agent_runtime/workflow/research/results.py#L38-L121)
-  stores completed finalists only in a local list and re-raises failures.
+  stores completed validation candidates only in a local list and re-raises failures.
 - [`ResearchCampaignResult.campaign_references_must_be_consistent()`](../../agent_runtime/workflow/research/models.py#L1073-L1128)
   rejects a selection with missing validation records.
 - Existing sequential-success coverage is in
   [`test_research_campaign.py`](../../agent_runtime/tests/test_research_campaign.py#L149-L219);
-  it does not exercise recovery after finalist B fails.
+  it does not exercise recovery after validation candidate B fails.
 
 **Required direction:** make thesis, strategy/preflight, discovery, selection,
-and each finalist validation separate durable, idempotent steps. Persist each
+and each validation candidate validation separate durable, idempotent steps. Persist each
 immutable artifact before launching its consumer. Represent execution status
 separately from research outcome, and allow a campaign to retain completed
-finalists while another is retrying or terminally failed.
+validation candidates while another is retrying or terminally failed.
 
 **Done when:** killing the worker after any stage and restarting it resumes from
 the last persisted artifact without rerunning completed model calls, market-data
-experiments, or finalist validations.
+experiments, or validation candidate validations.
 
 ### RT-R02 — Inngest retries do not cover normal workflow failures
 
@@ -113,13 +113,14 @@ consistent job state and attempt history.
 ### RT-R03 — Global timeout and stage retry budgets conflict
 
 **Failure scenario:** model calls are slow or consume their repair/fallback
-budgets, especially for two sequential finalists.
+budgets, especially for two sequential validation candidates.
 
-**Current behavior:** the sandbox has a 600-second wall-clock timeout. Research
-can make two attempts for Thesis, Strategy, and Selector, plus another Strategy
-repair call with its own response-repair budget. Each finalist can make two
+**Current behavior:** the sandbox has a 1,800-second wall-clock timeout. This is
+an operational mitigation for observed provider latency, not a derived maximum
+deadline. Research can make two attempts for Thesis, Strategy, and Selector, plus another Strategy
+repair call with its own response-repair budget. Each validation candidate can make two
 primary attempts and a tool-free fallback for its concurrent investigators,
-followed by two verdict attempts. The two finalists run sequentially. For the
+followed by two verdict attempts. The two validation candidates run sequentially. For the
 OpenAI-compatible backend, a single model request has a 60-second timeout and
 SDK retries of its own. The allowed stage path can therefore exceed the global
 container deadline before data acquisition and deterministic execution are
@@ -128,7 +129,7 @@ adapter.
 
 **Code context:**
 
-- The 600-second default is
+- The 1,800-second default is
   [`DEFAULT_SANDBOX_TIMEOUT_SECONDS`](../../agent_runtime/constants.py#L74-L88)
   and is enforced by
   [`run_in_sandbox()`](../../agent_runtime/sandbox_runner.py#L92-L109).
@@ -138,7 +139,7 @@ adapter.
   [`OpenAIBackend.__init__()`](../../agent_runtime/workflow/backends/openai_backend.py#L98-L108).
 - Investigator fallback is in
   [`_run_tool_free_investigator_fallback()`](../../agent_runtime/workflow/validation/team.py#L476-L537).
-- Finalists are sequential in
+- Validation candidates are sequential in
   [`run_validation_campaign()`](../../agent_runtime/workflow/research/results.py#L87-L121).
 
 **Required direction:** assign explicit deadlines to each stage, derive the job
@@ -314,12 +315,18 @@ depends on a universe rather than a fixed symbol list.
 reason or enter every comparison through a documented, deterministic alignment
 policy.
 
-### RT-R09 — Model artifacts and repairs have broad failure domains
+### RT-R09 — Model artifacts and repairs have broad failure domains — resolved
 
-**Failure scenario:** one of two theses/families is malformed, or a repair of one
+**Resolution (2026-08-30):** the adaptive-v1 pipeline retains ordered thesis
+and family status records, runs strategy research per thesis, preflights one
+family at a time, and never includes accepted siblings in an item repair. A
+single accepted thesis/family can now progress. Provider and transport failures
+remain separately classified operational failures.
+
+**Historical failure scenario:** one of two theses/families is malformed, or a repair of one
 invalid family unintentionally changes a valid family.
 
-**Current behavior:** the Thesis Researcher must return exactly two theses in one
+**Previous behavior:** the Thesis Researcher had to return exactly two theses in one
 object, and the Strategy Researcher must return exactly two families in one
 object. Schema or reference failure in one item invalidates the complete
 response. Preflight asks for a complete replacement Strategy result and freezes
@@ -341,15 +348,20 @@ thesis from progressing.
   [`test_research_preflight.py`](../../agent_runtime/tests/test_research_preflight.py#L321-L440)
   but do not require valid siblings to remain byte-identical.
 
-**Required direction:** give each thesis and family its own typed artifact and
+**Implemented direction:** each thesis and family now has its own typed artifact and
 status. Repair only the invalid item, or deterministically merge repaired items
 with unchanged accepted siblings. Allow one defensible thesis/family to proceed
 without asking a model to synthesize filler.
 
-**Done when:** a malformed family can exhaust its repair budget while the valid
+**Completed:** a malformed family can exhaust its repair budget while the valid
 family proceeds unchanged and its hash is identical before and after the repair.
 
 ### RT-R10 — Model-only selection and verdict are hard dependencies
+
+**Partial resolution (2026-08-30):** Research selection is now automatic when
+one or two baselines are eligible and uses a persisted deterministic fallback
+when the Selector is unavailable or invalid. Validation investigator and
+verdict availability/recovery remain open work.
 
 **Failure scenario:** the Selector or Verdict agent is unavailable or repeatedly
 returns an invalid evidence reference after deterministic experiments have
@@ -358,7 +370,7 @@ completed.
 **Current behavior:** eligibility and diagnostics are deterministic, but an
 agent is still required to choose one candidate per eligible family. Exhausted
 Selector repair fails the job. Validation investigators have a tool-free
-fallback, but `asyncio.gather()` still aborts the finalist if one investigator
+fallback, but `asyncio.gather()` still aborts the validation candidate if one investigator
 exhausts that fallback. Verdict synthesis has response repair but no
 deterministic fallback, so its failure discards the completed experiment and
 reports at the campaign boundary.
@@ -494,7 +506,7 @@ duplicates execution, overruns its deadline, or hangs at a process boundary.
 experiment, selection, transport, and report unit coverage. On 2026-08-30 it
 reported `234 passed, 1 skipped`. It does not currently prove a successful full
 Research campaign through the real sandbox boundary, checkpoint recovery,
-second-finalist failure retention, duplicate event handling, job leases, global
+second-validation candidate failure retention, duplicate event handling, job leases, global
 deadline compatibility, large-payload admission, or safe concurrent process
 startup. The network smoke test is optional/skipped offline.
 
@@ -524,14 +536,14 @@ external integration drift.
 ## Recommended Delivery Order
 
 1. Implement durable artifacts and resumable stages (`RT-R01`), including one
-   step per finalist.
+   step per validation candidate.
 2. Add idempotency, leases, legal state transitions, and real retry semantics
    (`RT-R02`, `RT-R05`).
 3. Reconcile deadlines and replace the unsafe process boundary (`RT-R03`,
    `RT-R04`).
 4. Persist trusted evidence and market snapshots with explicit coverage policy
    (`RT-R06`, `RT-R07`, `RT-R08`).
-5. Reduce model failure domains and hard dependencies (`RT-R09`, `RT-R10`).
+5. Finish the remaining model-availability recovery work (`RT-R10`).
 6. Add admission limits, unambiguous identities, and structured stage attempts
    (`RT-R11`, `RT-R12`, `RT-R13`).
 7. Gate each delivery slice with the recovery and chaos matrix (`RT-R14`).
@@ -548,11 +560,11 @@ Campaign execution
 Research result, when supported by retained artifacts
     INSUFFICIENT_RESEARCH_EVIDENCE
     DISCOVERY_INSUFFICIENT_EVIDENCE
-    NO_ELIGIBLE_FINALISTS
-    independent finalist verdicts
+    NO_ELIGIBLE_STRATEGIES
+    independent validation-candidate verdicts
 ```
 
-Each selected finalist should likewise have its own execution state and optional
+Each selected validation candidate should likewise have its own execution state and optional
 validation result. This permits completed evidence to survive while a sibling is
 retrying, without confusing operational failure with a scientific verdict.
 

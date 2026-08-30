@@ -89,7 +89,18 @@ def _family(
         strategy_code=strategy_code,
         warmup_trading_days=30,
         max_positions=2,
-        parameter_sets=(
+        baseline=StrategyParameterSet(
+            parameter_set_id="baseline",
+            parameters={
+                "lookback": ScalarParameter(
+                    value=30,
+                    description="Base trailing window.",
+                    unit="trading_days",
+                )
+            },
+            rationale="Evidence-motivated setting.",
+        ),
+        sensitivity_variants=(
             StrategyParameterSet(
                 parameter_set_id="low",
                 parameters={
@@ -100,17 +111,6 @@ def _family(
                     )
                 },
                 rationale="Short neighboring setting.",
-            ),
-            StrategyParameterSet(
-                parameter_set_id="base",
-                parameters={
-                    "lookback": ScalarParameter(
-                        value=30,
-                        description="Base trailing window.",
-                        unit="trading_days",
-                    )
-                },
-                rationale="Evidence-motivated setting.",
             ),
             StrategyParameterSet(
                 parameter_set_id="high",

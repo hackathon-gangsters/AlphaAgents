@@ -61,7 +61,7 @@ The runtime reads these principal settings from `.env` and Compose:
 | `INNGEST_BASE_URL` | Inngest server address | `http://localhost:8288` |
 | `WORKFLOW_IMAGE` | Per-job Docker image | `k2-workflow:latest` |
 | `WORKFLOW_NETWORK` | Network attached to sandbox containers | unset outside Compose |
-| `SANDBOX_TIMEOUT_SECONDS` | Per-job wall-clock limit | `600` |
+| `SANDBOX_TIMEOUT_SECONDS` | Per-job wall-clock limit | `1800` |
 | `SANDBOX_CONCURRENCY` | Maximum concurrent workflow jobs | `3` |
 | `YFINANCE_TIMEOUT_SECONDS` | Timeout passed to each Yahoo Finance download | `20` |
 | `VALIDATION_ACQUISITION_MAX_ATTEMPTS` | Initial Yahoo request plus bounded retry budget | `3` |
@@ -133,7 +133,7 @@ For a Research campaign, submit a `JobSpec` with
 `workflow_kind="research"` and a matching `research_request`. The request must
 contain dated evidence that does not exceed the runtime-derived discovery
 cutoff. A successful `research_campaign` result contains compact discovery
-artifacts and complete finalist Validation reports. The full stack exposes the
+artifacts and complete validation candidate Validation reports. The full stack exposes the
 submission form at `http://localhost:3000/admin/research`; its job detail view
 renders the campaign while retaining the shared trace and canonical JSON. See
 the [Research Team guide](../design/research-team.md) for the contract and lifecycle.

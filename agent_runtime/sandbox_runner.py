@@ -6,9 +6,11 @@ import base64
 import json
 import logging
 import os
+import time
 from typing import Any
 
 import docker
+from requests.exceptions import ChunkedEncodingError, ReadTimeout
 
 from agent_runtime.config import (
     AGENT_BACKEND,
@@ -34,6 +36,12 @@ from agent_runtime.constants import (
 from agent_runtime.models import JobResultEnvelope, JobSpec
 
 logger = logging.getLogger(__name__)
+
+_TIMEOUT_CLASSIFICATION_GRACE_SECONDS = 1.0
+
+
+class SandboxTimeoutError(TimeoutError):
+    """The sandbox exceeded its configured wall-clock deadline."""
 
 
 def run_in_sandbox(
@@ -91,7 +99,7 @@ def run_in_sandbox(
 
     container = client.containers.run(**run_kwargs)
     try:
-        outcome = container.wait(timeout=SANDBOX_TIMEOUT_SECONDS)
+        outcome = _wait_for_sandbox(container)
         status_code = (
             outcome.get("StatusCode", 1) if isinstance(outcome, dict) else int(outcome)
         )
@@ -107,6 +115,27 @@ def run_in_sandbox(
             container.remove(force=True)
         except Exception:  # noqa: BLE001 - best-effort cleanup
             logger.warning("Failed to remove sandbox container for job %s", job_id)
+
+
+def _wait_for_sandbox(container: Any) -> Any:
+    """Wait for the sandbox, preserving timeout semantics across Docker proxies."""
+    started_at = time.monotonic()
+    try:
+        return container.wait(timeout=SANDBOX_TIMEOUT_SECONDS)
+    except (ReadTimeout, ChunkedEncodingError) as exc:
+        elapsed_seconds = time.monotonic() - started_at
+        timeout_threshold = max(
+            0.0, SANDBOX_TIMEOUT_SECONDS - _TIMEOUT_CLASSIFICATION_GRACE_SECONDS
+        )
+        if elapsed_seconds >= timeout_threshold:
+            raise SandboxTimeoutError(
+                "sandbox exceeded the "
+                f"{SANDBOX_TIMEOUT_SECONDS}-second wall-clock limit"
+            ) from exc
+        raise RuntimeError(
+            "sandbox wait transport failed before the wall-clock limit "
+            f"after {elapsed_seconds:.1f} seconds: {type(exc).__name__}: {exc}"
+        ) from exc
 
 
 def _gcp_credentials_mount(
