@@ -10,9 +10,13 @@ set -eu
 # Caddy gate in front of runtime-api).
 : "${RUNTIME_SECRET:=}"
 
-export BACKEND_URL RUNTIME_URL RUNTIME_SECRET
+# Derive the upstream host (strip scheme + any path) for the proxy Host header.
+BACKEND_HOST=$(printf '%s' "$BACKEND_URL" | sed -E 's#^[a-zA-Z]+://##; s#/.*$##')
+RUNTIME_HOST=$(printf '%s' "$RUNTIME_URL" | sed -E 's#^[a-zA-Z]+://##; s#/.*$##')
 
-envsubst '${BACKEND_URL} ${RUNTIME_URL} ${RUNTIME_SECRET}' \
+export BACKEND_URL RUNTIME_URL RUNTIME_SECRET BACKEND_HOST RUNTIME_HOST
+
+envsubst '${BACKEND_URL} ${RUNTIME_URL} ${RUNTIME_SECRET} ${BACKEND_HOST} ${RUNTIME_HOST}' \
   < /etc/nginx/nginx.conf.template \
   > /etc/nginx/conf.d/default.conf
 
