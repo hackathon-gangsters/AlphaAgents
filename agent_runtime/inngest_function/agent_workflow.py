@@ -17,7 +17,6 @@ import logging
 
 import inngest
 
-from agent_runtime import trace as trace_mod
 from agent_runtime.api import deps
 from agent_runtime.api.deps import backend
 from agent_runtime.config import SANDBOX_CONCURRENCY, worker_secrets
@@ -71,7 +70,7 @@ async def execute_job(job_id: str, run_id: str = "") -> dict:
 
     # Close any open SSE trace streams for this job (best-effort).
     try:
-        await trace_mod.append_event(deps.trace_redis, job_id, TraceEvent(kind="done"))
+        await deps.trace_store().append_event(job_id, TraceEvent(kind="done"))
     except Exception as exc:  # noqa: BLE001 - never fail the job on trace bookkeeping
         logger.warning("failed to emit 'done' trace event for job %s: %s", job_id, exc)
 
