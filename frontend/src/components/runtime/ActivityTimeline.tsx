@@ -221,18 +221,19 @@ function activityItems(agent: WorkflowAgent): ActivityItem[] {
   return [...lifecycle, ...tools, ...outputs].sort((left, right) => left.timestamp - right.timestamp)
 }
 
-function activitySummary(items: ActivityItem[], running: boolean): string {
+function activitySummary(items: ActivityItem[], agent: WorkflowAgent): string {
+  if (agent.team === 'research') return 'Research process'
   if (items.length === 0) return 'Waiting for activity'
 
   const hasTools = items.some((item) => item.kind === 'tool')
   const hasOutput = items.some((item) => item.kind === 'output' || item.kind === 'event' && item.activity.kind === 'text')
   const parts = [
-    hasTools ? running ? 'Running tools' : 'Ran tools' : null,
-    hasOutput ? running ? 'Generating output' : 'Generated output' : null,
+    hasTools ? agent.status === 'running' ? 'Running tools' : 'Ran tools' : null,
+    hasOutput ? agent.status === 'running' ? 'Generating output' : 'Generated output' : null,
   ].filter((part): part is string => Boolean(part))
 
   if (parts.length > 0) return parts.join(', ')
-  return running ? 'Coordinating work' : 'Coordinated work'
+  return agent.status === 'running' ? 'Coordinating work' : 'Coordinated work'
 }
 
 export function ActivityTimeline({ agent }: { agent: WorkflowAgent }) {
@@ -252,7 +253,7 @@ export function ActivityTimeline({ agent }: { agent: WorkflowAgent }) {
       >
         <div className="flex items-center gap-2.5">
           <ActivityIcon kind="workflow_stage" />
-          <span className="text-sm font-medium text-content-secondary">{activitySummary(items, isRunning)}</span>
+          <span className="text-sm font-medium text-content-secondary">{activitySummary(items, agent)}</span>
         </div>
         <DisclosureChevron flush expanded={open} />
       </button>

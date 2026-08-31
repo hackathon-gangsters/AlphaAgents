@@ -252,6 +252,14 @@ function Chevron({ direction }: { direction: 'previous' | 'next' }) {
   )
 }
 
+function EvidenceIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className="size-3" aria-hidden="true">
+      <path d="M5.25 8.75 3.9 10.1a2.15 2.15 0 0 0 3.04 3.04l1.72-1.72M10.75 7.25l1.35-1.35a2.15 2.15 0 0 0-3.04-3.04L7.34 4.58M5.9 10.1l4.2-4.2" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function EvidenceDetail({ item }: { item: ClaimEvidenceItem }) {
   const relationship = relationshipLabel(item.relationship)
   const label = sourceLabel(item.data, item.sourceHint ?? sourceHintForReference(item.reference))
@@ -481,9 +489,9 @@ function EvidenceChip({ evidence }: { evidence: ClaimEvidenceItem[] }) {
           setPinned(true)
           window.dispatchEvent(new CustomEvent(EVIDENCE_POPOVER_OPEN_EVENT, { detail: popoverId }))
         }}
-        className="ml-1 inline-flex items-center gap-1 rounded-md bg-surface-subtle px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium text-content-secondary transition hover:bg-primary-soft hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="ml-1 inline-flex items-center gap-1 align-middle text-[11px] font-medium text-content-muted underline decoration-border-strong decoration-dotted underline-offset-2 transition hover:text-primary hover:decoration-primary focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
-        {unavailable ? <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" /> : null}
+        {unavailable ? <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" /> : <EvidenceIcon />}
         <span>{label}</span>
         {unavailable ? <span className="sr-only">Evidence unavailable</span> : null}
       </button>
