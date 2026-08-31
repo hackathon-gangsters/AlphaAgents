@@ -52,9 +52,6 @@ function ResultView({ result }: { result: JobResultEnvelope }) {
                   {report.findings.map((finding) => <li key={finding.evidence_id}>{finding.claim}</li>)}
                 </ul>
               )}
-              {report.limitations.length > 0 && (
-                <p className="mt-2 text-zinc-500">{report.limitations.join(' ')}</p>
-              )}
             </article>
           ))}
         </div>

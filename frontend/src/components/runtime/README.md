@@ -56,7 +56,8 @@ zoom, or the persistent map controls to zoom and fit the graph to width.
 
 The five standard Analyst specialists are always present in the workflow view.
 Their lifecycle events update those nodes, while unselected specialists remain
-visible as skipped; unknown future specialists can still be added dynamically.
+visible as skipped and do not connect onward to the Analyst handoff; unknown
+future specialists can still be added dynamically.
 Structured Analyst JSON text is attached by the payload's `analyst` identifier
 (including the `market_research` compatibility alias), so concurrent Analyst
 completion does not depend on whichever stage happened to be active last.

@@ -223,7 +223,7 @@ function Fanout({
                   <Route
                     key={`converge-${agent.id}`}
                     d={convergeRouteForIndex(index)}
-                    status={convergeStatus}
+                    status={agent.status === 'skipped' ? 'skipped' : convergeStatus}
                   />
                 ))}
               </svg>

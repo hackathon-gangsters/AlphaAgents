@@ -19,7 +19,7 @@ function formatDuration(seconds?: number): string {
 
 function summary(agent: WorkflowAgent): string {
   if (agent.summary) return agent.summary.replace(/\s+/g, ' ').trim()
-  if (agent.status === 'running') return 'Activity in progress.'
+  if (agent.status === 'running') return 'Working on this stage…'
   if (agent.status === 'pending') return 'Waiting to start.'
   if (agent.status === 'skipped') return 'Not reached in this campaign.'
   if (agent.status === 'completed' && agent.team === 'analyst') {

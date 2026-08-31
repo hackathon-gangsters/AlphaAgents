@@ -1,8 +1,8 @@
 import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
-  type WheelEvent,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -12,6 +12,8 @@ const MIN_SCALE = 0.65
 const MAX_SCALE = 1.5
 const SCALE_STEP = 0.1
 const MAP_PADDING = 32
+const WHEEL_ZOOM_SENSITIVITY = 0.0025
+const MAX_WHEEL_DELTA = 40
 
 interface WorkflowMapViewportProps {
   graphWidth: number
@@ -35,6 +37,7 @@ export function WorkflowMapViewport({ graphWidth, children }: WorkflowMapViewpor
   const contentRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<DragState | null>(null)
   const initializedRef = useRef(false)
+  const scaleRef = useRef(1)
   const [scale, setScale] = useState(1)
   const [contentHeight, setContentHeight] = useState(1)
   const [viewportWidth, setViewportWidth] = useState(0)
@@ -50,32 +53,57 @@ export function WorkflowMapViewport({ graphWidth, children }: WorkflowMapViewpor
     const viewport = viewportRef.current
     if (!viewport) return
 
+    const previousScale = scaleRef.current
     const normalizedScale = clampScale(nextScale)
-    if (normalizedScale === scale) return
+    if (normalizedScale === previousScale) return
 
     const rect = viewport.getBoundingClientRect()
     const anchorX = clientX === undefined ? viewport.clientWidth / 2 : clientX - rect.left
     const anchorY = clientY === undefined ? viewport.clientHeight / 2 : clientY - rect.top
-    const ratio = normalizedScale / scale
+    const ratio = normalizedScale / previousScale
 
+    scaleRef.current = normalizedScale
     setScale(normalizedScale)
     requestAnimationFrame(() => {
       viewport.scrollLeft = Math.max((viewport.scrollLeft + anchorX) * ratio - anchorX, 0)
       viewport.scrollTop = Math.max((viewport.scrollTop + anchorY) * ratio - anchorY, 0)
     })
-  }, [scale])
+  }, [])
 
   const fitToWidth = useCallback(() => {
     const viewport = viewportRef.current
     if (!viewport) return
 
     const nextScale = fitScale()
+    scaleRef.current = nextScale
     setScale(nextScale)
     requestAnimationFrame(() => {
       viewport.scrollLeft = Math.max((graphWidth * nextScale - viewport.clientWidth) / 2, 0)
       viewport.scrollTop = 0
     })
   }, [fitScale, graphWidth])
+
+  useEffect(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+
+    const onWheel = (event: globalThis.WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return
+
+      event.preventDefault()
+      const pixelDelta = event.deltaMode === globalThis.WheelEvent.DOM_DELTA_LINE
+        ? event.deltaY * 16
+        : event.deltaMode === globalThis.WheelEvent.DOM_DELTA_PAGE
+          ? event.deltaY * viewport.clientHeight
+          : event.deltaY
+      const boundedDelta = Math.max(-MAX_WHEEL_DELTA, Math.min(MAX_WHEEL_DELTA, pixelDelta))
+      const zoomFactor = Math.exp(-boundedDelta * WHEEL_ZOOM_SENSITIVITY)
+      updateScale(scaleRef.current * zoomFactor, event.clientX, event.clientY)
+    }
+
+    viewport.addEventListener('wheel', onWheel, { passive: false })
+    return () => viewport.removeEventListener('wheel', onWheel)
+  }, [updateScale])
 
   useLayoutEffect(() => {
     const content = contentRef.current
@@ -138,12 +166,6 @@ export function WorkflowMapViewport({ graphWidth, children }: WorkflowMapViewpor
     setIsPanning(false)
   }
 
-  const onWheel = (event: WheelEvent<HTMLDivElement>) => {
-    if (!event.ctrlKey && !event.metaKey) return
-    event.preventDefault()
-    updateScale(scale + (event.deltaY < 0 ? SCALE_STEP : -SCALE_STEP), event.clientX, event.clientY)
-  }
-
   const scaledGraphWidth = graphWidth * scale
   const surfaceWidth = Math.max(scaledGraphWidth, viewportWidth)
   const graphOffsetX = Math.max((viewportWidth - scaledGraphWidth) / 2, 0)
@@ -158,7 +180,6 @@ export function WorkflowMapViewport({ graphWidth, children }: WorkflowMapViewpor
         onPointerMove={onPointerMove}
         onPointerUp={endPan}
         onPointerCancel={endPan}
-        onWheel={onWheel}
       >
         <div className="relative" style={{ width: surfaceWidth, height: contentHeight * scale }}>
           <div
