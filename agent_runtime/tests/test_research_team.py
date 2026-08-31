@@ -367,9 +367,15 @@ async def test_direct_agent_lifecycle_is_traced_on_success_and_failure(monkeypat
     monkeypatch.setattr(research_team, "run_agent_with_response_model", fake_success)
 
     await research_team.run_thesis_researcher(_research_input())
-    assert [(event.name, event.text) for event in events] == [
-        ("thesis_researcher", "started"),
-        ("thesis_researcher", "completed"),
+    assert [(event.kind, event.name) for event in events] == [
+        ("workflow_stage", "thesis_researcher"),
+        ("artifact", "thesis_researcher"),
+        ("workflow_stage", "thesis_researcher"),
+    ]
+    artifact = json.loads(events[1].text)
+    assert artifact["kind"] == "thesis_research_result"
+    assert artifact["payload"]["theses"] == [
+        item.model_dump(mode="json") for item in _completed_theses().theses
     ]
 
     async def fake_failure(*args, **kwargs):

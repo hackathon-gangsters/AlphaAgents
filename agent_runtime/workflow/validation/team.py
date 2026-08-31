@@ -332,11 +332,18 @@ async def synthesize_validation_verdict(
         )
 
     await _emit_validation_stage("verdict", status="started")
-    verdict = await run_agent_with_response_model(
-        config,
-        prompt,
-        ValidationVerdict,
-        response_validator=validate_response,
+    with trace_client.actor_scope("verdict"):
+        verdict = await run_agent_with_response_model(
+            config,
+            prompt,
+            ValidationVerdict,
+            response_validator=validate_response,
+        )
+    await trace_client.emit_artifact(
+        "verdict",
+        verdict,
+        artifact_kind="validation_verdict",
+        actor="verdict",
     )
     await _emit_validation_stage("verdict", status="completed")
     return verdict
@@ -348,17 +355,26 @@ async def review_validation_experiment(
     """Return an insufficient verdict or the completed three-review judgment."""
     experiment = context.experiment
     if experiment.status != "completed":
+        verdict = ValidationVerdict(
+            outcome="INSUFFICIENT_EVIDENCE",
+            reasoning="The experiment did not produce complete validation evidence.",
+            limitations=(
+                experiment.failure.message
+                if experiment.failure is not None
+                else "Experiment execution did not complete.",
+            ),
+        )
+        await _emit_validation_stage("verdict", status="started")
+        await trace_client.emit_artifact(
+            "verdict",
+            verdict,
+            artifact_kind="validation_verdict",
+            actor="verdict",
+        )
+        await _emit_validation_stage("verdict", status="completed")
         return ValidationReviewResult(
             experiment=experiment,
-            verdict=ValidationVerdict(
-                outcome="INSUFFICIENT_EVIDENCE",
-                reasoning="The experiment did not produce complete validation evidence.",
-                limitations=(
-                    experiment.failure.message
-                    if experiment.failure is not None
-                    else "Experiment execution did not complete.",
-                ),
-            ),
+            verdict=verdict,
         )
 
     reports = await run_investigator_reviews(context)
@@ -378,6 +394,23 @@ async def run_validation_pipeline(
     experiment_runner: ValidationExperimentRunner | None = None,
 ) -> ValidationReviewResult:
     """Execute the standard spec, then review one frozen hypothesis."""
+    with trace_client.execution_scope(hypothesis.hypothesis_id):
+        return await _run_validation_pipeline(
+            hypothesis,
+            as_of_date=as_of_date,
+            parameter_variants=parameter_variants,
+            experiment_runner=experiment_runner,
+        )
+
+
+async def _run_validation_pipeline(
+    hypothesis: FrozenHypothesis,
+    *,
+    as_of_date: date | None = None,
+    parameter_variants: tuple[ParameterVariantSpec, ...] = (),
+    experiment_runner: ValidationExperimentRunner | None = None,
+) -> ValidationReviewResult:
+    """Run one validation pipeline inside its trace execution scope."""
     effective_as_of_date = as_of_date or date.today()
     context = ValidationTeamContext(experiment_runner=experiment_runner)
     await _emit_validation_stage("specification", status="started")
@@ -392,11 +425,46 @@ async def run_validation_pipeline(
         # wrap the standard builder with its legacy signature.
         spec = build_standard_experiment_spec(hypothesis, effective_as_of_date)
     context.execute_experiment(spec)
+    await trace_client.emit_artifact(
+        "execution",
+        _compact_experiment(context.experiment),
+        artifact_kind="validation_experiment",
+        actor="validation_orchestrator",
+    )
     await _emit_validation_stage(
         "specification", status="completed", text=context.experiment.experiment_id
     )
     await _emit_experiment_stages(context.experiment)
     return await review_validation_experiment(context)
+
+
+def _compact_experiment(experiment: ValidationExperimentResult) -> dict[str, object]:
+    """Return the progress-safe experiment surface without raw time series."""
+    evidence = experiment.evidence
+    return {
+        "experiment_id": experiment.experiment_id,
+        "hypothesis_id": experiment.hypothesis_id,
+        "status": experiment.status,
+        "spec_hash": experiment.spec_hash,
+        "data_snapshot": (
+            experiment.data_snapshot.model_dump(mode="json")
+            if experiment.data_snapshot is not None
+            else None
+        ),
+        "warnings": list(experiment.warnings),
+        "attempt_history": [
+            item.model_dump(mode="json") for item in experiment.attempt_history
+        ],
+        "failure": (
+            experiment.failure.model_dump(mode="json") if experiment.failure else None
+        ),
+        "performance_metrics": (
+            evidence.performance.metrics.model_dump(mode="json") if evidence else None
+        ),
+        "risk_metrics": (
+            evidence.risk.metrics.model_dump(mode="json") if evidence else None
+        ),
+    }
 
 
 async def _run_investigator_review(
@@ -461,6 +529,12 @@ async def _run_investigator_review(
             text=f"error={type(exc).__name__}",
         )
         raise
+    await trace_client.emit_artifact(
+        investigator_name,
+        report,
+        artifact_kind="investigator_report",
+        actor=investigator_name,
+    )
     await _emit_validation_stage(
         investigator_name,
         status="completed",

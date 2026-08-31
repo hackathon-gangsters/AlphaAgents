@@ -13,7 +13,7 @@ interface TraceState {
 const EMPTY_TRACE: TraceEvent[] = []
 
 const eventKey = (event: TraceEvent): string =>
-  `${event.ts}|${event.kind}|${event.actor}|${event.name ?? ''}|${event.text ?? ''}`
+  `${event.ts}|${event.kind}|${event.actor}|${event.execution_id ?? ''}|${event.attempt ?? ''}|${event.name ?? ''}|${event.text ?? ''}`
 
 export function useRuntimeWorkspace(selectedJobId?: string) {
   const queryClient = useQueryClient()

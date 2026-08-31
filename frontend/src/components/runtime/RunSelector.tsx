@@ -22,6 +22,8 @@ interface RunSelectorProps {
   selectedJobId?: string
   onSelect: (jobId: string) => void
   align?: 'left' | 'right'
+  onNewRun?: () => void
+  trigger?: 'label' | 'icon'
 }
 
 function runLabel(job: RuntimeJob, runNumber: number): string {
@@ -29,7 +31,14 @@ function runLabel(job: RuntimeJob, runNumber: number): string {
   return question || `Run ${runNumber}`
 }
 
-export function RunSelector({ jobs, selectedJobId, onSelect, align = 'left' }: RunSelectorProps) {
+export function RunSelector({
+  jobs,
+  selectedJobId,
+  onSelect,
+  align = 'left',
+  onNewRun,
+  trigger = 'label',
+}: RunSelectorProps) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const selectedIndex = jobs.findIndex((job) => job.job_id === selectedJobId)
@@ -44,26 +53,57 @@ export function RunSelector({ jobs, selectedJobId, onSelect, align = 'left' }: R
     return () => document.removeEventListener('mousedown', closeOnOutsideClick)
   }, [])
 
-  if (jobs.length === 0) return null
+  if (jobs.length === 0 && !onNewRun) return null
 
   return (
     <div ref={containerRef} className="relative">
       <Button
         variant="secondary"
-        size="sm"
+        size={trigger === 'icon' ? 'icon' : 'sm'}
         aria-expanded={isOpen}
+        aria-haspopup="menu"
+        aria-label={trigger === 'icon' ? 'Open run menu' : undefined}
         onClick={() => setIsOpen((open) => !open)}
-        className="group max-w-56 justify-between gap-2"
+        className={trigger === 'icon' ? 'shrink-0' : 'group max-w-56 justify-between gap-2'}
       >
-        <span className="truncate">{selectedJob ? `Run ${selectedRunNumber}` : 'Previous runs'}</span>
-        <DisclosureChevron expanded={isOpen} flush />
+        {trigger === 'icon' ? (
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.5">
+            <rect x="2.25" y="2.25" width="4.5" height="4.5" rx="0.75" />
+            <rect x="9.25" y="2.25" width="4.5" height="4.5" rx="0.75" />
+            <rect x="2.25" y="9.25" width="4.5" height="4.5" rx="0.75" />
+            <rect x="9.25" y="9.25" width="4.5" height="4.5" rx="0.75" />
+          </svg>
+        ) : (
+          <>
+            <span className="truncate">{selectedJob ? `Run ${selectedRunNumber}` : 'Previous runs'}</span>
+            <DisclosureChevron expanded={isOpen} flush />
+          </>
+        )}
       </Button>
 
       {isOpen ? (
-        <div className={`absolute top-full z-40 mt-2 w-80 overflow-hidden rounded-xl border border-border bg-surface shadow-popover ${align === 'right' ? 'right-0' : 'left-0'}`}>
-          <div className="border-b border-border px-3 py-2">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-content-muted">Run history</p>
-          </div>
+        <div role="menu" aria-label="Run menu" className={`absolute top-full z-40 mt-2 w-80 overflow-hidden rounded-xl border border-border bg-surface ${align === 'right' ? 'right-0' : 'left-0'}`}>
+          {onNewRun ? (
+            <div className="border-b border-border p-1.5">
+              <Button
+                variant="primary"
+                size="sm"
+                role="menuitem"
+                className="w-full justify-center"
+                onClick={() => {
+                  setIsOpen(false)
+                  onNewRun()
+                }}
+              >
+                New run
+              </Button>
+            </div>
+          ) : null}
+          {jobs.length > 0 ? (
+            <div className="border-b border-border px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-content-muted">Run history</p>
+            </div>
+          ) : null}
           <div className="max-h-80 overflow-y-auto p-1.5">
             {jobs.map((job, index) => {
               const runNumber = jobs.length - index
@@ -71,6 +111,7 @@ export function RunSelector({ jobs, selectedJobId, onSelect, align = 'left' }: R
               <button
                 key={job.job_id}
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   onSelect(job.job_id)
                   setIsOpen(false)

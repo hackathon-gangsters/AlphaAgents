@@ -212,6 +212,45 @@ def test_preflight_accepts_safe_families_and_freezes_hashes(monkeypatch):
     )
 
 
+def test_preflight_canonicalizes_yahoo_symbols_before_freezing():
+    family = _family("momentum", "thesis-momentum").model_copy(
+        update={"universe": ("nvda",), "benchmark": "SPX", "max_positions": 1}
+    )
+
+    report = preflight_strategy_research(
+        StrategyResearchResult(families=(family, _strategies().families[1]))
+    )
+
+    assert report.repair_attempted is False
+    frozen = next(item for item in report.accepted_families if item.family_id == "momentum")
+    assert frozen.universe == ("NVDA",)
+    assert frozen.benchmark == "^GSPC"
+
+
+async def test_runtime_benchmark_binding_overrides_agent_and_repair_output():
+    from agent_runtime.workflow.research import workflow as research_workflow
+
+    initial = _strategies()
+    bound = research_workflow._bind_runtime_benchmark(initial, "SPY")
+    assert {family.benchmark for family in bound.families} == {"SPY"}
+
+    async def model_repair(*args, **kwargs):
+        del args, kwargs
+        return _strategies().model_copy(
+            update={
+                "families": tuple(
+                    family.model_copy(update={"benchmark": "QQQ"})
+                    for family in _strategies().families
+                )
+            }
+        )
+
+    repair = research_workflow._repair_strategy_researcher(model_repair, "SPY")
+    repaired = await repair(_research_input(), _theses(), ("synthetic error",), bound)
+
+    assert {family.benchmark for family in repaired.families} == {"SPY"}
+
+
 def test_preflight_normalizes_only_scalar_parameter_value_accesses():
     result = StrategyResearchResult(
         families=(

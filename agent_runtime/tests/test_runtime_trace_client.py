@@ -70,6 +70,34 @@ async def test_actor_scope_preserves_explicit_trace_actor(monkeypatch):
     assert posted[0]["actor"] == "analyst_orchestrator"
 
 
+async def test_attempt_and_execution_scopes_label_trace_events(monkeypatch):
+    posted: list[dict] = []
+
+    class _Response:
+        status_code = 204
+
+    class _Client:
+        async def post(self, _url, *, content, headers):
+            del headers
+            posted.append(json.loads(content))
+            return _Response()
+
+    monkeypatch.setattr(trace_client, "_COLLECTOR", "http://runtime")
+    monkeypatch.setattr(trace_client, "_JOB_ID", "job-1")
+    monkeypatch.setattr(trace_client, "_client", _Client())
+
+    with (
+        trace_client.actor_scope("thesis_researcher"),
+        trace_client.attempt_scope(2),
+        trace_client.execution_scope("candidate-base"),
+    ):
+        await trace_client.emit(trace_client.TraceEvent(kind="text", text="partial"))
+
+    assert posted[0]["actor"] == "thesis_researcher"
+    assert posted[0]["attempt"] == 2
+    assert posted[0]["execution_id"] == "candidate-base"
+
+
 def test_trace_client_has_no_sdk_import():
     # The neutral client must not pull in any agent SDK.
     import sys

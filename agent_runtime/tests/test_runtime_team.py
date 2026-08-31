@@ -18,7 +18,9 @@ async def test_run_analysis_team_returns_bundle(monkeypatch):
         key = analyst_team.ANALYST_KEYS[spec.name]
         return {
             "analyst": key,
-            "findings": [{"evidence_id": f"{key}_01", "claim": f"{key} claim"}],
+            "findings": [
+                {"evidence_id": f"{key}_01", "claim": f"{key} claim", "data": {"value": 1}},
+            ],
             "limitations": [],
         }
 
@@ -36,6 +38,8 @@ async def test_run_analysis_team_returns_bundle(monkeypatch):
     assert len(result.analyst_reports) == 5
     assert len(result.evidence) == 5  # one finding per analyst
     assert all(e.evidence_id.endswith("_01") for e in result.evidence)
+    # Evidence carries the finding's real data, not a re-wrapped claim string.
+    assert all(e.data == {"value": 1} for e in result.evidence)
 
 
 async def test_run_analysis_team_only_runs_selected_analysts(monkeypatch):

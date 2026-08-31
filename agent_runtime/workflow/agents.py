@@ -13,6 +13,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel, ValidationError
 
 from agent_runtime.workflow.backends import DirectAgentSpec, get_backend
+from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.backends.base import AgentConfigurationError
 
 ResponseModelT = TypeVar("ResponseModelT", bound=BaseModel)
@@ -84,7 +85,8 @@ async def run_agent_with_response_model(
     raw_response = ""
     for attempt in range(max_repairs + 1):
         try:
-            raw_response = await run_agent(config, attempt_prompt)
+            with trace_client.attempt_scope(attempt + 1):
+                raw_response = await run_agent(config, attempt_prompt)
         except AgentConfigurationError:
             raise
         except Exception as exc:  # noqa: BLE001 - an agent invocation boundary.

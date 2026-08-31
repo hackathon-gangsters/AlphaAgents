@@ -8,13 +8,17 @@ family is safe to execute without acquiring any discovery-period market data.
 from __future__ import annotations
 
 import ast
-import re
 from collections.abc import Awaitable, Callable
 
 import numpy as np
 import pandas as pd
 
 from agent_runtime.backtest.sandbox import execute_signal_function, validate_code
+from agent_runtime.backtest.symbols import (
+    YahooSymbolError,
+    resolve_yahoo_symbol,
+    resolve_yahoo_symbols,
+)
 from agent_runtime.models import TraceEvent
 from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.research.models import (
@@ -32,7 +36,6 @@ from agent_runtime.workflow.research.specification import freeze_strategy_family
 from agent_runtime.workflow.research.team import run_strategy_researcher
 
 
-_SYMBOL_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,14}$")
 _SYNTHETIC_ROW_COUNT = 96
 
 StrategyResearcher = Callable[
@@ -159,6 +162,12 @@ async def run_strategy_preflight(
     initial_report = preflight_strategy_research(strategy_result)
     repair_errors = _repair_errors(initial_report)
     if not repair_errors:
+        await trace_client.emit_artifact(
+            "strategy_preflight",
+            initial_report,
+            artifact_kind="strategy_preflight_report",
+            actor="strategy_preflight",
+        )
         await _emit_preflight_stage("completed")
         return initial_report
 
@@ -187,13 +196,20 @@ async def run_strategy_preflight(
             "initial_repair_errors": repair_errors,
         }
     )
+    await trace_client.emit_artifact(
+        "strategy_preflight",
+        report,
+        artifact_kind="strategy_preflight_report",
+        actor="strategy_preflight",
+    )
     await _emit_preflight_stage("completed")
     return report
 
 
 def _preflight_family(family: StrategyFamilySpec) -> PreflightFamilyReport:
     family = _normalize_scalar_parameter_value_access(family)
-    family_errors = _family_contract_errors(family)
+    family, symbol_errors = _normalize_family_symbols(family)
+    family_errors = [*symbol_errors, *_family_contract_errors(family)]
     static_errors = validate_code(family.strategy_code)
     family_errors.extend(static_errors)
     family_errors.extend(_parameterized_lookahead_errors(family.strategy_code))
@@ -296,18 +312,6 @@ def _family_contract_errors(family: StrategyFamilySpec) -> list[str]:
     if family.family_hash is not None:
         errors.append("family_hash is runtime-owned and must be absent before preflight")
 
-    normalized_symbols = tuple(symbol.strip().upper() for symbol in family.universe)
-    if any(
-        symbol != normalized or not _SYMBOL_RE.fullmatch(symbol)
-        for symbol, normalized in zip(family.universe, normalized_symbols, strict=True)
-    ):
-        errors.append("universe symbols must be unique uppercase ticker symbols")
-    if len(normalized_symbols) != len(set(normalized_symbols)):
-        errors.append("universe symbols must be unique uppercase ticker symbols")
-
-    benchmark = family.benchmark.strip().upper()
-    if family.benchmark != benchmark or not _SYMBOL_RE.fullmatch(family.benchmark):
-        errors.append("benchmark must be an uppercase ticker symbol")
     if family.warmup_trading_days < 0:
         errors.append("warmup_trading_days must be non-negative")
     if family.max_positions <= 0:
@@ -325,6 +329,27 @@ def _family_contract_errors(family: StrategyFamilySpec) -> list[str]:
     if len(values_by_set) != len(set(values_by_set)):
         errors.append("low, base, and high parameter bundles must be distinct")
     return errors
+
+
+def _normalize_family_symbols(
+    family: StrategyFamilySpec,
+) -> tuple[StrategyFamilySpec, tuple[str, ...]]:
+    """Resolve provider symbols before contract validation and family hashing."""
+    errors: list[str] = []
+    try:
+        universe = resolve_yahoo_symbols(family.universe)
+    except YahooSymbolError as error:
+        universe = family.universe
+        errors.append(f"universe {error}")
+    try:
+        benchmark = resolve_yahoo_symbol(family.benchmark)
+    except YahooSymbolError as error:
+        benchmark = family.benchmark
+        errors.append(f"benchmark {error}")
+    return (
+        family.model_copy(update={"universe": universe, "benchmark": benchmark}),
+        tuple(errors),
+    )
 
 
 def _configuration_errors(

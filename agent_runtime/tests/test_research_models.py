@@ -199,6 +199,14 @@ def test_evidence_ids_must_resolve_once_and_obey_the_research_cutoff():
     assert ResearchJobRequest(
         research_input=research_input, as_of_date=date(2026, 1, 1)
     )
+    assert ResearchJobRequest(
+        research_input=research_input, as_of_date=date(2026, 1, 1)
+    ).benchmark == "SPY"
+    assert ResearchJobRequest(
+        research_input=research_input,
+        as_of_date=date(2026, 1, 1),
+        benchmark="SPX",
+    ).benchmark == "^GSPC"
 
     unknown = _research_input().model_dump()
     unknown["analyst_reports"][0]["findings"][0]["evidence_id"] = "missing"

@@ -128,7 +128,7 @@ function ResearchBasis({ campaign }: { campaign: ResearchCampaignResult }) {
           <p className="mt-2 text-sm leading-6 text-content-secondary">{thesis.rationale}</p>
           <details className="group mt-4 overflow-hidden rounded-lg border border-border bg-canvas">
             <DisclosureSummary className="px-4 py-3">
-              <span className="text-xs font-semibold text-content-secondary">Evidence and falsification criteria</span>
+              <span className="text-xs font-semibold text-content-secondary">Supporting data and review criteria</span>
             </DisclosureSummary>
             <div className="space-y-4 border-t border-border p-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -232,7 +232,7 @@ function Finalist({ finalist }: { finalist: ValidationCandidate }) {
           <Metric label="Holding period" value={hypothesis.holding_period ?? 'Not specified'} />
           <Metric label="Selected candidate" value={lineage.selected_candidate_id} mono />
           <Metric label="Family" value={lineage.family_id} mono />
-          <Metric label="Discovery spec hash" value={lineage.discovery_spec_hash} mono />
+          <Metric label="Test specification" value={lineage.discovery_spec_hash} mono />
         </dl>
         <ParameterTable parameters={hypothesis.parameters} />
         <CodeDisclosure title="Frozen hypothesis source" code={hypothesis.strategy_code} />
@@ -246,14 +246,13 @@ function Finalist({ finalist }: { finalist: ValidationCandidate }) {
 
 function DiscoveryAppendix({ campaign }: { campaign: ResearchCampaignResult }) {
   const discovery = campaign.discovery
-  if (!discovery) return <p className="text-sm text-content-muted">Discovery was not reached.</p>
+  if (!discovery) return <p className="text-sm text-content-muted">Historical testing was not reached.</p>
 
   return (
     <div className="space-y-4">
       <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Metric label="Status" value={discovery.failure ? 'Failed' : 'Completed'} />
         <Metric label="Candidates" value={discovery.candidates.length} />
-        <Metric label="Specification hash" value={discovery.specification.spec_hash ?? 'Unavailable'} mono />
         <Metric label="Data provider" value={discovery.snapshot?.provider ?? 'Unavailable'} />
       </dl>
       {discovery.failure ? (
@@ -261,7 +260,8 @@ function DiscoveryAppendix({ campaign }: { campaign: ResearchCampaignResult }) {
           {humanize(discovery.failure.stage)} · {discovery.failure.error_type}: {discovery.failure.message}
         </p>
       ) : null}
-      {discovery.snapshot ? <JsonDisclosure title="Discovery data provenance" value={discovery.snapshot} /> : null}
+      {discovery.snapshot ? <JsonDisclosure title="Technical details: historical-test data" value={discovery.snapshot} /> : null}
+      <JsonDisclosure title="Technical details: historical-test specification" value={discovery.specification} />
       <div className="space-y-3">
         {discovery.candidates.map((candidate) => (
           <details key={candidate.candidate_id} className="group overflow-hidden rounded-xl border border-border bg-surface">
@@ -288,7 +288,7 @@ function DiscoveryAppendix({ campaign }: { campaign: ResearchCampaignResult }) {
         ))}
       </div>
       {discovery.diagnostics.length > 0 ? (
-        <JsonDisclosure title="Selection diagnostics" value={discovery.diagnostics} />
+        <JsonDisclosure title="Technical details: selection diagnostics" value={discovery.diagnostics} />
       ) : null}
     </div>
   )
@@ -306,7 +306,7 @@ function TechnicalAppendix({ campaign }: { campaign: ResearchCampaignResult }) {
           <span>
             <span className="block text-base font-semibold text-content">Technical appendix</span>
             <span className="mt-1 block text-xs leading-5 text-content-muted">
-              Methodology, strategy source, discovery diagnostics, lineage, and canonical JSON.
+              Methodology, strategy source, test diagnostics, lineage, and technical details.
             </span>
           </span>
         </DisclosureSummary>
@@ -331,7 +331,7 @@ function TechnicalAppendix({ campaign }: { campaign: ResearchCampaignResult }) {
           ) : null}
 
           <section className="border-t border-border pt-5">
-            <h4 className="text-sm font-semibold text-content">Discovery and diagnostics</h4>
+              <h4 className="text-sm font-semibold text-content">Historical testing</h4>
             <div className="mt-3"><DiscoveryAppendix campaign={campaign} /></div>
           </section>
 
@@ -370,7 +370,7 @@ function TechnicalAppendix({ campaign }: { campaign: ResearchCampaignResult }) {
             <p className="mb-3 text-xs leading-5 text-content-muted">
               Select individual Validation nodes in the workflow for investigator-specific conclusions and cited evidence.
             </p>
-            <JsonDisclosure title="Canonical Research campaign JSON" value={campaign} />
+            <JsonDisclosure title="Technical details: research campaign" value={campaign} />
           </section>
         </div>
       </details>
@@ -454,7 +454,7 @@ export function ResearchCampaignReport({ campaign }: { campaign: ResearchCampaig
         <ReportSection
           id={sectionId('basis')}
           title="Research basis"
-          description="The central evidence-bound claims behind the tested strategies."
+          description="The central supported claims behind the tested strategies."
         >
           <ResearchBasis campaign={campaign} />
         </ReportSection>

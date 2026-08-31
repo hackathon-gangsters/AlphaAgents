@@ -32,15 +32,73 @@ const ANALYST_PLANNER: WorkflowStageDefinition = {
   order: 10,
 }
 
+export const ANALYST_SPECIALIST_DEFINITIONS: WorkflowStageDefinition[] = [
+  {
+    id: 'news_analyst',
+    stage: 'news_analyst',
+    displayName: 'News Analyst',
+    kind: 'agent',
+    team: 'analyst',
+    groupId: 'analyst',
+    groupLabel: 'Analyst Team',
+    description: 'Retrieves and synthesizes news and macro events for an asset.',
+    order: 11,
+  },
+  {
+    id: 'sentiment_analyst',
+    stage: 'sentiment_analyst',
+    displayName: 'Sentiment Analyst',
+    kind: 'agent',
+    team: 'analyst',
+    groupId: 'analyst',
+    groupLabel: 'Analyst Team',
+    description: 'Assesses retail and social sentiment for an asset.',
+    order: 12,
+  },
+  {
+    id: 'fundamental_analyst',
+    stage: 'fundamental_analyst',
+    displayName: 'Fundamental Analyst',
+    kind: 'agent',
+    team: 'analyst',
+    groupId: 'analyst',
+    groupLabel: 'Analyst Team',
+    description: "Analyzes an asset's financials and valuation.",
+    order: 13,
+  },
+  {
+    id: 'market_analyst',
+    stage: 'market_analyst',
+    displayName: 'Market Analyst',
+    kind: 'agent',
+    team: 'analyst',
+    groupId: 'analyst',
+    groupLabel: 'Analyst Team',
+    description: 'Analyzes price, volume, volatility, and drawdowns for an asset.',
+    order: 14,
+  },
+  {
+    id: 'macro_analyst',
+    stage: 'macro_analyst',
+    displayName: 'Macro Analyst',
+    kind: 'agent',
+    team: 'analyst',
+    groupId: 'analyst',
+    groupLabel: 'Analyst Team',
+    description: 'Analyzes economic time series, releases, and derived macro measures.',
+    order: 15,
+  },
+]
+
 const ANALYST_HANDOFF: WorkflowStageDefinition = {
   id: 'analyst_handoff',
   stage: 'analyst_handoff',
-  displayName: 'Evidence Bundle',
+  displayName: 'Research Brief',
   kind: 'artifact',
   team: 'handoff',
   groupId: 'analyst_handoff',
-  groupLabel: 'Analyst handoff',
-  description: 'Normalizes Analyst reports and evidence for the Research Team.',
+  groupLabel: 'Research Brief',
+  description: 'Packages the analyst findings and supporting data for the Research Team.',
   order: 20,
 }
 
@@ -70,23 +128,23 @@ const RESEARCH_STAGES: WorkflowStageDefinition[] = [
   {
     id: 'strategy_preflight',
     stage: 'strategy_preflight',
-    displayName: 'Strategy Preflight',
+    displayName: 'Strategy Review',
     kind: 'deterministic',
     team: 'research',
     groupId: 'research',
     groupLabel: 'Research Team',
-    description: 'Checks strategy source, parameters, and dry-run constraints before acquiring data.',
+    description: 'Checks that the strategy is complete and ready for historical testing.',
     order: 32,
   },
   {
     id: 'discovery_backtests',
     stage: 'discovery_backtests',
-    displayName: 'Discovery Backtests',
+    displayName: 'Historical Backtests',
     kind: 'deterministic',
     team: 'research',
     groupId: 'research',
     groupLabel: 'Research Team',
-    description: 'Freezes the discovery specification and evaluates candidate configurations on older data.',
+    description: 'Evaluates candidate configurations against earlier market data.',
     order: 33,
   },
   {
@@ -105,12 +163,12 @@ const RESEARCH_STAGES: WorkflowStageDefinition[] = [
 const CAMPAIGN_RESULT: WorkflowStageDefinition = {
   id: 'final_gate',
   stage: 'final_gate',
-  displayName: 'Research Campaign Result',
+  displayName: 'Research Report',
   kind: 'artifact',
   team: 'campaign',
   groupId: 'campaign',
-  groupLabel: 'Campaign result',
-  description: 'Preserves the terminal campaign outcome and independent validation verdicts.',
+  groupLabel: 'Research Report',
+  description: 'Summarizes the campaign outcome and independent validation verdicts.',
   order: 60,
 }
 
@@ -152,10 +210,16 @@ export function humanizeWorkflowName(value: string): string {
 }
 
 export function initialStageDefinitions(kind: WorkflowKind): WorkflowStageDefinition[] {
-  if (kind === 'analyst') return [ANALYST_PLANNER]
+  if (kind === 'analyst') return [ANALYST_PLANNER, ...ANALYST_SPECIALIST_DEFINITIONS]
   if (kind === 'validation') return []
   if (kind === 'research') return [...RESEARCH_STAGES, CAMPAIGN_RESULT]
-  return [ANALYST_PLANNER, ANALYST_HANDOFF, ...RESEARCH_STAGES, CAMPAIGN_RESULT]
+  return [
+    ANALYST_PLANNER,
+    ...ANALYST_SPECIALIST_DEFINITIONS,
+    ANALYST_HANDOFF,
+    ...RESEARCH_STAGES,
+    CAMPAIGN_RESULT,
+  ]
 }
 
 export function createValidationStageDefinitions(
@@ -188,7 +252,7 @@ export function createValidationStageDefinitions(
   })
 
   return [
-    definition('experiment', 'Validation Experiment', 'deterministic', 'Runs the frozen finalist on its untouched validation window.', 0),
+    definition('experiment', 'Validation Test', 'deterministic', 'Runs the frozen finalist on its untouched validation window.', 0),
     definition('performance', 'Performance Investigator', 'agent', 'Interprets return, attribution, and consistency evidence.', 1),
     definition('risk', 'Risk Investigator', 'agent', 'Interprets drawdown, volatility, and tail-risk evidence.', 2),
     definition('robustness', 'Robustness Investigator', 'agent', 'Checks parameter, subperiod, cost, and execution sensitivity.', 3),
@@ -209,6 +273,7 @@ export function createWorkflowAgent(
     startedAt,
     executionId,
     summary: null,
+    outputAttempts: [],
     activities: [],
     tools: [],
   }

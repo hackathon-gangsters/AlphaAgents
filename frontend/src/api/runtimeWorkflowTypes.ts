@@ -1,4 +1,20 @@
-import type { AnalystOutput, JobResultEnvelope, TraceKind, WorkflowKind } from '@/api/runtimeTypes'
+import type {
+  AnalystOutput,
+  DiscoveryResult,
+  InvestigatorReport,
+  JobResultEnvelope,
+  ProgressiveFinalistValidation,
+  ProgressiveValidationExperiment,
+  ResearchTeamInput,
+  RuntimeStageArtifactKind,
+  StrategyPreflightReport,
+  StrategyResearchResult,
+  StrategySelection,
+  ThesisResearchResult,
+  TraceKind,
+  ValidationVerdict,
+  WorkflowKind,
+} from '@/api/runtimeTypes'
 
 export type WorkflowStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipped'
 
@@ -16,11 +32,36 @@ export type WorkflowTeam =
 
 export interface WorkflowActivity {
   id: string
-  kind: Exclude<TraceKind, 'thought' | 'done'>
+  kind: Exclude<TraceKind, 'thought' | 'done' | 'artifact'>
   name: string | null
   text: string | null
   ts: number
   elapsedSeconds: number
+}
+
+export type WorkflowStageArtifactPayload =
+  | ThesisResearchResult
+  | StrategyResearchResult
+  | StrategyPreflightReport
+  | DiscoveryResult
+  | StrategySelection
+  | ProgressiveValidationExperiment
+  | InvestigatorReport
+  | ValidationVerdict
+  | ProgressiveFinalistValidation
+
+export interface WorkflowStageArtifact {
+  kind: RuntimeStageArtifactKind
+  stage: string
+  executionId?: string
+  payload: WorkflowStageArtifactPayload
+  ts: number
+}
+
+export interface WorkflowOutputAttempt {
+  attempt: number
+  text: string
+  updatedAt: number
 }
 
 export interface WorkflowToolCall {
@@ -55,6 +96,9 @@ export interface WorkflowAgent {
   status: WorkflowStatus
   summary: string | null
   analystReport?: AnalystOutput
+  handoffPayload?: ResearchTeamInput
+  artifact?: WorkflowStageArtifact
+  outputAttempts: WorkflowOutputAttempt[]
   startedAt: number
   completedAt?: number
   durationSeconds?: number
