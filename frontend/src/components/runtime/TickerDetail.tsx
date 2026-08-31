@@ -22,7 +22,7 @@ export function TickerDetail() {
         <div className="mx-auto w-full max-w-5xl">
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/?view=watchlist')}
             className="mb-4 text-sm text-content-muted transition hover:text-content"
           >
             ← Back to watchlist
@@ -48,7 +48,7 @@ export function TickerDetail() {
           {!isLoading && !entry ? (
             <Card tone="subtle" className="p-6 text-sm text-content-muted">
               {symbol} is not on the watchlist.
-              <Button className="ml-3" size="sm" variant="secondary" onClick={() => navigate('/')}>
+              <Button className="ml-3" size="sm" variant="secondary" onClick={() => navigate('/?view=watchlist')}>
                 Go to watchlist
               </Button>
             </Card>

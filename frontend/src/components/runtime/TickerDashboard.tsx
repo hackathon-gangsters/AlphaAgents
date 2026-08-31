@@ -1,59 +1,110 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import type { NewsItem, SymbolHit, WatchEntry } from '@/api/runtimeTypes'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import type { NewsItem, RuntimeJob, SymbolHit, WatchEntry } from '@/api/runtimeTypes'
 import { searchSymbols } from '@/api/watchlistClient'
 import { Badge, Button, Card, TextArea } from '@/components/ui'
 import { useTickerNews } from '@/hooks/useTickerNews'
 import { useWatchlist } from '@/hooks/useWatchlist'
 import { ResearchHeader } from './ResearchHeader'
+import { RunSelector } from './RunSelector'
 import { changeToneClass, formatChange, formatPrice, timeAgo } from './tickerFormat'
 
 interface TickerDashboardProps {
+  jobs: RuntimeJob[]
   isSubmitting: boolean
   error: string | null
   onSubmit: (question: string) => Promise<void>
+  onSelectRun: (jobId: string) => void
 }
 
-export function TickerDashboard({ isSubmitting, error, onSubmit }: TickerDashboardProps) {
+type HomepageView = 'research' | 'watchlist'
+
+function selectedView(searchParams: URLSearchParams): HomepageView {
+  return searchParams.get('view') === 'watchlist' ? 'watchlist' : 'research'
+}
+
+export function TickerDashboard({
+  jobs,
+  isSubmitting,
+  error,
+  onSubmit,
+  onSelectRun,
+}: TickerDashboardProps) {
   const navigate = useNavigate()
-  const { watchlist, addTicker, removeTicker, isAdding, addError } = useWatchlist()
-  const symbols = watchlist.map((entry) => entry.symbol)
-  const { news } = useTickerNews(symbols)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const view = selectedView(searchParams)
+
+  const setView = (nextView: HomepageView) => {
+    const nextParams = new URLSearchParams(searchParams)
+    if (nextView === 'watchlist') {
+      nextParams.set('view', 'watchlist')
+    } else {
+      nextParams.delete('view')
+    }
+    setSearchParams(nextParams)
+  }
 
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-canvas text-content">
-      <ResearchHeader onHome={() => navigate('/')} />
-      <div className="flex-1 overflow-y-auto px-6 py-6">
-        <div className="mx-auto w-full max-w-6xl">
-          <header className="mb-6">
-            <h1 className="text-2xl font-semibold tracking-tight">Watchlist</h1>
-            <p className="mt-1 text-sm text-content-muted">
-              Track tickers by price. When one moves past its threshold, the analyst team runs
-              automatically and its report appears here.
-            </p>
-          </header>
-
-          <ChatBox isSubmitting={isSubmitting} error={error} onSubmit={onSubmit} />
-
-          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <section>
-              <AddTickerForm onAdd={addTicker} isAdding={isAdding} error={addError} />
-              <TickerGrid
-                watchlist={watchlist}
-                onOpen={(symbol) => navigate(`/tickers/${symbol}`)}
-                onRemove={removeTicker}
-              />
-            </section>
-            <NewsCorner news={news} hasTickers={symbols.length > 0} />
-          </div>
-        </div>
+      <ResearchHeader
+        onHome={() => navigate('/')}
+        actions={<RunSelector jobs={jobs} onSelect={onSelectRun} align="right" showEmptyTrigger />}
+      />
+      <div className="flex min-h-0 flex-1 flex-col">
+        <HomepageModeSwitch view={view} onChange={setView} />
+        {view === 'research' ? (
+          <ResearchStart isSubmitting={isSubmitting} error={error} onSubmit={onSubmit} />
+        ) : (
+          <WatchlistHome onOpenTicker={(symbol) => navigate(`/tickers/${symbol}`)} />
+        )}
       </div>
     </main>
   )
 }
 
-function ChatBox({ isSubmitting, error, onSubmit }: TickerDashboardProps) {
+function HomepageModeSwitch({ view, onChange }: { view: HomepageView; onChange: (view: HomepageView) => void }) {
+  return (
+    <nav className="shrink-0 px-6 pt-6" aria-label="Homepage view">
+      <div className="mx-auto flex w-fit rounded-xl border border-border bg-surface-subtle p-1 shadow-card">
+        {(['research', 'watchlist'] as const).map((item) => {
+          const isSelected = view === item
+          return (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={isSelected}
+              onClick={() => onChange(item)}
+              className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                isSelected
+                  ? 'bg-surface text-primary shadow-card'
+                  : 'text-content-muted hover:text-content'
+              }`}
+            >
+              {item === 'research' ? 'Research' : 'Watchlist'}
+            </button>
+          )
+        })}
+      </div>
+    </nav>
+  )
+}
+
+function ResearchStart({ isSubmitting, error, onSubmit }: Pick<TickerDashboardProps, 'isSubmitting' | 'error' | 'onSubmit'>) {
+  return (
+    <section className="flex flex-1 items-center justify-center overflow-y-auto px-6 pb-14 pt-8">
+      <div className="w-full max-w-3xl text-center">
+        <h1 className="text-4xl font-semibold tracking-tight text-content sm:text-5xl">Alpha Agents</h1>
+        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-content-muted sm:text-base">
+          Ask an equity research question and follow it through Analyst, Research, and Validation.
+        </p>
+        <ResearchComposer isSubmitting={isSubmitting} error={error} onSubmit={onSubmit} />
+      </div>
+    </section>
+  )
+}
+
+function ResearchComposer({ isSubmitting, error, onSubmit }: Pick<TickerDashboardProps, 'isSubmitting' | 'error' | 'onSubmit'>) {
   const [question, setQuestion] = useState('')
 
   const submit = async (event?: FormEvent) => {
@@ -70,7 +121,7 @@ function ChatBox({ isSubmitting, error, onSubmit }: TickerDashboardProps) {
   }
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} className="mx-auto mt-8 max-w-2xl text-left">
       <div className="rounded-2xl border border-border-strong bg-surface p-3 shadow-card focus-within:border-primary focus-within:ring-2 focus-within:ring-primary-border">
         <TextArea
           value={question}
@@ -88,7 +139,61 @@ function ChatBox({ isSubmitting, error, onSubmit }: TickerDashboardProps) {
         </div>
       </div>
       {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
+      <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+        {SUGGESTIONS.map((suggestion, index) => (
+          <button
+            key={suggestion}
+            type="button"
+            onClick={() => setQuestion(suggestion)}
+            className="max-w-sm rounded-xl border border-border-strong bg-surface px-4 py-2.5 text-left text-sm text-content-secondary transition hover:border-primary-border hover:bg-primary-soft hover:text-primary"
+          >
+            <span className="mr-2 text-xs font-semibold text-content-muted">0{index + 1}</span>
+            {suggestion}
+          </button>
+        ))}
+      </div>
     </form>
+  )
+}
+
+const SUGGESTIONS = [
+  "Is NVDA's AI-driven growth durable enough to support a momentum strategy over the next market cycle?",
+  'What are the largest fundamental and market risks facing AAPL over the next twelve months?',
+]
+
+function WatchlistHome({ onOpenTicker }: { onOpenTicker: (symbol: string) => void }) {
+  const { watchlist, addTicker, removeTicker, isLoading, error, isAdding, addError } = useWatchlist()
+  const symbols = watchlist.map((entry) => entry.symbol)
+  const { news } = useTickerNews(symbols)
+
+  return (
+    <div className="flex-1 overflow-y-auto px-6 py-8">
+      <div className="mx-auto w-full max-w-6xl">
+        <header className="mb-6">
+          <h1 className="text-2xl font-semibold tracking-tight">Watchlist</h1>
+          <p className="mt-1 text-sm text-content-muted">
+            Track tickers by price. When one moves past its threshold, the analyst team runs
+            automatically and its report appears here.
+          </p>
+        </header>
+
+        {error ? <p role="alert" className="mb-4 text-sm text-danger">Unable to load your watchlist: {error}</p> : null}
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <section>
+            <AddTickerForm onAdd={addTicker} isAdding={isAdding} error={addError} />
+            <TickerGrid
+              watchlist={watchlist}
+              isLoading={isLoading}
+              loadError={error}
+              onOpen={onOpenTicker}
+              onRemove={removeTicker}
+            />
+          </section>
+          <NewsCorner news={news} hasTickers={symbols.length > 0} />
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -206,11 +311,21 @@ function AddTickerForm({ onAdd, isAdding, error }: AddTickerFormProps) {
 
 interface TickerGridProps {
   watchlist: WatchEntry[]
+  isLoading: boolean
+  loadError: string | null
   onOpen: (symbol: string) => void
   onRemove: (symbol: string) => Promise<unknown>
 }
 
-function TickerGrid({ watchlist, onOpen, onRemove }: TickerGridProps) {
+function TickerGrid({ watchlist, isLoading, loadError, onOpen, onRemove }: TickerGridProps) {
+  if (isLoading) {
+    return <Card tone="subtle" className="p-8 text-center text-sm text-content-muted">Loading watchlist…</Card>
+  }
+
+  if (loadError) {
+    return <Card tone="subtle" className="p-8 text-center text-sm text-content-muted">Your watchlist could not be loaded.</Card>
+  }
+
   if (watchlist.length === 0) {
     return (
       <Card tone="subtle" className="p-8 text-center text-sm text-content-muted">

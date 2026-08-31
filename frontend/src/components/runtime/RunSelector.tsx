@@ -24,6 +24,7 @@ interface RunSelectorProps {
   align?: 'left' | 'right'
   onNewRun?: () => void
   trigger?: 'label' | 'icon'
+  showEmptyTrigger?: boolean
 }
 
 function runLabel(job: RuntimeJob, runNumber: number): string {
@@ -38,6 +39,7 @@ export function RunSelector({
   align = 'left',
   onNewRun,
   trigger = 'label',
+  showEmptyTrigger = false,
 }: RunSelectorProps) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -53,7 +55,7 @@ export function RunSelector({
     return () => document.removeEventListener('mousedown', closeOnOutsideClick)
   }, [])
 
-  if (jobs.length === 0 && !onNewRun) return null
+  if (jobs.length === 0 && !onNewRun && !showEmptyTrigger) return null
 
   return (
     <div ref={containerRef} className="relative">
@@ -128,6 +130,9 @@ export function RunSelector({
               </button>
               )
             })}
+            {jobs.length === 0 ? (
+              <p className="px-3 py-4 text-center text-xs text-content-muted">No previous runs yet.</p>
+            ) : null}
           </div>
         </div>
       ) : null}
