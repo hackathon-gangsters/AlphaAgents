@@ -82,6 +82,33 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+// Returns the first balanced `{...}` substring in text, tolerating prose
+// around the JSON (e.g. a trailing model note or leaked tool-call tokens).
+function extractJsonObject(text: string): string | null {
+  const start = text.indexOf('{')
+  if (start === -1) return null
+
+  let depth = 0
+  let inString = false
+  let escape = false
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i]
+    if (inString) {
+      if (escape) escape = false
+      else if (ch === '\\') escape = true
+      else if (ch === '"') inString = false
+      continue
+    }
+    if (ch === '"') inString = true
+    else if (ch === '{') depth += 1
+    else if (ch === '}') {
+      depth -= 1
+      if (depth === 0) return text.slice(start, i + 1)
+    }
+  }
+  return null
+}
+
 function parseStructuredRecord(text: string): Record<string, unknown> | null {
   const unfenced = text.trim()
     .replace(/^```(?:json)?\s*/i, '')
@@ -91,7 +118,13 @@ function parseStructuredRecord(text: string): Record<string, unknown> | null {
   try {
     value = JSON.parse(unfenced)
   } catch {
-    return null
+    const extracted = extractJsonObject(unfenced)
+    if (!extracted) return null
+    try {
+      value = JSON.parse(extracted)
+    } catch {
+      return null
+    }
   }
 
   return isRecord(value) ? value : null
@@ -101,16 +134,20 @@ function parseAnalystReport(text: string): AnalystOutput | null {
   const value = parseStructuredRecord(text)
 
   if (!value || typeof value.analyst !== 'string') return null
-  if (!Array.isArray(value.findings) || !Array.isArray(value.limitations)) return null
+  // A model sometimes omits an empty findings/limitations key entirely; treat
+  // that as [] (matching the backend's Pydantic default) rather than
+  // rejecting the whole report and falling back to raw-text display.
+  if (value.findings !== undefined && !Array.isArray(value.findings)) return null
+  if (value.limitations !== undefined && !Array.isArray(value.limitations)) return null
 
-  const findings = value.findings.flatMap((finding) => {
+  const findings = (value.findings ?? []).flatMap((finding) => {
     if (!isRecord(finding) || typeof finding.claim !== 'string') return []
     return [{
       evidence_id: typeof finding.evidence_id === 'string' ? finding.evidence_id : 'unlabeled_evidence',
       claim: finding.claim,
     }]
   })
-  const limitations = value.limitations.filter((item): item is string => typeof item === 'string')
+  const limitations = (value.limitations ?? []).filter((item): item is string => typeof item === 'string')
 
   return { analyst: value.analyst, findings, limitations }
 }
