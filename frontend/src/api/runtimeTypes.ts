@@ -374,6 +374,33 @@ export interface RuntimeJob {
   updated_at: number
 }
 
+export interface WatchEntry {
+  symbol: string
+  threshold_pct: number
+  reference_price: number | null
+  last_close: number | null
+  last_change_pct: number | null
+  last_checked_at: number | null
+  last_triggered_at: number | null
+  last_job_id: string | null
+  added_at: number
+}
+
+export interface SymbolHit {
+  symbol: string
+  name: string
+  sector: string
+}
+
+export interface NewsItem {
+  symbol: string
+  title: string
+  publisher: string
+  summary: string
+  link: string
+  published_at: string | null
+}
+
 export type TraceKind =
   | 'subagent_start'
   | 'subagent_end'

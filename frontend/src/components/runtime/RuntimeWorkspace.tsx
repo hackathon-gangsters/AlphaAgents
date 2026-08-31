@@ -4,8 +4,8 @@ import { useRuntimeWorkspace } from '@/hooks/useRuntimeWorkspace'
 import { AgentInspector } from './AgentInspector'
 import { ResearchHeader } from './ResearchHeader'
 import { RuntimeSplitPane } from './RuntimeSplitPane'
-import { RuntimeStartScreen } from './RuntimeStartScreen'
 import { RuntimeStateScreen } from './RuntimeStateScreen'
+import { TickerDashboard } from './TickerDashboard'
 import { WorkflowPanel } from './WorkflowPanel'
 
 export function RuntimeWorkspace() {
@@ -28,13 +28,10 @@ export function RuntimeWorkspace() {
 
   if (!selectedJobId) {
     return (
-      <RuntimeStartScreen
-        jobs={runtime.jobs}
+      <TickerDashboard
         isSubmitting={runtime.isSubmitting}
         error={runtime.submissionError ?? runtime.jobsError?.message ?? null}
         onSubmit={submit}
-        onSelectRun={selectRun}
-        onHome={goHome}
       />
     )
   }
