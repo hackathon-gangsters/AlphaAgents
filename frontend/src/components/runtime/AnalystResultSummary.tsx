@@ -65,16 +65,22 @@ export function AnalystResultSummary({ jobId }: { jobId: string }) {
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
                 {report.analyst.replace(/_/g, ' ')}
               </p>
-              <ul className="mt-1.5 space-y-1.5">
-                {report.findings.map((finding) => (
-                  <li key={finding.evidence_id} className="flex gap-2 text-sm text-content-secondary">
-                    <span className="mt-0.5 shrink-0 text-xs font-medium text-content-muted">
-                      {finding.evidence_id}
-                    </span>
-                    <span>{finding.claim}</span>
-                  </li>
-                ))}
-              </ul>
+              {report.findings.length > 0 ? (
+                <ul className="mt-1.5 space-y-1.5">
+                  {report.findings.map((finding) => (
+                    <li key={finding.evidence_id} className="flex gap-2 text-sm text-content-secondary">
+                      <span className="mt-0.5 shrink-0 text-xs font-medium text-content-muted">
+                        {finding.evidence_id}
+                      </span>
+                      <span>{finding.claim}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1.5 text-sm text-content-muted">
+                  No relevant information was found by this analyst.
+                </p>
+              )}
             </div>
           ))}
         </div>

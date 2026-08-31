@@ -91,6 +91,15 @@ class CompiledEvidenceView(FrozenValidationModel):
         return self.data
 
 
+class CompiledChartView(FrozenValidationModel):
+    """A standard, uncited chartable evidence view for the runtime workspace."""
+
+    experiment_id: str
+    evidence_ref: str
+    view_type: Literal["line_chart", "area_chart", "bar_chart"]
+    data: JsonValue
+
+
 class CompiledValidationReport(FrozenValidationModel):
     """Immutable report payload that preserves the review's original narrative."""
 
@@ -98,6 +107,7 @@ class CompiledValidationReport(FrozenValidationModel):
     investigator_reports: tuple[InvestigatorReport, ...] = ()
     verdict: ValidationVerdict
     views: tuple[CompiledEvidenceView, ...] = ()
+    chart_views: tuple[CompiledChartView, ...] = ()
 
     @model_validator(mode="after")
     def views_must_exactly_cover_conclusion_references(
@@ -121,6 +131,11 @@ class CompiledValidationReport(FrozenValidationModel):
                 raise ValueError(
                     "compiled view conclusion IDs must match its evidence citations"
                 )
+        chart_references = [view.evidence_ref for view in self.chart_views]
+        if len(chart_references) != len(set(chart_references)):
+            raise ValueError("compiled chart views must have unique evidence references")
+        if any(view.experiment_id != self.experiment_id for view in self.chart_views):
+            raise ValueError("compiled chart view experiment_id must match the report")
         return self
 
 
@@ -174,22 +189,56 @@ def compile_validation_report(
         raise ReportCompilationError(str(exc)) from exc
 
     citations = _conclusion_citations(validated_reports)
-    views = tuple(
-        CompiledEvidenceView(
-            experiment_id=experiment.experiment_id,
-            evidence_ref=evidence_ref,
-            conclusion_ids=conclusion_ids,
-            view_type=view_type_for_evidence_reference(evidence_ref),
-            data=_json_value(_resolve_validated_reference(evidence, evidence_ref)),
-        )
-        for evidence_ref, conclusion_ids in sorted(citations.items())
+    views = _compile_cited_views(
+        evidence,
+        experiment_id=experiment.experiment_id,
+        citations=citations,
+    )
+    chart_views = _compile_core_chart_views(
+        evidence,
+        experiment_id=experiment.experiment_id,
     )
     return CompiledValidationReport(
         experiment_id=experiment.experiment_id,
         investigator_reports=validated_reports,
         verdict=validated_verdict,
         views=views,
+        chart_views=chart_views,
     )
+
+
+def compile_investigator_views(
+    experiment: ValidationExperimentResult,
+    report: InvestigatorReport,
+) -> tuple[CompiledEvidenceView, ...]:
+    """Compile one investigator's cited views before the verdict is available."""
+    try:
+        evidence = resolve_completed_evidence(
+            experiment, experiment_id=experiment.experiment_id
+        )
+        validated_report = validate_investigator_report(
+            report, experiment, experiment_id=experiment.experiment_id
+        )
+    except EvidenceReferenceValidationError as exc:
+        raise ReportCompilationError(str(exc)) from exc
+    return _compile_cited_views(
+        evidence,
+        experiment_id=experiment.experiment_id,
+        citations=_conclusion_citations((validated_report,)),
+    )
+
+
+def compile_core_chart_views(
+    experiment: ValidationExperimentResult,
+) -> tuple[CompiledChartView, ...]:
+    """Compile always-available core evidence charts without resampling."""
+    try:
+        evidence = resolve_completed_evidence(
+            experiment, experiment_id=experiment.experiment_id
+        )
+    except EvidenceReferenceValidationError as exc:
+        raise ReportCompilationError(str(exc)) from exc
+    return _compile_core_chart_views(evidence, experiment_id=experiment.experiment_id)
 
 
 def resolve_evidence_reference(
@@ -298,6 +347,50 @@ def _conclusion_citations(
         evidence_ref: tuple(sorted(conclusion_ids))
         for evidence_ref, conclusion_ids in conclusion_ids_by_reference.items()
     }
+
+
+def _compile_cited_views(
+    evidence: ValidationEvidence,
+    *,
+    experiment_id: str,
+    citations: dict[str, tuple[str, ...]],
+) -> tuple[CompiledEvidenceView, ...]:
+    return tuple(
+        CompiledEvidenceView(
+            experiment_id=experiment_id,
+            evidence_ref=evidence_ref,
+            conclusion_ids=conclusion_ids,
+            view_type=view_type_for_evidence_reference(evidence_ref),
+            data=_json_value(_resolve_validated_reference(evidence, evidence_ref)),
+        )
+        for evidence_ref, conclusion_ids in sorted(citations.items())
+    )
+
+
+def _compile_core_chart_views(
+    evidence: ValidationEvidence,
+    *,
+    experiment_id: str,
+) -> tuple[CompiledChartView, ...]:
+    references: list[tuple[str, Literal["line_chart", "area_chart", "bar_chart"]]] = [
+        ("performance.cumulative_returns", "line_chart"),
+        ("risk.drawdown_series", "area_chart"),
+    ]
+    if evidence.robustness.variants:
+        references.append(("robustness.variants", "bar_chart"))
+    if evidence.robustness.subperiods:
+        references.append(("robustness.subperiods", "bar_chart"))
+    if evidence.robustness.execution_assumptions:
+        references.append(("robustness.execution_assumptions", "bar_chart"))
+    return tuple(
+        CompiledChartView(
+            experiment_id=experiment_id,
+            evidence_ref=reference,
+            view_type=view_type,
+            data=_json_value(_resolve_validated_reference(evidence, reference)),
+        )
+        for reference, view_type in references
+    )
 
 
 def _resolve_validated_reference(

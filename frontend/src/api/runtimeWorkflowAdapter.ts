@@ -84,6 +84,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function parseStructuredRecord(text: string): Record<string, unknown> | null {
   const unfenced = text.trim()
+    .replace(/^<answer>\s*/i, '')
+    .replace(/\s*<\/answer>$/i, '')
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/, '')
 
@@ -91,7 +93,17 @@ function parseStructuredRecord(text: string): Record<string, unknown> | null {
   try {
     value = JSON.parse(unfenced)
   } catch {
-    return null
+    // The runtime can retain a schema immediately before the actual report.
+    // Scan from the end so the report object is preferred over schema fragments.
+    value = null
+    for (let index = unfenced.lastIndexOf('{'); index >= 0; index = unfenced.lastIndexOf('{', index - 1)) {
+      try {
+        value = JSON.parse(unfenced.slice(index))
+        break
+      } catch {
+        // Continue looking for the enclosing result object.
+      }
+    }
   }
 
   return isRecord(value) ? value : null
@@ -232,16 +244,18 @@ function analystStage(report: AnalystOutput): string {
 
 function analystSummary(report: AnalystOutput): string {
   const findingCount = report.findings.length
-  const limitationCount = report.limitations.length
   if (findingCount > 0) {
     const noun = findingCount === 1 ? 'finding' : 'findings'
     return `${findingCount} ${noun}. ${report.findings[0]?.claim ?? ''}`.trim()
   }
-  if (limitationCount > 0) {
-    const noun = limitationCount === 1 ? 'limitation' : 'limitations'
-    return `No evidence findings; ${limitationCount} ${noun}. ${report.limitations[0] ?? ''}`.trim()
-  }
-  return 'No evidence findings or limitations were reported.'
+  return 'No relevant information was found by this analyst.'
+}
+
+function isSuccessfulNoDataReport(report: AnalystOutput): boolean {
+  return report.findings.length === 0 && report.limitations.some((limitation) => (
+    limitation.startsWith('No relevant ')
+    && limitation.endsWith(' information was found for this request.')
+  ))
 }
 
 function workflowStatus(status: JobStatus): WorkflowStatus {
@@ -805,6 +819,15 @@ export function mapRuntimeJobToWorkflow(
 
   applyResultSummaries(agents, job.result)
   reconcileTerminalState(agents.values(), jobState, job.updated_at)
+
+  // A validated empty report is a completed lookup, even if an earlier trace
+  // records a failed parse/repair attempt for the same analyst.
+  for (const agent of agents.values()) {
+    if (!agent.analystReport || !isSuccessfulNoDataReport(agent.analystReport)) continue
+    agent.status = 'completed'
+    agent.completedAt ??= job.updated_at
+    agent.durationSeconds = duration(agent.startedAt, agent.completedAt)
+  }
 
   return {
     id: job.job_id,

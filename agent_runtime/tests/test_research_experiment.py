@@ -135,11 +135,14 @@ class RecordingEngine(BacktestEngine):
         super().__init__()
         self.snapshots = []
         self.configs = []
+        self.results = []
 
     def run_from_snapshot(self, config, strategy_code, snapshot):
         self.snapshots.append(snapshot)
         self.configs.append(config)
-        return super().run_from_snapshot(config, strategy_code, snapshot)
+        result = super().run_from_snapshot(config, strategy_code, snapshot)
+        self.results.append(result)
+        return result
 
 
 def test_discovery_runner_reuses_one_snapshot_and_persists_compact_summaries():
@@ -171,7 +174,21 @@ def test_discovery_runner_reuses_one_snapshot_and_persists_compact_summaries():
     } == {1}
     assert all(len(candidate.subperiods) == 4 for candidate in result.candidates)
     persisted = result.model_dump(mode="json")
-    assert not _contains_key(persisted, "equity_curve")
+    assert result.chart_data is not None
+    assert {item.candidate_id for item in result.chart_data.candidates} == {
+        "low", "base", "high"
+    }
+    assert {item.symbol for item in result.chart_data.benchmarks} == {"SPY"}
+    baseline_results = {
+        config.run_id.split(":")[-2]: engine_result
+        for config, engine_result in zip(engine.configs, engine.results, strict=True)
+        if config.run_kind.value == "baseline"
+    }
+    for chart in result.chart_data.candidates:
+        baseline = baseline_results[chart.candidate_id]
+        assert chart.equity_curve == baseline.equity_curve
+        assert chart.drawdown_series == baseline.drawdown_series
+    assert _contains_key(persisted, "equity_curve")
     assert not _contains_key(persisted, "portfolio_values")
     assert not _contains_key(persisted, "trades")
 

@@ -15,6 +15,7 @@ from agent_runtime.workflow.validation.models import (
 )
 from agent_runtime.workflow.validation.report import (
     ReportCompilationError,
+    compile_core_chart_views,
     compile_validation_report,
     resolve_evidence_reference,
 )
@@ -209,6 +210,27 @@ def test_compiler_is_deterministic_and_returns_existing_series_unchanged():
     assert cumulative_returns == [
         point.model_dump(mode="json")
         for point in review.experiment.evidence.performance.cumulative_returns  # type: ignore[union-attr]
+    ]
+
+
+def test_core_chart_views_preserve_completed_evidence_without_sampling():
+    review = _review()
+
+    chart_views = compile_core_chart_views(review.experiment)
+    report = compile_validation_report(review)
+
+    assert report.chart_views == chart_views
+    assert [view.evidence_ref for view in chart_views[:2]] == [
+        "performance.cumulative_returns",
+        "risk.drawdown_series",
+    ]
+    assert chart_views[0].data == [
+        point.model_dump(mode="json")
+        for point in review.experiment.evidence.performance.cumulative_returns  # type: ignore[union-attr]
+    ]
+    assert chart_views[1].data == [
+        point.model_dump(mode="json")
+        for point in review.experiment.evidence.risk.drawdown_series  # type: ignore[union-attr]
     ]
 
 

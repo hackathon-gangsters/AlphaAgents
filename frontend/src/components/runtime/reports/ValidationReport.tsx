@@ -1,13 +1,16 @@
+import { lazy, Suspense, useMemo } from 'react'
 import type {
   CompiledEvidenceView,
   InvestigatorReport,
   MarketDataSnapshotMetadata,
   ProgressiveValidationExperiment,
+  RuntimeChartView,
   ValidationPerformanceMetrics,
   ValidationRiskMetrics,
   ValidationRunResult,
   ValidationVerdict,
 } from '@/api/runtimeTypes'
+import { buildEvidenceChartModel } from '../evidenceChartModel'
 import {
   ClaimEvidenceDisclosure,
   ClaimEvidenceList,
@@ -24,6 +27,10 @@ import {
   TextList,
 } from './ReportPrimitives'
 import { formatNumber, formatPercent } from './reportFormatters'
+
+const LazyEvidenceChart = lazy(() => import('../EvidenceChart').then((module) => ({
+  default: module.EvidenceChart,
+})))
 
 function verdictTone(outcome: string): 'success' | 'warning' | 'danger' | 'neutral' {
   if (outcome === 'SUPPORTED') return 'success'
@@ -145,9 +152,14 @@ function evidenceItems(
   result: ValidationRunResult,
   references: string[],
 ): ClaimEvidenceItem[] {
-  const viewsByReference = new Map(
-    result.report.views.map((view) => [view.evidence_ref, view]),
-  )
+  return evidenceItemsFromViews(result.report.views, references)
+}
+
+function evidenceItemsFromViews(
+  views: CompiledEvidenceView[],
+  references: string[],
+): ClaimEvidenceItem[] {
+  const viewsByReference = new Map(views.map((view) => [view.evidence_ref, view]))
   return references.map((reference) => {
     const view = viewsByReference.get(reference)
     return {
@@ -355,6 +367,11 @@ export function ValidationExperimentCard({
 
   const performanceMetrics = progress?.performance_metrics ?? null
   const riskMetrics = progress?.risk_metrics ?? null
+  const chartViews = progress?.chart_views ?? result?.report.chart_views ?? []
+  const chartModels = chartViews.flatMap((view) => {
+    const model = buildEvidenceChartModel(view.data, view.view_type, view.evidence_ref)
+    return model ? [{ reference: view.evidence_ref, model }] : []
+  })
   const warnings = compactWarnings(progress?.warnings, experiment.data_snapshot?.warnings)
 
   return (
@@ -369,6 +386,16 @@ export function ValidationExperimentCard({
           {performanceMetrics ? <Metric label="Sharpe ratio" value={formatNumber(performanceMetrics.sharpe_ratio)} /> : null}
           {riskMetrics ? <Metric label="Max drawdown" value={formatPercent(riskMetrics.max_drawdown_pct)} /> : null}
         </dl>
+      ) : null}
+      {chartModels.length > 0 ? (
+        <section className="space-y-3" aria-label="Validation backtest charts">
+          <h3 className="text-sm font-semibold text-content">Backtest charts</h3>
+          {chartModels.map(({ reference, model }) => (
+            <Suspense key={reference} fallback={<div className="h-56 animate-pulse rounded-lg bg-surface-subtle" />}>
+              <LazyEvidenceChart model={model} />
+            </Suspense>
+          ))}
+        </section>
       ) : null}
       {experiment.failure ? (
         <div className="rounded-lg border border-danger-border bg-danger-soft p-4 text-sm text-danger">
@@ -395,30 +422,66 @@ export function ValidationInvestigatorCard({
   result,
   investigator,
   report,
+  views,
+  chartViews,
 }: {
   result?: ValidationRunResult
   investigator?: string
   report?: InvestigatorReport
+  views?: CompiledEvidenceView[]
+  chartViews?: RuntimeChartView[]
 }) {
   const investigatorReport = report ?? result?.investigator_reports.find(
     (item) => item.investigator === investigator,
   )
+  const referencedViews = useMemo(() => views ?? result?.report.views ?? [], [result, views])
+  const citedReferenceKey = investigatorReport?.conclusions
+    .flatMap((conclusion) => conclusion.evidence_refs)
+    .join('\u0000') ?? ''
+  const chartModels = useMemo(() => {
+    const core = chartViews ?? result?.report.chart_views ?? []
+    const citedReferences = new Set(citedReferenceKey.split('\u0000').filter(Boolean))
+    const chartable = new Map<string, { evidence_ref: string; view_type: string; data: unknown }>()
+    for (const view of core) {
+      if (view.evidence_ref.startsWith(`${investigatorReport?.investigator}.`)) chartable.set(view.evidence_ref, view)
+    }
+    for (const view of referencedViews) {
+      if (citedReferences.has(view.evidence_ref)) chartable.set(view.evidence_ref, view)
+    }
+    return [...chartable.values()]
+      .filter((view) => ['line_chart', 'area_chart', 'bar_chart'].includes(view.view_type))
+      .flatMap((view) => {
+        const model = buildEvidenceChartModel(view.data, view.view_type, view.evidence_ref)
+        return model ? [{ reference: view.evidence_ref, model }] : []
+      })
+  }, [chartViews, citedReferenceKey, investigatorReport?.investigator, referencedViews, result])
 
   if (!investigatorReport) {
     return <p className="text-sm text-content-muted">No investigator report was produced.</p>
   }
 
+  const showEvidence = Boolean(result || views)
   return (
     <section className="space-y-5">
+      {chartModels.length > 0 ? (
+        <section className="space-y-3" aria-label="Investigator charts">
+          <h3 className="text-sm font-semibold text-content">Charts</h3>
+          {chartModels.map(({ reference, model }) => (
+            <Suspense key={reference} fallback={<div className="h-56 animate-pulse rounded-lg bg-surface-subtle" />}>
+              <LazyEvidenceChart model={model} />
+            </Suspense>
+          ))}
+        </section>
+      ) : null}
       <h3 className="text-sm font-semibold text-content">Key findings</h3>
       {investigatorReport.conclusions.length > 0 ? (
         <ClaimEvidenceList
           claims={investigatorReport.conclusions.map((conclusion) => ({
             id: conclusion.conclusion_id,
             text: conclusion.text,
-            evidence: result ? evidenceItems(result, conclusion.evidence_refs) : [],
+            evidence: showEvidence ? evidenceItemsFromViews(referencedViews, conclusion.evidence_refs) : [],
           }))}
-          showEvidence={Boolean(result)}
+          showEvidence={showEvidence}
         />
       ) : <p className="text-sm text-content-muted">This investigator returned no conclusions.</p>}
     </section>

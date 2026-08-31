@@ -29,6 +29,7 @@ from agent_runtime.workflow.validation.models import (
     ScalarParameter,
     ValidationVerdict,
 )
+from agent_runtime.workflow.validation.report import compile_validation_report
 from agent_runtime.workflow.validation.team import (
     InvestigatorReviewError,
     ValidationTeamContext,
@@ -577,3 +578,14 @@ async def test_validation_pipeline_emits_all_required_workflow_stages(monkeypatc
         "validation_verdict",
     }
     assert all(item["schema_version"] == "1" for item in artifacts)
+    terminal_report = compile_validation_report(review)
+    terminal_charts = [view.model_dump(mode="json") for view in terminal_report.chart_views]
+    execution_payload = next(
+        item["payload"] for item in artifacts if item["kind"] == "validation_experiment"
+    )
+    assert execution_payload["chart_views"] == terminal_charts
+    for artifact in (item["payload"] for item in artifacts if item["kind"] == "investigator_report"):
+        assert artifact["chart_views"] == [
+            view for view in terminal_charts
+            if view["evidence_ref"].startswith(f"{artifact['investigator']}.")
+        ]

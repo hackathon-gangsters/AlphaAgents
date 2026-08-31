@@ -68,6 +68,35 @@ function scalarLabel(value: unknown, fallback: string): string {
   return fallback
 }
 
+function robustnessChart(value: unknown, reference: string): EvidenceChartModel | null {
+  if (!['robustness.variants', 'robustness.subperiods', 'robustness.execution_assumptions'].includes(reference)
+    || !Array.isArray(value) || value.length === 0 || !value.every(isRecord)) return null
+  const labels = value.map((row, index) => {
+    if (reference === 'robustness.subperiods') {
+      const start = scalarLabel(row.start_date, '')
+      const end = scalarLabel(row.end_date, '')
+      if (start && end) return `${start} → ${end}`
+    }
+    return scalarLabel(row.variant_id ?? row.subperiod_id, `Run ${index + 1}`)
+  })
+  const metric = (row: Record<string, unknown>, name: string) => (
+    isRecord(row.metrics) ? finiteNumber(row.metrics[name]) : null
+  )
+  const returns = value.map((row) => metric(row, 'total_return_pct'))
+  const drawdowns = value.map((row) => metric(row, 'max_drawdown_pct'))
+  if (returns.every((item) => item === null) && drawdowns.every((item) => item === null)) return null
+  return {
+    kind: 'bar',
+    title: evidenceTitle(reference),
+    labels,
+    series: [
+      { name: 'Total return', values: returns },
+      { name: 'Max drawdown', values: drawdowns },
+    ],
+    unit: 'percent',
+  }
+}
+
 function numericFields(record: Record<string, unknown>, prefix = '', depth = 0): Record<string, number> {
   const result: Record<string, number> = {}
   for (const [key, value] of Object.entries(record)) {
@@ -114,7 +143,9 @@ function chartFromRows(
   const labels = rows.map((row, index) => scalarLabel(labelKey ? row[labelKey] : undefined, String(index + 1)))
   if (!kind && !looksSequential(labelKey, labels)) return null
   const resolvedKind = kind ?? 'line'
-  const indexes = sampleIndexes(rows.length, resolvedKind === 'bar' ? MAX_BAR_POINTS : MAX_LINE_POINTS)
+  const indexes = kind !== undefined && resolvedKind !== 'bar'
+    ? Array.from({ length: rows.length }, (_, index) => index)
+    : sampleIndexes(rows.length, resolvedKind === 'bar' ? MAX_BAR_POINTS : MAX_LINE_POINTS)
   return {
     kind: resolvedKind,
     title,
@@ -211,7 +242,20 @@ export function buildEvidenceChartModel(
 ): EvidenceChartModel | null {
   const kind = preferredKind(type)
   if (kind === null) return null
+  const specialized = robustnessChart(value, reference)
+  if (specialized) return specialized
   const candidates: ChartCandidate[] = []
   collectCandidates(value, kind, [], 0, candidates, evidenceTitle(reference))
-  return candidates.sort((left, right) => right.score - left.score)[0]?.model ?? null
+  const model = candidates.sort((left, right) => right.score - left.score)[0]?.model ?? null
+  if (model && reference === 'risk.drawdown_series') {
+    return {
+      ...model,
+      unit: 'percent',
+      series: model.series.map((series) => ({
+        ...series,
+        values: series.values.map((item) => item === null ? null : item * 100),
+      })),
+    }
+  }
+  return model
 }

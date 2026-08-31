@@ -1,15 +1,17 @@
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import type {
   AnalystBundleResult,
   AnalystOutput,
   BacktestMetrics,
   CandidateThesis,
+  DiscoveryBenchmarkChart,
+  DiscoveryCandidateChart,
   DiscoveryCandidateResult,
   DiscoveryResult,
   DiscoveryRunSummary,
-  InvestigatorReport,
   JobResultEnvelope,
   ProgressiveFinalistValidation,
+  ProgressiveInvestigatorReport,
   ProgressiveValidationExperiment,
   ResearchCampaignResult,
   ResearchTeamInput,
@@ -38,6 +40,8 @@ import {
 } from "./ClaimEvidenceList";
 import { DisclosureSummary } from "./DisclosureSummary";
 import { ResultDisclosureCard } from "./ResultDisclosureCard";
+import { BacktestCharts } from "./BacktestCharts";
+import type { EvidenceChartModel } from "./evidenceChartModel";
 import { sourceHintForReference } from "./evidencePresentation";
 import { ResearchCampaignReport } from "./reports/ResearchCampaignReport";
 import { ParameterTable, TextList } from "./reports/ReportPrimitives";
@@ -47,6 +51,18 @@ import {
   ValidationReportCard,
   ValidationVerdictCard,
 } from "./reports/ValidationReport";
+
+const LazyEvidenceChart = lazy(() =>
+  import("./EvidenceChart").then((module) => ({ default: module.EvidenceChart })),
+);
+
+function RuntimeEvidenceChart({ model }: { model: EvidenceChartModel }) {
+  return (
+    <Suspense fallback={<div className="h-56 animate-pulse rounded-lg bg-surface-subtle" />}>
+      <LazyEvidenceChart model={model} />
+    </Suspense>
+  );
+}
 
 function ResultSection({
   title,
@@ -159,7 +175,7 @@ function ResearchBrief({ brief }: { brief: ResearchTeamInput }) {
             <div className="mt-3">
               {report.findings.length === 0 ? (
                 <EmptyResult>
-                  No evidence-backed findings were reported by this analyst.
+                  No relevant information was found by this analyst.
                 </EmptyResult>
               ) : (
                 <ClaimEvidenceList
@@ -330,7 +346,7 @@ function AnalystEvidenceSection({
           <article key={report.analyst} className="space-y-3">
             {hasMultipleReports ? <h4 className="text-sm font-semibold text-content">{analystDisplayName(report.analyst)}</h4> : null}
             {report.findings.length === 0 ? (
-              <EmptyResult>No evidence records were returned by this analyst.</EmptyResult>
+              <EmptyResult>No relevant information was found by this analyst.</EmptyResult>
             ) : (
               <ol className="space-y-3">
                 {report.findings.map((finding, index) => (
@@ -407,11 +423,11 @@ export function AnalystReportCard({
                 ),
               ],
             }))}
-            emptyMessage="No evidence findings were returned."
+            emptyMessage="No relevant information was found by this analyst."
           />
         </article>
       ))}
-      {reports.length > 0 ? (
+      {reports.some((report) => report.findings.length > 0) ? (
         <AnalystEvidenceSection reports={reports} evidence={evidence} evidenceStatus={evidenceStatus} evidenceError={evidenceError} />
       ) : null}
     </section>
@@ -919,9 +935,31 @@ function ScenarioComparison({
     { label: "Execution delay", run: candidate.delay_stress },
   ].flatMap((item) => (item.run ? [{ label: item.label, run: item.run }] : []));
   const baselineReturn = candidate.baseline?.metrics.total_return_pct ?? null;
+  const outcomeChart: EvidenceChartModel | null = runs.length > 1 ? {
+    kind: "bar",
+    title: "Scenario outcomes",
+    labels: runs.map(({ label }) => label),
+    series: [
+      { name: "Total return", values: runs.map(({ run }) => run.metrics.total_return_pct) },
+      { name: "Max drawdown", values: runs.map(({ run }) => run.metrics.max_drawdown_pct) },
+    ],
+    unit: "percent",
+  } : null;
+  const sharpeChart: EvidenceChartModel | null = runs.length > 1 ? {
+    kind: "bar",
+    title: "Risk-adjusted performance",
+    labels: runs.map(({ label }) => label),
+    series: [{ name: "Sharpe ratio", values: runs.map(({ run }) => run.metrics.sharpe_ratio) }],
+  } : null;
 
   return (
     <>
+      {outcomeChart || sharpeChart ? (
+        <section className="grid gap-3 lg:grid-cols-2" aria-label="Stress-test charts">
+          {outcomeChart ? <RuntimeEvidenceChart model={outcomeChart} /> : null}
+          {sharpeChart ? <RuntimeEvidenceChart model={sharpeChart} /> : null}
+        </section>
+      ) : null}
       <div className="hidden overflow-hidden rounded-lg border border-border sm:block">
         <table className="w-full text-left text-xs">
           <thead className="bg-surface-subtle text-content-muted">
@@ -1079,11 +1117,34 @@ function AdvancedMetrics({
 }
 
 function SubperiodSummary({ runs }: { runs: DiscoveryRunSummary[] }) {
+  const periods = runs.map((run, index) => {
+    const match = /subperiod:(\d{4})_(\d{4})/.exec(run.run_id);
+    return { label: match ? `${match[1]}–${match[2]}` : `Period ${index + 1}`, run };
+  });
+  const returnChart: EvidenceChartModel | null = periods.length > 1 ? {
+    kind: "bar",
+    title: "Returns by market period",
+    labels: periods.map(({ label }) => label),
+    series: [{ name: "Total return", values: periods.map(({ run }) => run.metrics.total_return_pct) }],
+    unit: "percent",
+  } : null;
+  const sharpeChart: EvidenceChartModel | null = periods.length > 1 ? {
+    kind: "bar",
+    title: "Sharpe by market period",
+    labels: periods.map(({ label }) => label),
+    series: [{ name: "Sharpe ratio", values: periods.map(({ run }) => run.metrics.sharpe_ratio) }],
+  } : null;
   return (
     <section className="border-t border-border pt-4">
       <h6 className="text-xs font-semibold text-content-secondary">
         Market periods
       </h6>
+      {returnChart || sharpeChart ? (
+        <div className="mt-3 grid gap-3 lg:grid-cols-2" aria-label="Market-period charts">
+          {returnChart ? <RuntimeEvidenceChart model={returnChart} /> : null}
+          {sharpeChart ? <RuntimeEvidenceChart model={sharpeChart} /> : null}
+        </div>
+      ) : null}
       <div className="mt-2 overflow-hidden rounded-lg border border-border">
         <table className="w-full text-left text-xs">
           <thead className="bg-surface-subtle text-content-muted">
@@ -1094,11 +1155,7 @@ function SubperiodSummary({ runs }: { runs: DiscoveryRunSummary[] }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {runs.map((run, index) => {
-              const match = /subperiod:(\d{4})_(\d{4})/.exec(run.run_id);
-              const label = match
-                ? `${match[1]}–${match[2]}`
-                : `Period ${index + 1}`;
+            {periods.map(({ label, run }) => {
               return (
                 <tr key={run.run_id}>
                   <td className="px-3 py-2 text-content-secondary">{label}</td>
@@ -1286,12 +1343,17 @@ function HistoricalFamily({
   variants,
   selectedCandidateIds,
   diagnostics,
+  charts,
   fallbackTitle = "Historical result",
 }: {
   family?: StrategyFamilySpec;
   variants: Partial<Record<ParameterVariant, DiscoveryCandidateResult>>;
   selectedCandidateIds: Set<string>;
   diagnostics: Map<string, SelectionDiagnostics>;
+  charts: {
+    candidates: Map<string, DiscoveryCandidateChart>;
+    benchmarks: Map<string, DiscoveryBenchmarkChart>;
+  };
   fallbackTitle?: string;
 }) {
   const title = familyTitle(family, fallbackTitle);
@@ -1309,6 +1371,12 @@ function HistoricalFamily({
   );
   const activeCandidate =
     variants[activeVariant] ?? variants[defaultVariant ?? "base"];
+  const activeChart = activeCandidate
+    ? charts.candidates.get(activeCandidate.candidate_id)
+    : undefined;
+  const benchmarkChart = activeChart
+    ? charts.benchmarks.get(activeChart.benchmark_symbol)
+    : undefined;
 
   return (
     <article className="rounded-lg border border-border p-4">
@@ -1328,6 +1396,15 @@ function HistoricalFamily({
         variants={variants}
         selectedCandidateIds={selectedCandidateIds}
       />
+      {activeChart ? (
+        <div className="mt-4">
+          <BacktestCharts
+            strategy={activeChart}
+            benchmark={benchmarkChart}
+            benchmarkSymbol={activeChart.benchmark_symbol}
+          />
+        </div>
+      ) : null}
       <ResultDisclosureCard
         title="Stress tests and diagnostics"
         icon="diagnostics"
@@ -1417,6 +1494,14 @@ function DiscoveryDetails({
   const diagnostics = new Map(
     discovery?.diagnostics.map((item) => [item.candidate_id, item]) ?? [],
   );
+  const charts = {
+    candidates: new Map(
+      discovery?.chart_data?.candidates.map((item) => [item.candidate_id, item]) ?? [],
+    ),
+    benchmarks: new Map(
+      discovery?.chart_data?.benchmarks.map((item) => [item.symbol, item]) ?? [],
+    ),
+  };
   const matchedCandidateIds = new Set<string>();
   const familyGroups = families
     .map((family) => {
@@ -1463,6 +1548,7 @@ function DiscoveryDetails({
             variants={variants}
             selectedCandidateIds={selectedCandidateIds}
             diagnostics={diagnostics}
+            charts={charts}
           />
         ))}
         {unmatched.map((candidate) => (
@@ -1473,6 +1559,7 @@ function DiscoveryDetails({
             }}
             selectedCandidateIds={selectedCandidateIds}
             diagnostics={diagnostics}
+            charts={charts}
           />
         ))}
       </div>
@@ -1739,9 +1826,9 @@ function ProgressiveExperimentDetails({
 function ProgressiveInvestigatorDetails({
   report,
 }: {
-  report: InvestigatorReport;
+  report: ProgressiveInvestigatorReport;
 }) {
-  return <ValidationInvestigatorCard report={report} />;
+  return <ValidationInvestigatorCard report={report} views={report.views} chartViews={report.chart_views} />;
 }
 
 function ProgressiveVerdictDetails({
@@ -1860,7 +1947,7 @@ export function WorkflowStageArtifactDetails({
   if (artifact.kind === "investigator_report")
     return (
       <ProgressiveInvestigatorDetails
-        report={artifact.payload as InvestigatorReport}
+        report={artifact.payload as ProgressiveInvestigatorReport}
       />
     );
   if (artifact.kind === "validation_verdict")

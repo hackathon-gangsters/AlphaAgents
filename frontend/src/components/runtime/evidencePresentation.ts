@@ -94,6 +94,8 @@ export function evidenceTitle(reference: string, fallback = 'Data trend'): strin
     [/^risk\.drawdown_series$/, 'Drawdown over time'],
     [/^risk\.worst_periods\./, 'Worst periods'],
     [/^robustness\.variants$/, 'Parameter sensitivity'],
+    [/^robustness\.subperiods$/, 'Market-period stability'],
+    [/^robustness\.execution_assumptions$/, 'Execution sensitivity'],
     [/^robustness\.parameter_comparison\./, 'Parameter comparison'],
     [/^robustness\.execution_comparison\./, 'Execution sensitivity'],
   ]

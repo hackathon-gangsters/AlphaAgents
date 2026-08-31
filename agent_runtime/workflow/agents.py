@@ -7,6 +7,7 @@ repair budget. Both paths select the concrete SDK through ``get_backend()``.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Sequence
 from typing import Any, TypeVar
 
@@ -64,7 +65,26 @@ def parse_agent_response(
     raw_response: str, response_model: type[ResponseModelT]
 ) -> ResponseModelT:
     """Parse one captured final response as a Pydantic model."""
-    return response_model.model_validate_json(raw_response)
+    normalized = raw_response.strip()
+    if normalized.startswith("<answer>"):
+        normalized = normalized.removeprefix("<answer>").lstrip()
+    if normalized.endswith("</answer>"):
+        normalized = normalized.removesuffix("</answer>").rstrip()
+    try:
+        return response_model.model_validate_json(normalized)
+    except (ValidationError, ValueError) as exact_error:
+        # Some providers prepend a response schema before the actual result.
+        # Accept only a complete embedded object that still passes the model.
+        decoder = json.JSONDecoder()
+        for index in range(len(normalized) - 1, -1, -1):
+            if normalized[index] != "{":
+                continue
+            try:
+                value, _ = decoder.raw_decode(normalized, index)
+                return response_model.model_validate(value)
+            except (json.JSONDecodeError, ValidationError, ValueError):
+                continue
+        raise exact_error
 
 
 async def run_agent_with_response_model(

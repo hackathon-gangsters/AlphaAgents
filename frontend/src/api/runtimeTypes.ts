@@ -150,6 +150,18 @@ export interface CompiledEvidenceView {
   data: unknown
 }
 
+export interface RuntimeChartView {
+  experiment_id: string
+  evidence_ref: string
+  view_type: 'line_chart' | 'area_chart' | 'bar_chart'
+  data: unknown
+}
+
+export interface ProgressiveInvestigatorReport extends InvestigatorReport {
+  views?: CompiledEvidenceView[]
+  chart_views?: RuntimeChartView[]
+}
+
 export interface ValidationExperimentResult {
   experiment_id: string
   hypothesis_id: string
@@ -175,6 +187,7 @@ export interface ValidationRunResult {
   report: {
     experiment_id: string
     views: CompiledEvidenceView[]
+    chart_views?: RuntimeChartView[]
   }
 }
 
@@ -272,6 +285,28 @@ export interface DiscoveryRunSummary {
   warnings: string[]
 }
 
+export interface BacktestChartPoint {
+  date: string
+  value: number
+}
+
+export interface DiscoveryCandidateChart {
+  candidate_id: string
+  benchmark_symbol: string
+  equity_curve: BacktestChartPoint[]
+  drawdown_series: BacktestChartPoint[]
+}
+
+export interface DiscoveryBenchmarkChart {
+  symbol: string
+  equity_curve: BacktestChartPoint[]
+}
+
+export interface DiscoveryChartData {
+  candidates: DiscoveryCandidateChart[]
+  benchmarks: DiscoveryBenchmarkChart[]
+}
+
 export interface ExperimentFailure {
   stage: string
   error_type: string
@@ -312,7 +347,9 @@ export interface DiscoveryResult {
     spec_hash: string | null
   }
   snapshot: MarketDataSnapshotMetadata | null
+  benchmark?: DiscoveryRunSummary[]
   candidates: DiscoveryCandidateResult[]
+  chart_data?: DiscoveryChartData | null
   diagnostics: SelectionDiagnostics[]
   failure: ExperimentFailure | null
 }
@@ -366,6 +403,7 @@ export interface ProgressiveValidationExperiment {
   failure: ExperimentFailure | null
   performance_metrics: ValidationPerformanceMetrics | null
   risk_metrics: ValidationRiskMetrics | null
+  chart_views?: RuntimeChartView[]
 }
 
 export interface ValidationPerformanceMetrics {

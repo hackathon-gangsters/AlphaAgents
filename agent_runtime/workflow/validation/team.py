@@ -48,6 +48,10 @@ from agent_runtime.workflow.validation.prompts import (
     ROBUSTNESS_INVESTIGATOR_INSTRUCTIONS,
     VALIDATION_VERDICT_INSTRUCTIONS,
 )
+from agent_runtime.workflow.validation.report import (
+    compile_core_chart_views,
+    compile_investigator_views,
+)
 from agent_runtime.workflow.validation.references import (
     EvidenceReferenceValidationError,
     validate_investigator_report,
@@ -464,6 +468,11 @@ def _compact_experiment(experiment: ValidationExperimentResult) -> dict[str, obj
         "risk_metrics": (
             evidence.risk.metrics.model_dump(mode="json") if evidence else None
         ),
+        "chart_views": (
+            [view.model_dump(mode="json") for view in compile_core_chart_views(experiment)]
+            if evidence
+            else []
+        ),
     }
 
 
@@ -529,9 +538,19 @@ async def _run_investigator_review(
             text=f"error={type(exc).__name__}",
         )
         raise
+    artifact_payload = report.model_dump(mode="json")
+    artifact_payload["views"] = [
+        view.model_dump(mode="json")
+        for view in compile_investigator_views(experiment, report)
+    ]
+    artifact_payload["chart_views"] = [
+        view.model_dump(mode="json")
+        for view in compile_core_chart_views(experiment)
+        if view.evidence_ref.startswith(f"{report.investigator}.")
+    ]
     await trace_client.emit_artifact(
         investigator_name,
-        report,
+        artifact_payload,
         artifact_kind="investigator_report",
         actor=investigator_name,
     )

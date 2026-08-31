@@ -76,7 +76,17 @@ deterministic stage result is accepted. The selected-stage pane is
 activity-first: it opens compact execution activity while a node is running,
 including live raw output, and presents the validated artifact beneath it. The
 terminal job result remains the authority for complete campaign reports and
-chart data.
+chart data. Discovery artifacts retain full daily baseline equity and drawdown
+series plus each shared full-window benchmark equity curve. The UI renders
+those as indexed strategy-versus-benchmark and drawdown charts, while existing
+stress and subperiod metrics render as compact comparison charts. Validation
+execution artifacts add standard performance, drawdown, and available
+robustness chart views. Investigator artifacts add their cited views and their
+domain's standard chart views, so graphs render before the final job result;
+the terminal result replaces progressive data. Canonical drawdowns remain
+decimals in the contract and become percentages only in the presentation
+layer. Raw trades and portfolio-accounting series are intentionally omitted
+from the runtime chart payload.
 Validation trace events include `execution_id` and direct-agent text includes
 an `attempt` number so replay and repairs stay attached to the right stage.
 
