@@ -397,11 +397,22 @@ export function AnalystReportCard({
           key={report.analyst}
           className={hasMultipleReports ? "space-y-3" : ""}
         >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-content">
-              {hasMultipleReports
-                ? report.analyst.replaceAll("_", " ")
-                : "Key findings"}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
+            <h3
+              className={
+                hasMultipleReports
+                  ? "flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-primary"
+                  : "text-sm font-semibold text-content"
+              }
+            >
+              {hasMultipleReports ? (
+                <>
+                  <span className="inline-block h-3.5 w-1 rounded-full bg-primary" aria-hidden="true" />
+                  {report.analyst.replaceAll("_", " ")}
+                </>
+              ) : (
+                "Key findings"
+              )}
             </h3>
             <span
               className={`text-xs ${evidenceStatus === "error" ? "text-warning" : "text-content-muted"}`}

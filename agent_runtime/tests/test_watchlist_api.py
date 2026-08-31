@@ -82,3 +82,51 @@ def test_delete_roundtrip(monkeypatch):
 def test_delete_unknown_returns_404(monkeypatch):
     monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
     assert client.delete("/watchlist/NOPE").status_code == 404
+
+
+def _stub_send(monkeypatch) -> list:
+    """Stub the Inngest send so the run endpoint fires no real event."""
+    events: list = []
+
+    async def fake_send(event, *args, **kwargs):
+        events.append(event)
+        return ["evt-id"]
+
+    monkeypatch.setattr(watchlist_routes.inngest_client, "send", fake_send)
+    return events
+
+
+def test_run_creates_analyst_job_and_links_it(monkeypatch):
+    monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
+    _stub_snapshot(monkeypatch, close=150.0)
+    events = _stub_send(monkeypatch)
+
+    client.post("/watchlist", json={"symbol": "AAPL", "threshold_pct": 5})
+    run = client.post("/watchlist/aapl/run")
+
+    assert run.status_code == 201
+    body = run.json()
+    assert body["last_job_id"] is not None
+    # The manual run must NOT disturb the automatic-trigger state.
+    assert body["reference_price"] == 150.0
+    assert body["last_triggered_at"] is None
+    assert len(events) == 1
+
+
+def test_run_while_in_flight_returns_409(monkeypatch):
+    monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
+    _stub_snapshot(monkeypatch)
+    _stub_send(monkeypatch)
+
+    client.post("/watchlist", json={"symbol": "AAPL", "threshold_pct": 5})
+    first = client.post("/watchlist/AAPL/run")
+    assert first.status_code == 201
+    # The first job is still QUEUED, so a second run is rejected.
+    second = client.post("/watchlist/AAPL/run")
+    assert second.status_code == 409
+
+
+def test_run_unknown_symbol_returns_404(monkeypatch):
+    monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
+    _stub_send(monkeypatch)
+    assert client.post("/watchlist/NOPE/run").status_code == 404

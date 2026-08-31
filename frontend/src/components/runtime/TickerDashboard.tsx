@@ -371,8 +371,13 @@ function TickerGrid({ watchlist, isLoading, loadError, onOpen, onRemove }: Ticke
           </div>
           <div className="mt-3 flex items-end justify-between">
             <p className="text-2xl font-semibold text-content">{formatPrice(entry.last_close)}</p>
-            <p className={`text-sm font-semibold ${changeToneClass(entry.last_change_pct)}`}>
-              {formatChange(entry.last_change_pct)}
+            <p className={`text-sm font-semibold ${changeToneClass(entry.last_daily_change_pct)}`}>
+              {formatChange(entry.last_daily_change_pct)} <span className="font-normal text-content-muted">today</span>
+            </p>
+          </div>
+          <div className="mt-1 flex justify-end">
+            <p className={`text-xs font-medium ${changeToneClass(entry.last_change_pct)}`}>
+              {formatChange(entry.last_change_pct)} <span className="font-normal text-content-muted">since watch</span>
             </p>
           </div>
           <div className="mt-3 flex items-center justify-between">

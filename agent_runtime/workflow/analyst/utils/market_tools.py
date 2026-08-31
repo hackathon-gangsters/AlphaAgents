@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import date, timedelta
 from functools import lru_cache
 from typing import Any
@@ -12,6 +13,7 @@ import yfinance as yf
 from agent_runtime.backtest.symbols import YahooSymbolError, resolve_yahoo_symbol
 
 SOURCE = "Yahoo Finance via yfinance"
+_HISTORY_CACHE_TTL_SECONDS = 300
 SUPPORTED_METRICS = frozenset(
     {
         "total_return",
@@ -60,8 +62,15 @@ def _normalise_symbol(symbol: str) -> str | dict[str, Any]:
 
 
 @lru_cache(maxsize=32)
-def _load_history(symbol: str, start_date: str, end_date: str) -> pd.DataFrame:
-    """Load adjusted daily history once per symbol/date range within a job."""
+def _load_history(
+    symbol: str, start_date: str, end_date: str, cache_bucket: int
+) -> pd.DataFrame:
+    """Load adjusted daily history, cached per symbol/date range/time bucket.
+
+    ``cache_bucket`` is unused in the body; it only scopes the memo so the cache
+    self-invalidates every ``_HISTORY_CACHE_TTL_SECONDS`` instead of serving
+    day-stale data.
+    """
     history = yf.Ticker(symbol).history(
         start=start_date,
         end=end_date,
@@ -69,25 +78,63 @@ def _load_history(symbol: str, start_date: str, end_date: str) -> pd.DataFrame:
         actions=False,
     )
     if history.empty:
-        raise ValueError("Yahoo Finance returned no price history for this symbol and period.")
+        raise ValueError(
+            "Yahoo Finance returned no price history for this symbol and period."
+        )
     return history.copy()
+
+
+def get_live_quote(symbol: str) -> dict[str, float | None] | None:
+    """Fetch the latest intraday price and prior close via yfinance ``fast_info``.
+
+    Returns the live ``last_price``, ``previous_close``, and the day-change
+    percent (live price vs prior close). Returns ``None`` when the quote is
+    unavailable (off-hours, delisted, network), so callers can fall back to the
+    daily-history close.
+    """
+    resolved_symbol = _normalise_symbol(symbol)
+    if isinstance(resolved_symbol, dict):
+        return None
+    try:
+        fast_info = yf.Ticker(resolved_symbol).fast_info
+        last_price = getattr(fast_info, "last_price", None)
+        previous_close = getattr(fast_info, "previous_close", None)
+    except Exception:  # fast_info failures fall back to daily-history close.
+        return None
+    if last_price is None or pd.isna(last_price):
+        return None
+    daily_change_pct = (
+        (last_price / previous_close - 1) * 100
+        if previous_close and not pd.isna(previous_close)
+        else None
+    )
+    return {
+        "last_price": _round(last_price),
+        "previous_close": _round(previous_close),
+        "daily_change_pct": _round(daily_change_pct),
+    }
 
 
 def _get_history(
     symbol: str, start_date: str, end_date: str
 ) -> tuple[pd.DataFrame | None, dict[str, Any] | None]:
+    cache_bucket = int(time.time() // _HISTORY_CACHE_TTL_SECONDS)
     try:
-        history = _load_history(symbol, start_date, end_date)
+        history = _load_history(symbol, start_date, end_date, cache_bucket)
     except Exception as exc:  # yfinance failures must remain visible to the agent.
         return None, _error("market_data_unavailable", str(exc))
     if "Close" not in history.columns:
-        return None, _error("missing_price_data", "Yahoo history did not include a Close column.")
+        return None, _error(
+            "missing_price_data", "Yahoo history did not include a Close column."
+        )
 
     cleaned = history.copy()
     cleaned["Close"] = pd.to_numeric(cleaned["Close"], errors="coerce")
     cleaned = cleaned.dropna(subset=["Close"])
     if cleaned.empty:
-        return None, _error("missing_price_data", "Yahoo history contains no usable close prices.")
+        return None, _error(
+            "missing_price_data", "Yahoo history contains no usable close prices."
+        )
     return cleaned, None
 
 
@@ -127,6 +174,17 @@ def get_market_snapshot(symbol: str) -> dict[str, Any]:
     latest_volume = volume.iloc[-1] if volume is not None else None
     avg_volume = volume.tail(20).mean() if volume is not None else None
 
+    # Prefer the live intraday quote for price/day-change; fall back to the daily
+    # bar when fast_info is unavailable (off-hours, delisted, network).
+    snapshot_close = _round(latest_close)
+    snapshot_daily_change_pct = _round(daily_change_pct)
+    live_quote = get_live_quote(resolved_symbol)
+    if live_quote is not None:
+        if live_quote.get("last_price") is not None:
+            snapshot_close = live_quote["last_price"]
+        if live_quote.get("daily_change_pct") is not None:
+            snapshot_daily_change_pct = live_quote["daily_change_pct"]
+
     return {
         "status": "ok",
         "symbol": resolved_symbol,
@@ -134,8 +192,8 @@ def get_market_snapshot(symbol: str) -> dict[str, Any]:
         "as_of": _as_of(history),
         "observation_count": len(history),
         "snapshot": {
-            "close": _round(latest_close),
-            "daily_change_pct": _round(daily_change_pct),
+            "close": snapshot_close,
+            "daily_change_pct": snapshot_daily_change_pct,
             "volume": _round(latest_volume, 0),
             "average_volume_20d": _round(avg_volume, 0),
             "high_52w": _round(close.max()),
@@ -224,17 +282,23 @@ def calculate_market_metrics(
                 average = close.rolling(window).mean().iloc[-1]
                 averages[key] = {
                     "value": _round(average),
-                    "price_vs_average_pct": _round((close.iloc[-1] / average - 1) * 100),
+                    "price_vs_average_pct": _round(
+                        (close.iloc[-1] / average - 1) * 100
+                    ),
                 }
         results["moving_averages"] = averages
 
     if "volume_trend" in metrics:
         if "Volume" not in history.columns:
-            unavailable["volume_trend"] = "Yahoo history did not include a Volume column."
+            unavailable["volume_trend"] = (
+                "Yahoo history did not include a Volume column."
+            )
         else:
             volume = pd.to_numeric(history["Volume"], errors="coerce").dropna()
             if len(volume) < 2:
-                unavailable["volume_trend"] = "At least two volume observations are required."
+                unavailable["volume_trend"] = (
+                    "At least two volume observations are required."
+                )
             else:
                 recent = volume.tail(20).mean()
                 previous = volume.iloc[-40:-20].mean() if len(volume) >= 40 else None

@@ -1,4 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
+import { getJob } from '@/api/runtimeClient'
+import { runtimeQueryKeys } from '@/api/runtimeQueryKeys'
 import { Badge, Button, Card } from '@/components/ui'
 import { useTickerNews } from '@/hooks/useTickerNews'
 import { useWatchlist } from '@/hooks/useWatchlist'
@@ -11,9 +14,23 @@ export function TickerDetail() {
   const { symbol: rawSymbol } = useParams<{ symbol: string }>()
   const symbol = (rawSymbol ?? '').toUpperCase()
 
-  const { watchlist, isLoading } = useWatchlist()
+  const { watchlist, isLoading, runAnalyst, isRunning, runError } = useWatchlist()
   const entry = watchlist.find((item) => item.symbol === symbol)
   const { news } = useTickerNews(symbol ? [symbol] : [])
+
+  const lastJobId = entry?.last_job_id ?? undefined
+  const lastJobQuery = useQuery({
+    queryKey: runtimeQueryKeys.job(lastJobId),
+    queryFn: () => getJob(lastJobId!),
+    enabled: Boolean(lastJobId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      return status === 'succeeded' || status === 'failed' ? false : 2000
+    },
+  })
+  const jobStatus = lastJobQuery.data?.status
+  const inFlight = jobStatus === 'queued' || jobStatus === 'running'
+  const runLabel = inFlight ? 'Analyst running…' : isRunning ? 'Starting…' : 'Run analyst now'
 
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-canvas text-content">
@@ -56,9 +73,21 @@ export function TickerDetail() {
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
             <section>
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-primary">
-                Analyst result
-              </h2>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-primary">
+                  Analyst result
+                </h2>
+                {entry ? (
+                  <Button
+                    size="sm"
+                    onClick={() => void runAnalyst(symbol)}
+                    disabled={isRunning || inFlight}
+                  >
+                    {runLabel}
+                  </Button>
+                ) : null}
+              </div>
+              {runError ? <p className="mb-3 text-sm text-danger">{runError}</p> : null}
               {entry?.last_job_id ? (
                 <AnalystResultSummary jobId={entry.last_job_id} />
               ) : (

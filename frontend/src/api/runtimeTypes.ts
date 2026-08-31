@@ -508,6 +508,7 @@ export interface WatchEntry {
   reference_price: number | null
   last_close: number | null
   last_change_pct: number | null
+  last_daily_change_pct: number | null
   last_checked_at: number | null
   last_triggered_at: number | null
   last_job_id: string | null

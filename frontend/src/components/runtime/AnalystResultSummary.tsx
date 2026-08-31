@@ -1,9 +1,13 @@
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { getJob, listJobEvidence } from '@/api/runtimeClient'
 import { runtimeQueryKeys } from '@/api/runtimeQueryKeys'
+import { workflowEvidence } from '@/api/runtimeWorkflowAdapter'
+import type { WorkflowEvidenceStatus } from '@/api/runtimeWorkflowTypes'
 import type { AnalystOutput } from '@/api/runtimeTypes'
 import { Badge, Button, Card } from '@/components/ui'
+import { AnalystReportCard } from './WorkflowResultDetails'
 import { JOB_STATUS_LABEL, JOB_STATUS_TONE } from './tickerFormat'
 
 /** Compact analyst-run summary for a ticker, from its latest auto-run job. */
@@ -27,6 +31,11 @@ export function AnalystResultSummary({ jobId }: { jobId: string }) {
     retry: 1,
   })
 
+  const evidence = useMemo(
+    () => (job ? workflowEvidence(job, evidenceQuery.data ?? []) : []),
+    [job, evidenceQuery.data],
+  )
+
   if (jobQuery.isLoading) {
     return <Card tone="subtle" className="p-4 text-sm text-content-muted">Loading analyst run…</Card>
   }
@@ -39,6 +48,13 @@ export function AnalystResultSummary({ jobId }: { jobId: string }) {
     : []
   const text = job.result?.kind === 'analyst_text' ? job.result.payload.text : null
   const evidenceCount = evidenceQuery.data?.length ?? 0
+
+  const evidenceStatus: WorkflowEvidenceStatus = evidenceQuery.isError
+    ? 'error'
+    : evidenceQuery.isLoading
+      ? 'loading'
+      : 'ready'
+  const evidenceError = evidenceQuery.error instanceof Error ? evidenceQuery.error.message : null
 
   return (
     <Card className="p-4">
@@ -59,30 +75,13 @@ export function AnalystResultSummary({ jobId }: { jobId: string }) {
       ) : null}
 
       {reports.length > 0 ? (
-        <div className="mt-4 space-y-4">
-          {reports.map((report) => (
-            <div key={report.analyst}>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-                {report.analyst.replace(/_/g, ' ')}
-              </p>
-              {report.findings.length > 0 ? (
-                <ul className="mt-1.5 space-y-1.5">
-                  {report.findings.map((finding) => (
-                    <li key={finding.evidence_id} className="flex gap-2 text-sm text-content-secondary">
-                      <span className="mt-0.5 shrink-0 text-xs font-medium text-content-muted">
-                        {finding.evidence_id}
-                      </span>
-                      <span>{finding.claim}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-1.5 text-sm text-content-muted">
-                  No relevant information was found by this analyst.
-                </p>
-              )}
-            </div>
-          ))}
+        <div className="mt-4">
+          <AnalystReportCard
+            reports={reports}
+            evidence={evidence}
+            evidenceStatus={evidenceStatus}
+            evidenceError={evidenceError}
+          />
         </div>
       ) : text ? (
         <p className="mt-3 whitespace-pre-wrap text-sm text-content-secondary">{text}</p>
