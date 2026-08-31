@@ -16,8 +16,11 @@ WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH"
 
-# Only the runtime service package is needed (no data/ or metadata/).
+# Only the runtime service package is needed (no data/).
 COPY agent_runtime/ ./agent_runtime/
+
+# Symbol universe CSV
+COPY metadata/ ./metadata/
 
 # Skills are bind-mounted at /app/skills at run time (not baked in).
 ENV RUNTIME_SKILLS_DIR=/app/skills
