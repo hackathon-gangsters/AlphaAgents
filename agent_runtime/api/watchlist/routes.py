@@ -14,9 +14,13 @@ from __future__ import annotations
 import asyncio
 import logging
 
+import inngest
 from fastapi import APIRouter, HTTPException
 
 from agent_runtime.api import deps
+from agent_runtime.api.deps import backend, inngest_client
+from agent_runtime.constants import EVENT_JOB_SUBMITTED
+from agent_runtime.models import JobRecord, JobSpec, JobStatus, WorkflowKind
 from agent_runtime.watchlist_models import AddTickerRequest, WatchEntry
 from agent_runtime.workflow.analyst.utils.market_tools import get_market_snapshot
 
@@ -64,3 +68,42 @@ async def remove_ticker(symbol: str) -> None:
     removed = await deps.watchlist_store().delete(symbol)
     if not removed:
         raise HTTPException(status_code=404, detail="ticker not on watchlist")
+
+
+@router.post("/watchlist/{symbol}/run", response_model=WatchEntry, status_code=201)
+async def run_analyst(symbol: str) -> WatchEntry:
+    """Start an analyst run for a watched ticker on demand (ignores threshold)"""
+    store = deps.watchlist_store()
+    entry = await store.get(symbol)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="ticker not on watchlist")
+
+    if entry.last_job_id:
+        existing = await backend.store.get(entry.last_job_id)
+        if existing is not None and existing.status in (
+            JobStatus.QUEUED,
+            JobStatus.RUNNING,
+        ):
+            raise HTTPException(
+                status_code=409, detail="an analyst run is already in progress"
+            )
+
+    record = JobRecord(
+        spec=JobSpec(
+            session_id=f"watchlist:{entry.symbol}",
+            message=f"Run the analyst team and report what is driving the current price of {entry.symbol}.",
+            workflow_kind=WorkflowKind.ANALYST,
+        ),
+        status=JobStatus.QUEUED,
+    )
+    await backend.store.create(record)
+    await inngest_client.send(
+        inngest.Event(name=EVENT_JOB_SUBMITTED, data={"job_id": record.job_id})
+    )
+
+    entry.last_job_id = record.job_id
+    await store.put(entry)
+    logger.info(
+        "watchlist manual run: %s -> analyst job %s", entry.symbol, record.job_id
+    )
+    return entry

@@ -38,6 +38,14 @@ export async function addTicker(symbol: string, thresholdPct: number): Promise<W
   })
 }
 
+export async function runAnalyst(symbol: string): Promise<WatchEntry> {
+  return requestJson<WatchEntry>(
+    `/watchlist/${encodeURIComponent(symbol)}/run`,
+    'Run analyst',
+    { method: 'POST' },
+  )
+}
+
 export async function removeTicker(symbol: string): Promise<void> {
   const response = await fetch(`${base()}/watchlist/${encodeURIComponent(symbol)}`, {
     method: 'DELETE',
