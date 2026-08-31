@@ -42,6 +42,14 @@ class Capability(str, Enum):
     READ_URL = "read_url"
 
 
+class ReasoningEffort(str, Enum):
+    """Backend-neutral reasoning budget for a direct agent call."""
+
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
 # Default web toolset for a subagent that does not override its capabilities.
 DEFAULT_CAPABILITIES: frozenset[Capability] = frozenset(
     {Capability.SEARCH_WEB, Capability.READ_URL}
@@ -86,6 +94,7 @@ class DirectAgentSpec:
     instructions: str
     custom_tools: Sequence[Callable[..., Any]] = field(default_factory=tuple)
     response_model: type[BaseModel] | None = None
+    reasoning_effort: ReasoningEffort | None = None
 
     @property
     def tools(self) -> Sequence[Callable[..., Any]]:

@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from requests.exceptions import ChunkedEncodingError
 
 from agent_runtime.config import SKILLS_DIR
+from agent_runtime.models import TraceEvent
 from agent_runtime.workflow import agents, trace_client
 from agent_runtime.workflow.agents import (
     AgentInvocationError,
@@ -25,7 +26,12 @@ from agent_runtime.workflow.agents import (
     run_agent_with_response_model,
 )
 from agent_runtime.workflow.analyst.schema import AnalystReport
-from agent_runtime.workflow.backends import Capability, SubagentSpec, TeamSpec
+from agent_runtime.workflow.backends import (
+    Capability,
+    ReasoningEffort,
+    SubagentSpec,
+    TeamSpec,
+)
 from agent_runtime.workflow.backends import antigravity_backend as ab
 from agent_runtime.workflow.backends.base import AgentConfigurationError
 from agent_runtime.workflow.research.models import ThesisResearchResult
@@ -85,6 +91,25 @@ def test_build_config_custom_skills_paths():
     team = TeamSpec("o", [SubagentSpec("a", "d", "i")])
     cfg = ab.build_config(team, skills_paths=["/x"])
     assert cfg.skills_paths == ["/x"]
+
+
+def test_vertex_direct_config_applies_bounded_reasoning_effort(monkeypatch):
+    monkeypatch.setattr(ab.config, "USE_VERTEX", True)
+    monkeypatch.setattr(ab.config, "GCP_PROJECT", "test-project")
+    monkeypatch.setattr(ab.config, "GCP_LOCATION", "us-central1")
+    monkeypatch.setattr(ab.config, "VERTEX_MODEL", "gemini-2.5-flash")
+
+    spec = build_direct_agent_config(
+        "return a strategy",
+        reasoning_effort=ReasoningEffort.LOW,
+    )
+    cfg = ab.build_direct_config(spec)
+
+    text_model = next(
+        model for model in cfg.models if types.ModelType.TEXT in model.types
+    )
+    assert text_model.name == "gemini-2.5-flash"
+    assert text_model.endpoint.options.thinking_level is types.ThinkingLevel.LOW
 
 
 async def test_direct_custom_tool_survives_antigravity_config_deepcopy():

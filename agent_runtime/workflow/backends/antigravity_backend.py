@@ -29,6 +29,7 @@ from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.backends.base import (
     Capability,
     DirectAgentSpec,
+    ReasoningEffort,
     SubagentSpec,
     TeamSpec,
 )
@@ -98,10 +99,26 @@ def _subagent_config(spec: SubagentSpec) -> types.SubagentConfig:
     )
 
 
-def _model_backend_kwargs() -> dict[str, Any]:
+def _model_backend_kwargs(
+    reasoning_effort: ReasoningEffort | None = None,
+) -> dict[str, Any]:
     """Return Vertex configuration when Antigravity is using Vertex AI."""
     if not config.USE_VERTEX:
         return {}
+    if reasoning_effort is not None:
+        return {
+            "model": types.ModelTarget(
+                name=config.VERTEX_MODEL,
+                types=[types.ModelType.TEXT],
+                endpoint=types.VertexEndpoint(
+                    project=config.GCP_PROJECT,
+                    location=config.GCP_LOCATION,
+                    options=types.GeminiModelOptions(
+                        thinking_level=types.ThinkingLevel(reasoning_effort.value)
+                    ),
+                ),
+            )
+        }
     return {
         "vertex": True,
         "project": config.GCP_PROJECT,
@@ -141,7 +158,7 @@ def build_direct_config(agent: DirectAgentSpec) -> LocalAgentConfig:
         response_schema=agent.response_model,
         skills_paths=[],
         hooks=TRACE_HOOKS,
-        **_model_backend_kwargs(),
+        **_model_backend_kwargs(agent.reasoning_effort),
     )
 
 
@@ -268,7 +285,9 @@ class AntigravityBackend:
                 elif isinstance(chunk, types.Text):
                     parts.append(chunk.text)
                     if not prefer_structured_output:
-                        await trace_client.emit(TraceEvent(kind="text", text=chunk.text))
+                        await trace_client.emit(
+                            TraceEvent(kind="text", text=chunk.text)
+                        )
 
             if prefer_structured_output:
                 structured = await response.structured_output()

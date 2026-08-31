@@ -32,8 +32,9 @@ and [agent runtime](../agent-runtime.md) for implemented behavior.
 
 ## Running an Implemented Team
 
-After starting the full Docker environment with `make stack`, open the admin
-route for the boundary you want to exercise:
+After copying `.env.example` to `.env`, setting `GEMINI_API_KEY`, and starting
+the Docker environment with `make stack`, open the route for the boundary you
+want to exercise:
 
 | Goal | Browser route | What runs |
 | --- | --- | --- |

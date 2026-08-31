@@ -75,7 +75,9 @@ services:
       WORKFLOW_IMAGE: ${IMAGE_BASE:-us-central1-docker.pkg.dev/alphaagent-506816/alphaagent}/workflow:${IMAGE_TAG:-latest}
       WORKFLOW_NETWORK: alphaagent-workflow-net
       SANDBOX_TIMEOUT_SECONDS: "600"
+      DIRECT_AGENT_TIMEOUT_SECONDS: "180"
       SANDBOX_CONCURRENCY: "3"
+      STRATEGY_EXECUTION_TIMEOUT_SECONDS: "30"
     env_file: .env
     volumes:
       - ./skills:/app/skills:ro

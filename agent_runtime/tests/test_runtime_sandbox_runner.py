@@ -10,9 +10,11 @@ from agent_runtime import sandbox_runner
 from agent_runtime.config import WORKFLOW_IMAGE
 from agent_runtime.constants import (
     ENV_AGENT_BACKEND,
+    ENV_DIRECT_AGENT_TIMEOUT,
     ENV_GOOGLE_APP_CREDS,
     ENV_JOB_INPUT,
     ENV_REDIS_URL,
+    ENV_STRATEGY_EXECUTION_TIMEOUT,
     ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     ENV_YFINANCE_TIMEOUT,
     SANDBOX_GCP_CREDS_PATH,
@@ -90,6 +92,8 @@ def test_run_in_sandbox_success_and_run_args():
     assert kw["environment"]["AGENT_API_KEY"] == "secret"
     assert ENV_JOB_INPUT in kw["environment"]  # job passed in via env (option a)
     assert kw["environment"][ENV_AGENT_BACKEND] in {"antigravity", "openai"}
+    assert float(kw["environment"][ENV_DIRECT_AGENT_TIMEOUT]) > 0
+    assert float(kw["environment"][ENV_STRATEGY_EXECUTION_TIMEOUT]) > 2
     assert float(kw["environment"][ENV_YFINANCE_TIMEOUT]) > 0
     assert int(kw["environment"][ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS]) >= 1
     assert ENV_REDIS_URL not in kw["environment"]

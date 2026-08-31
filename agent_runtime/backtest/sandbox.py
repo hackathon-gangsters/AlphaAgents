@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from agent_runtime.backtest.models import Signal
+from agent_runtime.config import STRATEGY_EXECUTION_TIMEOUT_SECONDS
 
 SIGNAL_FUNCTION_NAME = "generate_signals"
 VALID_SIGNALS = frozenset(signal.value for signal in Signal)
@@ -167,7 +168,7 @@ def execute_signal_function(
     data: pd.DataFrame,
     parameters: Mapping[str, str | bool | int | float],
     *,
-    timeout_seconds: float = 2.0,
+    timeout_seconds: float = STRATEGY_EXECUTION_TIMEOUT_SECONDS,
     verify_prefix_invariance: bool = True,
     max_rows: int = 10_000,
 ) -> pd.Series:

@@ -8,16 +8,19 @@ and campaign routing are separate downstream workflow boundaries.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Iterable
 from typing import TypeVar
 
+from agent_runtime.config import DIRECT_AGENT_TIMEOUT_SECONDS
 from agent_runtime.models import TraceEvent
 from agent_runtime.workflow import trace_client
 from agent_runtime.workflow.agents import (
     build_direct_agent_config,
     run_agent_with_response_model,
 )
+from agent_runtime.workflow.backends import ReasoningEffort
 from agent_runtime.workflow.research.models import (
     CandidateThesis,
     ResearchTeamInput,
@@ -103,6 +106,7 @@ async def run_strategy_researcher(
     config = build_direct_agent_config(
         STRATEGY_RESEARCHER_INSTRUCTIONS,
         response_model=StrategyResearchResult,
+        reasoning_effort=ReasoningEffort.LOW,
     )
     prompt = (
         "Return one StrategyResearchResult JSON object.\n\n"
@@ -145,6 +149,7 @@ async def run_strategy_researcher(
         prompt=prompt,
         response_model=StrategyResearchResult,
         response_validator=validate_response,
+        timeout_seconds=DIRECT_AGENT_TIMEOUT_SECONDS,
     )
 
 
@@ -155,16 +160,22 @@ async def _run_research_agent(
     prompt: str,
     response_model: type[ResearchResultT],
     response_validator,
+    timeout_seconds: float | None = None,
 ) -> ResearchResultT:
     """Run one direct agent with lifecycle tracing around its repair budget."""
     await _emit_research_stage(stage, status="started")
     try:
         with trace_client.actor_scope(stage):
-            result = await run_agent_with_response_model(
+            invocation = run_agent_with_response_model(
                 config,
                 prompt,
                 response_model,
                 response_validator=response_validator,
+            )
+            result = (
+                await invocation
+                if timeout_seconds is None
+                else await asyncio.wait_for(invocation, timeout=timeout_seconds)
             )
     except Exception:
         await _emit_research_stage(stage, status="failed")

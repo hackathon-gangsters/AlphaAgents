@@ -83,6 +83,11 @@ the SDK finish tool's structured payload rather than its terminal text (often
 This is an internal adapter detail; the runtime API and frontend contracts are
 unchanged.
 
+The Strategy Researcher uses low model reasoning effort because its output is
+already constrained by a typed schema, deterministic code preflight, and one
+bounded repair. Each initial or repair invocation has a 180-second deadline so
+dynamic model thinking cannot consume the complete 600-second sandbox budget.
+
 The Antigravity adapter also retries one prematurely terminated response stream
 (`ChunkedEncodingError`) with a one-second exponential-backoff start. Persistent
 stream failures still reach the existing bounded agent-invocation retry path.

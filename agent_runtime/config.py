@@ -14,17 +14,20 @@ from enum import Enum
 from dotenv import load_dotenv
 
 from agent_runtime.constants import (
+    DEFAULT_DIRECT_AGENT_TIMEOUT_SECONDS,
     DEFAULT_GCP_LOCATION,
     DEFAULT_REDIS_URL,
     DEFAULT_SANDBOX_CONCURRENCY,
     DEFAULT_SANDBOX_TIMEOUT_SECONDS,
     DEFAULT_SKILLS_DIR,
+    DEFAULT_STRATEGY_EXECUTION_TIMEOUT_SECONDS,
     DEFAULT_SYMBOLS_CSV,
     DEFAULT_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     DEFAULT_VERTEX_MODEL,
     DEFAULT_WORKFLOW_IMAGE,
     DEFAULT_YFINANCE_TIMEOUT_SECONDS,
     ENV_AGENT_BACKEND,
+    ENV_DIRECT_AGENT_TIMEOUT,
     ENV_GCP_LOCATION,
     ENV_GCP_PROJECT,
     ENV_GOOGLE_APP_CREDS,
@@ -37,6 +40,7 @@ from agent_runtime.constants import (
     ENV_SANDBOX_CONCURRENCY,
     ENV_SANDBOX_TIMEOUT,
     ENV_SKILLS_DIR,
+    ENV_STRATEGY_EXECUTION_TIMEOUT,
     ENV_SYMBOLS_CSV,
     ENV_TRACE_COLLECTOR_URL,
     ENV_USE_VERTEX,
@@ -132,11 +136,23 @@ SANDBOX_TIMEOUT_SECONDS: int = int(
 SANDBOX_CONCURRENCY: int = int(
     os.getenv(ENV_SANDBOX_CONCURRENCY, str(DEFAULT_SANDBOX_CONCURRENCY))
 )
+DIRECT_AGENT_TIMEOUT_SECONDS: float = float(
+    os.getenv(
+        ENV_DIRECT_AGENT_TIMEOUT,
+        str(DEFAULT_DIRECT_AGENT_TIMEOUT_SECONDS),
+    )
+)
 
-# Yahoo Finance is an external, mutable provider.  Keep request timeouts and
-# retry budgets outside the frozen experiment specification so a planner cannot
-# tune transport behavior after seeing results.  These values are passed to the
-# child sandbox by ``run_in_sandbox``.
+# Strategy execution and Yahoo Finance are runtime boundaries. Keep their
+# timeout/retry controls outside the frozen experiment specification so a
+# planner cannot tune operational behavior after seeing results. These values
+# are passed to the child sandbox by ``run_in_sandbox``.
+STRATEGY_EXECUTION_TIMEOUT_SECONDS: float = float(
+    os.getenv(
+        ENV_STRATEGY_EXECUTION_TIMEOUT,
+        str(DEFAULT_STRATEGY_EXECUTION_TIMEOUT_SECONDS),
+    )
+)
 YFINANCE_TIMEOUT_SECONDS: float = float(
     os.getenv(ENV_YFINANCE_TIMEOUT, str(DEFAULT_YFINANCE_TIMEOUT_SECONDS))
 )
@@ -146,6 +162,10 @@ VALIDATION_ACQUISITION_MAX_ATTEMPTS: int = int(
         str(DEFAULT_VALIDATION_ACQUISITION_MAX_ATTEMPTS),
     )
 )
+if STRATEGY_EXECUTION_TIMEOUT_SECONDS <= 0:
+    raise ValueError(f"{ENV_STRATEGY_EXECUTION_TIMEOUT} must be greater than zero")
+if DIRECT_AGENT_TIMEOUT_SECONDS <= 0:
+    raise ValueError(f"{ENV_DIRECT_AGENT_TIMEOUT} must be greater than zero")
 if YFINANCE_TIMEOUT_SECONDS <= 0:
     raise ValueError(f"{ENV_YFINANCE_TIMEOUT} must be greater than zero")
 if VALIDATION_ACQUISITION_MAX_ATTEMPTS < 1:

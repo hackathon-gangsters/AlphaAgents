@@ -12,8 +12,12 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from agent_runtime.workflow.backends import DirectAgentSpec, get_backend
 from agent_runtime.workflow import trace_client
+from agent_runtime.workflow.backends import (
+    DirectAgentSpec,
+    ReasoningEffort,
+    get_backend,
+)
 from agent_runtime.workflow.backends.base import AgentConfigurationError
 
 ResponseModelT = TypeVar("ResponseModelT", bound=BaseModel)
@@ -46,12 +50,14 @@ def build_direct_agent_config(
     *,
     custom_tools: Sequence[Callable[..., Any]] = (),
     response_model: type[BaseModel] | None = None,
+    reasoning_effort: ReasoningEffort | None = None,
 ) -> DirectAgentSpec:
     """Build the neutral specification for one directly invoked agent."""
     return DirectAgentSpec(
         instructions=instructions,
         custom_tools=tuple(custom_tools),
         response_model=response_model,
+        reasoning_effort=reasoning_effort,
     )
 
 

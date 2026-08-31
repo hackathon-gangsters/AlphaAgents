@@ -15,38 +15,34 @@ by `src/App.tsx`. Its architecture and migration guardrails are documented in
 
 - Node.js 20+ (CI and Docker use Node 22)
 - npm 10+
+- Docker Desktop and a Gemini API key for live workflow runs
 
 ## Local development
 
 ```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev
-```
-
-Vite serves the UI at `http://localhost:5173`.
-
-The active runtime workspace needs the runtime API to create and inspect jobs:
-
-```bash
+cp .env.example .env                       # add GEMINI_API_KEY
+cp frontend/.env.example frontend/.env
 make runtime-up
+make frontend
 ```
 
-For the complete local stack, including the primary backend and frontend, use
-`make stack` from the repository root.
+Run these commands from the repository root. Vite serves the UI at
+`http://localhost:5173`; the runtime API, Redis, and Inngest run in Docker. For
+an all-Docker setup, use `make stack` instead. The older `alpha_agents` API has
+been retired.
 
 ## Environment
 
 | Variable | Default | Used by |
 | --- | --- | --- |
 | `VITE_RUNTIME_API_URL` | `http://localhost:8100` | Active runtime workspace and admin console |
-| `VITE_API_BASE_URL` | `http://localhost:8000` | Legacy HTTP chat path |
-| `VITE_USE_MOCK_API` | `true` | Legacy non-streaming chat adapter only |
 
-In the production container, nginx proxies `/api/` to the primary backend and
-`/runtime/` to the runtime service. The browser therefore uses same-origin
-paths rather than direct service URLs.
+`VITE_API_BASE_URL` and `VITE_USE_MOCK_API` remain in source only for the
+unrouted legacy artifact/chat workspace and are not needed for setup.
+
+In the production container, nginx proxies `/runtime/` to the runtime service
+and returns `410 Gone` for the retired `/api/` path. The browser therefore uses
+a same-origin runtime path rather than a direct service URL.
 
 ## Routes
 

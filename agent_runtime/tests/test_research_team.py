@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import date
 
 import pytest
 
 from agent_runtime.workflow import agents
+from agent_runtime.workflow.backends import ReasoningEffort
 from agent_runtime.workflow.research import team as research_team
 from agent_runtime.workflow.research.models import (
     AnalystOutput,
@@ -246,9 +248,33 @@ async def test_strategy_researcher_limits_prompt_to_thesis_referenced_evidence(
     config = captured["config"]
     assert config.custom_tools == ()
     assert config.response_model is StrategyResearchResult
+    assert config.reasoning_effort is ReasoningEffort.LOW
     assert STRATEGY_CODE_CONTRACT in config.instructions
     assert "raw scalar value" in STRATEGY_CODE_CONTRACT
     assert 'Never use `parameters["lookback"]["value"]`' in STRATEGY_CODE_CONTRACT
+
+
+async def test_strategy_researcher_has_a_stage_deadline(monkeypatch):
+    async def never_finishes(*args, **kwargs):
+        del args, kwargs
+        await asyncio.Event().wait()
+
+    stages: list[str] = []
+
+    async def capture_stage(stage, status):
+        del stage
+        stages.append(status)
+
+    monkeypatch.setattr(research_team, "run_agent_with_response_model", never_finishes)
+    monkeypatch.setattr(research_team, "_emit_research_stage", capture_stage)
+    monkeypatch.setattr(research_team, "DIRECT_AGENT_TIMEOUT_SECONDS", 0.01)
+
+    with pytest.raises(TimeoutError):
+        await research_team.run_strategy_researcher(
+            _research_input(), _completed_theses()
+        )
+
+    assert stages == ["started", "failed"]
 
 
 async def test_strategy_researcher_repeats_execution_contract_during_preflight_repair(

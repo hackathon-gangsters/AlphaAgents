@@ -63,6 +63,8 @@ The runtime reads these principal settings from `.env` and Compose:
 | `WORKFLOW_NETWORK` | Network attached to sandbox containers | unset outside Compose |
 | `SANDBOX_TIMEOUT_SECONDS` | Per-job wall-clock limit | `600` |
 | `SANDBOX_CONCURRENCY` | Maximum concurrent workflow jobs | `3` |
+| `DIRECT_AGENT_TIMEOUT_SECONDS` | Per-call Strategy Researcher model deadline, including response repair | `180` |
+| `STRATEGY_EXECUTION_TIMEOUT_SECONDS` | Per-symbol strategy worker limit, including prefix-invariance checks | `30` |
 | `YFINANCE_TIMEOUT_SECONDS` | Timeout passed to each Yahoo Finance download | `20` |
 | `VALIDATION_ACQUISITION_MAX_ATTEMPTS` | Initial Yahoo request plus bounded retry budget | `3` |
 

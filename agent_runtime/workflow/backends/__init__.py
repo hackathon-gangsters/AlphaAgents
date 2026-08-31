@@ -17,6 +17,7 @@ from agent_runtime.workflow.backends.base import (
     DEFAULT_CAPABILITIES,
     Capability,
     DirectAgentSpec,
+    ReasoningEffort,
     SubagentSpec,
     TeamSpec,
 )
@@ -28,6 +29,7 @@ __all__ = [
     "Capability",
     "DEFAULT_CAPABILITIES",
     "DirectAgentSpec",
+    "ReasoningEffort",
     "SubagentSpec",
     "TeamSpec",
     "get_backend",

@@ -126,8 +126,9 @@ followed by two verdict attempts. The two finalists run sequentially. For the
 OpenAI-compatible backend, a single model request has a 60-second timeout and
 SDK retries of its own. The allowed stage path can therefore exceed the global
 container deadline before data acquisition and deterministic execution are
-included. The default Antigravity path has no explicit per-call timeout in this
-adapter.
+included. The Strategy Researcher now has a 180-second per-invocation timeout
+and uses low reasoning effort on the Antigravity Vertex path. Other direct
+Antigravity roles still have no explicit per-call timeout in this adapter.
 
 **Code context:**
 
@@ -171,7 +172,8 @@ timeout, which can look like bad research rather than a system fault.
 - [`_multiprocessing_context()`](../../agent_runtime/backtest/sandbox.py#L355-L361)
   explicitly prefers `fork`.
 - [`execute_signal_function()`](../../agent_runtime/backtest/sandbox.py#L165-L226)
-  starts one child process and applies a two-second timeout.
+  starts one child process and applies a configurable strategy-execution
+  timeout (30 seconds by default).
 - [`_run_discovery_with_traces()`](../../agent_runtime/workflow/research/workflow.py#L292-L316)
   invokes the discovery runner from a worker thread.
 - Signal safety tests live in
