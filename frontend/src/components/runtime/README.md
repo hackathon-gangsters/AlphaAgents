@@ -69,9 +69,11 @@ not merge their final reports.
 
 Direct Antigravity agents stream raw `text` events while they generate. The
 runtime emits a versioned `artifact` trace event only after a typed response or
-deterministic stage result is accepted. The selected-stage pane shows raw
-output while running, then its validated artifact immediately; the terminal
-job result remains the authority for complete campaign reports and chart data.
+deterministic stage result is accepted. The selected-stage pane is
+activity-first: it opens compact execution activity while a node is running,
+including live raw output, and presents the validated artifact beneath it. The
+terminal job result remains the authority for complete campaign reports and
+chart data.
 Validation trace events include `execution_id` and direct-agent text includes
 an `attempt` number so replay and repairs stay attached to the right stage.
 
