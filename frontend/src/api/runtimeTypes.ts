@@ -131,6 +131,7 @@ export interface InvestigatorConclusion {
 export interface InvestigatorReport {
   investigator: string
   conclusions: InvestigatorConclusion[]
+  limitations: string[]
 }
 
 export interface ValidationVerdict {
@@ -363,8 +364,27 @@ export interface ProgressiveValidationExperiment {
   warnings: string[]
   attempt_history: Array<{ phase: string; attempt_number: number; status: string; error_type?: string | null; message?: string | null }>
   failure: ExperimentFailure | null
-  performance_metrics: BacktestMetrics | null
-  risk_metrics: Record<string, number> | null
+  performance_metrics: ValidationPerformanceMetrics | null
+  risk_metrics: ValidationRiskMetrics | null
+}
+
+export interface ValidationPerformanceMetrics {
+  total_return_pct: number
+  benchmark_return_pct: number
+  excess_return_pct: number
+  cagr_pct: number
+  sharpe_ratio: number
+  win_rate_pct: number
+  profit_factor: number | 'infinity'
+  number_of_trades: number
+}
+
+export interface ValidationRiskMetrics {
+  annualized_volatility_pct: number
+  max_drawdown_pct: number
+  sortino_ratio: number
+  downside_deviation_pct: number
+  worst_day_return_pct: number
 }
 
 export interface ProgressiveFinalistValidation {

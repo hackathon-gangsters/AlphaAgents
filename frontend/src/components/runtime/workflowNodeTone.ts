@@ -1,8 +1,8 @@
 import type { WorkflowStatus } from '@/api/runtimeWorkflowTypes'
 
 export function workflowNodeTone(status: WorkflowStatus): string {
-  if (status === 'running') return 'border-primary-border bg-primary-soft/60'
-  if (status === 'completed') return 'border-success-border bg-success-soft/60'
+  if (status === 'running') return 'border-primary-border bg-primary-soft/40'
+  if (status === 'completed') return 'border-success-border bg-surface'
   if (status === 'failed') return 'border-danger-border bg-danger-soft/60'
   if (status === 'skipped') return 'border-border-strong bg-surface-subtle'
   return 'border-border bg-surface'

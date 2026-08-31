@@ -786,9 +786,11 @@ export function ClaimEvidenceDisclosure({
 export function ClaimEvidenceList({
   claims,
   emptyMessage = "No claims were reported.",
+  showEvidence = true,
 }: {
   claims: EvidenceBackedClaim[];
   emptyMessage?: string;
+  showEvidence?: boolean;
 }) {
   if (claims.length === 0)
     return (
@@ -810,7 +812,7 @@ export function ClaimEvidenceList({
           </span>
           <p className="min-w-0 whitespace-pre-wrap break-words text-sm font-medium leading-6 text-content">
             {claim.text}
-            <ClaimEvidenceDisclosure evidence={claim.evidence} />
+            {showEvidence ? <ClaimEvidenceDisclosure evidence={claim.evidence} /> : null}
           </p>
         </li>
       ))}

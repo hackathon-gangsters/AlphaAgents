@@ -47,19 +47,6 @@ import {
   ValidationVerdictCard,
 } from "./reports/ValidationReport";
 
-function Metric({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface-subtle/60 px-3 py-3">
-      <dt className="text-[10px] font-semibold uppercase tracking-wide text-content-muted">
-        {label}
-      </dt>
-      <dd className="mt-1 break-words text-sm font-semibold text-content">
-        {value}
-      </dd>
-    </div>
-  );
-}
-
 function ResultSection({
   title,
   children,
@@ -415,6 +402,9 @@ function ValidationStageDetails({
   result: ValidationRunResult;
   agent: WorkflowAgent;
 }) {
+  const experimentProgress = agent.artifact?.kind === "validation_experiment"
+    ? (agent.artifact.payload as ProgressiveValidationExperiment)
+    : undefined;
   if (
     agent.stage === "performance_investigator" ||
     agent.id.includes("validation_performance")
@@ -441,7 +431,12 @@ function ValidationStageDetails({
     agent.stage === "finalist_validation" ||
     agent.id.includes("validation_experiment")
   ) {
-    return <ValidationExperimentCard result={result} />;
+    return (
+      <ValidationExperimentCard
+        result={result}
+        progress={experimentProgress}
+      />
+    );
   }
   if (agent.stage === "verdict" || agent.id.includes("validation_verdict")) {
     return <ValidationVerdictCard result={result} />;
@@ -806,22 +801,6 @@ function StrategyDetails({
   );
 }
 
-const COMPARISON_METRICS: Array<{
-  label: string;
-  value: (metrics: BacktestMetrics) => string;
-}> = [
-  {
-    label: "Total return",
-    value: (metrics) => `${metrics.total_return_pct.toFixed(2)}%`,
-  },
-  { label: "CAGR", value: (metrics) => `${metrics.cagr_pct.toFixed(2)}%` },
-  { label: "Sharpe", value: (metrics) => metrics.sharpe_ratio.toFixed(2) },
-  {
-    label: "Max drawdown",
-    value: (metrics) => `${metrics.max_drawdown_pct.toFixed(2)}%`,
-  },
-];
-
 const ADVANCED_METRICS: Array<{
   label: string;
   value: (metrics: BacktestMetrics) => string;
@@ -865,7 +844,6 @@ function ScenarioComparison({
   candidate: DiscoveryCandidateResult;
 }) {
   const runs = [
-    { label: "Baseline", run: candidate.baseline },
     { label: "Transaction cost", run: candidate.cost_stress },
     { label: "Execution delay", run: candidate.delay_stress },
   ].flatMap((item) => (item.run ? [{ label: item.label, run: item.run }] : []));
@@ -897,9 +875,7 @@ function ScenarioComparison({
                   {run.metrics.total_return_pct.toFixed(2)}%
                 </td>
                 <td className="px-3 py-2.5 text-content-secondary">
-                  {label === "Baseline"
-                    ? "—"
-                    : difference(run.metrics.total_return_pct, baselineReturn)}
+                  {difference(run.metrics.total_return_pct, baselineReturn)}
                 </td>
                 <td className="px-3 py-2.5 font-semibold text-content">
                   {run.metrics.sharpe_ratio.toFixed(2)}
@@ -932,9 +908,7 @@ function ScenarioComparison({
                   Change
                 </dt>
                 <dd className="mt-1 text-sm font-semibold text-content">
-                  {label === "Baseline"
-                    ? "—"
-                    : difference(run.metrics.total_return_pct, baselineReturn)}
+                  {difference(run.metrics.total_return_pct, baselineReturn)}
                 </dd>
               </div>
               <div>
@@ -1078,17 +1052,9 @@ function DiagnosticsSummary({
   return (
     <section className="border-t border-border pt-4">
       <h6 className="text-xs font-semibold text-content-secondary">
-        Selection diagnostics
+        Robustness diagnostics
       </h6>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs sm:grid-cols-3">
-        <div>
-          <dt className="font-semibold text-content-muted">Eligibility</dt>
-          <dd
-            className={`mt-1 font-semibold ${diagnostic.eligible ? "text-success" : "text-warning"}`}
-          >
-            {diagnostic.eligible ? "Eligible" : "Not eligible"}
-          </dd>
-        </div>
         <div>
           <dt className="font-semibold text-content-muted">Positive periods</dt>
           <dd className="mt-1 font-semibold text-content">
@@ -1122,12 +1088,77 @@ function DiagnosticsSummary({
   );
 }
 
+type EligibilityStatus = "eligible" | "ineligible" | "failed" | "unavailable";
+
+function eligibilityStatus(
+  candidate: DiscoveryCandidateResult | undefined,
+  diagnostic: SelectionDiagnostics | undefined,
+): EligibilityStatus {
+  if (!candidate) return "unavailable";
+  if (candidate.status === "FAILED" || candidate.failure) return "failed";
+  if (!diagnostic) return "unavailable";
+  return diagnostic.eligible ? "eligible" : "ineligible";
+}
+
+function eligibilityLabel(status: EligibilityStatus): string {
+  return {
+    eligible: "Eligible",
+    ineligible: "Not eligible",
+    failed: "Run failed",
+    unavailable: "Unavailable",
+  }[status];
+}
+
+function EligibilitySummary({
+  candidate,
+  diagnostic,
+}: {
+  candidate: DiscoveryCandidateResult | undefined;
+  diagnostic: SelectionDiagnostics | undefined;
+}) {
+  const status = eligibilityStatus(candidate, diagnostic);
+  if (status === "eligible") return null;
+  const failures = candidate?.eligibility_failures ?? [];
+
+  return (
+    <section className="border-t border-border pt-4">
+      <h5 className="text-xs font-semibold text-content-secondary">Eligibility notes</h5>
+      <p className="mt-2 text-sm leading-6 text-content-secondary">
+        {status === "ineligible"
+            ? "Not eligible for selector review."
+            : status === "failed"
+              ? "The historical run failed, so this configuration cannot be reviewed by the selector."
+              : "Eligibility is unavailable because a complete candidate result or diagnostic record was not retained."}
+      </p>
+      {status === "ineligible" && failures.length === 0 ? (
+        <p className="mt-2 text-xs leading-5 text-content-muted">
+          The recorded diagnostics did not meet the selection criteria.
+        </p>
+      ) : null}
+      {failures.length > 0 ? (
+        <div className="mt-3">
+          <p className="text-xs font-semibold text-content-secondary">Eligibility checks</p>
+          <div className="mt-2">
+            <TextList items={failures} tone="warning" />
+          </div>
+        </div>
+      ) : null}
+      {candidate?.failure ? (
+        <p className="mt-3 text-sm leading-6 text-danger">{candidate.failure.message}</p>
+      ) : null}
+    </section>
+  );
+}
+
+/*
 function VariantComparison({
   variants,
   selectedCandidateIds,
+  diagnostics,
 }: {
   variants: Partial<Record<ParameterVariant, DiscoveryCandidateResult>>;
   selectedCandidateIds: Set<string>;
+  diagnostics: Map<string, SelectionDiagnostics>;
 }) {
   const metricValue = (
     candidate: DiscoveryCandidateResult | undefined,
@@ -1146,17 +1177,18 @@ function VariantComparison({
                 const selected = Boolean(
                   candidate && selectedCandidateIds.has(candidate.candidate_id),
                 );
+                const status = eligibilityStatus(
+                  candidate,
+                  candidate ? diagnostics.get(candidate.candidate_id) : undefined,
+                );
                 return (
                   <th
                     key={variant}
                     className={`px-3 py-2.5 font-semibold ${selected ? "bg-primary-soft text-primary" : ""}`}
                   >
                     <span className="block">{displayVariant(variant)}</span>
-                    {selected ? (
-                      <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide">
-                        Selected finalist
-                      </span>
-                    ) : null}
+                    <span className="mt-2 block"><StatusPill tone={eligibilityTone(status)}>{eligibilityLabel(status)}</StatusPill></span>
+                    {selected ? <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wide">Finalist</span> : null}
                   </th>
                 );
               })}
@@ -1197,6 +1229,10 @@ function VariantComparison({
           const selected = Boolean(
             candidate && selectedCandidateIds.has(candidate.candidate_id),
           );
+          const status = eligibilityStatus(
+            candidate,
+            candidate ? diagnostics.get(candidate.candidate_id) : undefined,
+          );
           return (
             <section
               key={variant}
@@ -1206,11 +1242,10 @@ function VariantComparison({
                 <h5 className="text-sm font-semibold text-content">
                   {displayVariant(variant)}
                 </h5>
-                {selected ? (
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-primary">
-                    Selected finalist
-                  </span>
-                ) : null}
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  <StatusPill tone={eligibilityTone(status)}>{eligibilityLabel(status)}</StatusPill>
+                  {selected ? <StatusPill tone="primary">Finalist</StatusPill> : null}
+                </div>
               </div>
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
                 {COMPARISON_METRICS.map((metric) => (
@@ -1231,38 +1266,62 @@ function VariantComparison({
     </>
   );
 }
+*/
 
 function HistoricalFamily({
   family,
-  variants,
-  selectedCandidateIds,
-  diagnostics,
+  candidate,
+  diagnostic,
+  variant,
   fallbackTitle = "Historical result",
 }: {
   family?: StrategyFamilySpec;
-  variants: Partial<Record<ParameterVariant, DiscoveryCandidateResult>>;
-  selectedCandidateIds: Set<string>;
-  diagnostics: Map<string, SelectionDiagnostics>;
+  candidate: DiscoveryCandidateResult;
+  diagnostic: SelectionDiagnostics | undefined;
+  variant: ParameterVariant;
   fallbackTitle?: string;
 }) {
+  const title = familyTitle(family, fallbackTitle);
+  return (
+    <article className="border-t border-border pt-5">
+      <header>
+        <h4 className="text-sm font-semibold text-content">{title} · {displayVariant(variant)}</h4>
+        {family ? <p className="mt-1 text-xs text-content-muted">{family.universe.join(", ")} · {family.benchmark}</p> : null}
+      </header>
+      <div className="mt-4 space-y-4">
+        <section>
+          <h5 className="text-xs font-semibold text-content-secondary">Stress tests</h5>
+          <ScenarioComparison candidate={candidate} />
+        </section>
+        <ResultDisclosureCard title="More details" icon="diagnostics" contentClassName="space-y-4">
+          <EligibilitySummary candidate={candidate} diagnostic={diagnostic} />
+          <DiagnosticsSummary diagnostic={diagnostic} />
+          {candidate.subperiods.length > 0 ? <SubperiodSummary runs={candidate.subperiods} /> : null}
+          {candidate.warnings.length > 0 ? <TextList items={candidate.warnings} tone="warning" /> : null}
+          <AdvancedMetrics candidate={candidate} />
+        </ResultDisclosureCard>
+      </div>
+    </article>
+  );
+  /*
   const title = familyTitle(family, fallbackTitle);
   const availableVariants = PARAMETER_VARIANTS.filter(
     (variant) => variants[variant],
   );
-  const selectedVariant = availableVariants.find((variant) => {
+  const activeCandidate = variants[activeVariant];
+  const activeDiagnostic = activeCandidate
+    ? diagnostics.get(activeCandidate.candidate_id)
+    : undefined;
+  const eligibleCount = availableVariants.filter((variant) => {
     const candidate = variants[variant];
-    return candidate ? selectedCandidateIds.has(candidate.candidate_id) : false;
-  });
-  const defaultVariant =
-    selectedVariant ?? (variants.base ? "base" : availableVariants[0]);
-  const [activeVariant, setActiveVariant] = useState<ParameterVariant>(
-    defaultVariant ?? "base",
-  );
-  const activeCandidate =
-    variants[activeVariant] ?? variants[defaultVariant ?? "base"];
+    return candidate
+      ? eligibilityStatus(candidate, diagnostics.get(candidate.candidate_id)) === "eligible"
+      : false;
+  }).length;
+  const candidateCount = family ? PARAMETER_VARIANTS.length : availableVariants.length;
 
   return (
-    <article className="rounded-lg border border-border p-4">
+    <article id={id} className="scroll-mt-36 rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h4 className="text-sm font-semibold leading-6 text-content">
@@ -1274,13 +1333,17 @@ function HistoricalFamily({
             </p>
           ) : null}
         </div>
+        <span className="text-xs font-semibold tabular-nums text-content-secondary">
+          {eligibleCount}/{candidateCount} eligible
+        </span>
       </div>
       <VariantComparison
         variants={variants}
         selectedCandidateIds={selectedCandidateIds}
+        diagnostics={diagnostics}
       />
       <ResultDisclosureCard
-        title="Stress tests and diagnostics"
+        title={`${displayVariant(activeVariant)} configuration details`}
         icon="diagnostics"
         className="mt-4"
       >
@@ -1300,7 +1363,7 @@ function HistoricalFamily({
                     key={variant}
                     type="button"
                     aria-pressed={activeVariant === variant}
-                    onClick={() => setActiveVariant(variant)}
+                    onClick={() => onActiveVariantChange(variant)}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${activeVariant === variant ? "bg-surface text-content shadow-card" : "text-content-muted hover:text-content"}`}
                   >
                     {displayVariant(variant)}
@@ -1312,10 +1375,14 @@ function HistoricalFamily({
           ) : null}
           {activeCandidate ? (
             <>
+              <EligibilitySummary
+                candidate={activeCandidate}
+                diagnostic={activeDiagnostic}
+                isFinalist={selectedCandidateIds.has(activeCandidate.candidate_id)}
+              />
               <ScenarioComparison candidate={activeCandidate} />
-              <AdvancedMetrics candidate={activeCandidate} />
               <DiagnosticsSummary
-                diagnostic={diagnostics.get(activeCandidate.candidate_id)}
+                diagnostic={activeDiagnostic}
               />
               {activeCandidate.subperiods.length > 0 ? (
                 <SubperiodSummary runs={activeCandidate.subperiods} />
@@ -1323,17 +1390,7 @@ function HistoricalFamily({
               {activeCandidate.warnings.length > 0 ? (
                 <TextList items={activeCandidate.warnings} tone="warning" />
               ) : null}
-              {activeCandidate.eligibility_failures.length > 0 ? (
-                <TextList
-                  items={activeCandidate.eligibility_failures}
-                  tone="warning"
-                />
-              ) : null}
-              {activeCandidate.failure ? (
-                <p className="text-sm text-danger">
-                  {activeCandidate.failure.message}
-                </p>
-              ) : null}
+              <AdvancedMetrics candidate={activeCandidate} />
             </>
           ) : (
             <EmptyResult>
@@ -1344,6 +1401,7 @@ function HistoricalFamily({
       </ResultDisclosureCard>
     </article>
   );
+  */
 }
 
 function variantForCandidateId(candidateId: string): ParameterVariant {
@@ -1351,6 +1409,255 @@ function variantForCandidateId(candidateId: string): ParameterVariant {
     PARAMETER_VARIANTS.find((variant) => candidateId.endsWith(`-${variant}`)) ??
     "base"
   );
+}
+
+type HistoricalFamilyGroup = {
+  id: string;
+  family?: StrategyFamilySpec;
+  variants: Partial<Record<ParameterVariant, DiscoveryCandidateResult>>;
+  fallbackTitle?: string;
+};
+
+function HistoricalBacktestNavigator({
+  groups,
+  diagnostics,
+  selectedCandidateIds,
+  activeGroupId,
+  activeCandidateId,
+  onSelectGroup,
+  onSelectCandidate,
+}: {
+  groups: HistoricalFamilyGroup[];
+  diagnostics: Map<string, SelectionDiagnostics>;
+  selectedCandidateIds: Set<string>;
+  activeGroupId: string | null;
+  activeCandidateId: string | null;
+  onSelectGroup: (groupId: string) => void;
+  onSelectCandidate: (candidateId: string) => void;
+}) {
+  const activeGroup = groups.find((group) => group.id === activeGroupId) ?? groups[0];
+  const activeVariants = activeGroup
+    ? activeGroup.family
+      ? PARAMETER_VARIANTS
+      : PARAMETER_VARIANTS.filter((variant) => activeGroup.variants[variant])
+    : [];
+  const configurations = groups.flatMap((group) =>
+    (group.family ? PARAMETER_VARIANTS : PARAMETER_VARIANTS.filter((variant) => group.variants[variant])).map((variant) => {
+      const candidate = group.variants[variant];
+      return { candidate, diagnostic: candidate ? diagnostics.get(candidate.candidate_id) : undefined };
+    }),
+  );
+  const eligibleCount = configurations.filter(({ candidate, diagnostic }) => eligibilityStatus(candidate, diagnostic) === "eligible").length;
+
+  return (
+    <section aria-label="Historical backtest configurations" className="space-y-3">
+      <div className="flex flex-wrap gap-1.5" aria-label="Strategy family">
+        {groups.map((group) => {
+          const hasEligible = PARAMETER_VARIANTS.some((variant) => {
+            const candidate = group.variants[variant];
+            return eligibilityStatus(candidate, candidate ? diagnostics.get(candidate.candidate_id) : undefined) === "eligible";
+          });
+          const title = familyTitle(group.family, group.fallbackTitle ?? "Historical result");
+          return (
+            <button
+              key={group.id}
+              type="button"
+              aria-pressed={group.id === activeGroup?.id}
+              onClick={() => onSelectGroup(group.id)}
+              className={`inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${group.id === activeGroup?.id ? "border-primary-border bg-primary-soft text-primary" : "border-border bg-surface text-content-secondary hover:border-primary-border"}`}
+            >
+              <span className={`size-1.5 rounded-full ${hasEligible ? "bg-success" : "bg-danger"}`} aria-hidden="true" />
+              <span className="max-w-36 truncate">{title}</span>
+              <span className="sr-only">{hasEligible ? "Has an eligible configuration" : "No eligible configuration"}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="rounded-xl border border-border bg-surface-subtle/45 p-3">
+        <div className="flex items-center gap-2 px-1 text-xs text-content-muted">
+          <span className={`size-1.5 rounded-full ${eligibleCount > 0 ? "bg-success" : "bg-danger"}`} aria-hidden="true" />
+          <span>{eligibleCount > 0 ? `${eligibleCount} eligible configuration${eligibleCount === 1 ? "" : "s"} · ${selectedCandidateIds.size} finalist${selectedCandidateIds.size === 1 ? "" : "s"}` : "No configuration passed selection — review the results below."}</span>
+        </div>
+        {activeGroup ? (
+          <div className="mt-3 overflow-hidden rounded-lg border border-border bg-surface">
+            <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,auto)_auto] gap-x-3 border-b border-border px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-content-muted">
+              <span>Configuration</span><span>Return</span><span>Sharpe</span><span>Drawdown</span><span className="sr-only">Status</span>
+            </div>
+            <div className="divide-y divide-border">
+              {activeVariants.map((variant) => {
+                const candidate = activeGroup.variants[variant];
+                const status = eligibilityStatus(candidate, candidate ? diagnostics.get(candidate.candidate_id) : undefined);
+                return (
+                  <div key={variant} className={`grid grid-cols-[minmax(0,1fr)_repeat(3,auto)_auto] items-center gap-x-3 px-3 py-2.5 text-xs ${candidate?.candidate_id === activeCandidateId ? "bg-primary-soft/45" : ""}`}>
+                    <span className="font-semibold text-content">{displayVariant(variant)}</span>
+                    <span className="tabular-nums text-content-secondary">{candidate?.baseline ? `${candidate.baseline.metrics.total_return_pct.toFixed(2)}%` : "—"}</span>
+                    <span className="tabular-nums text-content-secondary">{candidate?.baseline ? candidate.baseline.metrics.sharpe_ratio.toFixed(2) : "—"}</span>
+                    <span className="tabular-nums text-content-secondary">{candidate?.baseline ? `${candidate.baseline.metrics.max_drawdown_pct.toFixed(2)}%` : "—"}</span>
+                    <span className={`size-2 rounded-full ${status === "eligible" ? "bg-success" : status === "unavailable" ? "bg-content-subtle" : "bg-danger"}`} title={eligibilityLabel(status)}><span className="sr-only">{eligibilityLabel(status)}</span></span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </div>
+      {activeGroup ? (
+        <div className="flex flex-wrap gap-1.5" aria-label="View configuration details">
+          {activeVariants.map((variant) => {
+            const candidate = activeGroup.variants[variant];
+            return (
+              <button
+                key={variant}
+                type="button"
+                disabled={!candidate}
+                aria-pressed={candidate?.candidate_id === activeCandidateId}
+                onClick={() => candidate && onSelectCandidate(candidate.candidate_id)}
+                className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${candidate?.candidate_id === activeCandidateId ? "border-primary-border bg-primary-soft text-primary" : "border-border bg-surface text-content-secondary hover:border-primary-border"} ${!candidate ? "cursor-not-allowed opacity-50" : ""}`}
+              >
+                View {displayVariant(variant)}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </section>
+  );
+  /*
+  const configurations = groups.flatMap((group) => {
+    const variants = group.family
+      ? PARAMETER_VARIANTS
+      : PARAMETER_VARIANTS.filter((variant) => group.variants[variant]);
+    return variants.map((variant) => {
+      const candidate = group.variants[variant];
+      return { group, variant, candidate, diagnostic: candidate ? diagnostics.get(candidate.candidate_id) : undefined };
+    });
+  });
+  const eligibleCount = configurations.filter(({ candidate, diagnostic }) => (
+    eligibilityStatus(candidate, diagnostic) === "eligible"
+  )).length;
+
+  return (
+    <section aria-label="Historical backtest configurations" className="rounded-xl border border-border bg-surface-subtle/45 p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1">
+        <p className="text-xs font-semibold uppercase tracking-wide text-content-secondary">Configurations</p>
+        <p className="text-xs tabular-nums text-content-muted">
+          {eligibleCount} of {configurations.length} eligible · {selectedCandidateIds.size} {selectedCandidateIds.size === 1 ? "finalist" : "finalists"}
+        </p>
+      </div>
+      <div className="mt-3 space-y-2">
+        {groups.map((group) => {
+          const title = familyTitle(group.family, group.fallbackTitle ?? "Historical result");
+          const variants = group.family ? PARAMETER_VARIANTS : PARAMETER_VARIANTS.filter((variant) => group.variants[variant]);
+          return (
+            <section key={group.id} className="overflow-hidden rounded-lg border border-border bg-surface">
+              <h4 className="truncate border-b border-border px-3 py-2 text-xs font-semibold text-content-secondary" title={title}>{title}</h4>
+              <div className="divide-y divide-border">
+                {variants.map((variant) => {
+                  const candidate = group.variants[variant];
+                  const status = eligibilityStatus(candidate, candidate ? diagnostics.get(candidate.candidate_id) : undefined);
+                  const isFinalist = Boolean(candidate && selectedCandidateIds.has(candidate.candidate_id));
+                  return (
+                    <button
+                      key={variant}
+                      type="button"
+                      disabled={!candidate}
+                      aria-pressed={candidate ? candidate.candidate_id === activeCandidateId : undefined}
+                      aria-label={`${title}, ${displayVariant(variant)} configuration: ${eligibilityLabel(status)}${isFinalist ? ", finalist" : ""}`}
+                      onClick={() => candidate && onSelectCandidate(candidate.candidate_id)}
+                      className={`grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-3 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus ${candidate?.candidate_id === activeCandidateId ? "bg-primary-soft/55" : "hover:bg-surface-subtle/70"} ${!candidate ? "cursor-not-allowed opacity-65" : ""}`}
+                    >
+                      <span>
+                        <span className="block text-xs font-semibold text-content">{displayVariant(variant)}</span>
+                        <span className="mt-1 grid grid-cols-3 gap-x-3 text-[10px] text-content-muted">
+                          <span>Return <strong className="font-semibold text-content-secondary">{candidate?.baseline ? `${candidate.baseline.metrics.total_return_pct.toFixed(2)}%` : "—"}</strong></span>
+                          <span>Sharpe <strong className="font-semibold text-content-secondary">{candidate?.baseline ? candidate.baseline.metrics.sharpe_ratio.toFixed(2) : "—"}</strong></span>
+                          <span>Drawdown <strong className="font-semibold text-content-secondary">{candidate?.baseline ? `${candidate.baseline.metrics.max_drawdown_pct.toFixed(2)}%` : "—"}</strong></span>
+                        </span>
+                      </span>
+                      <StatusPill tone={eligibilityTone(status)}>{eligibilityLabel(status)}{isFinalist ? " · finalist" : ""}</StatusPill>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </section>
+  );
+  /*
+  const configurations = groups.flatMap((group) =>
+    (group.family ? PARAMETER_VARIANTS : PARAMETER_VARIANTS.filter((variant) => group.variants[variant])).map((variant) => {
+      const candidate = group.variants[variant];
+      return {
+        candidate,
+        diagnostic: candidate ? diagnostics.get(candidate.candidate_id) : undefined,
+      };
+    }),
+  );
+  const eligibleCount = configurations.filter(
+    ({ candidate, diagnostic }) => eligibilityStatus(candidate, diagnostic) === "eligible",
+  ).length;
+
+  return (
+    <nav
+      aria-label="Historical backtest configurations"
+      className="sticky top-0 z-20 -mx-1 rounded-xl border border-border bg-surface/95 p-3 shadow-card backdrop-blur"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="text-sm font-semibold text-content">Backtest eligibility</p>
+        <p className="text-xs tabular-nums text-content-muted">
+          {eligibleCount} of {configurations.length} configurations eligible · {selectedCandidateIds.size} {selectedCandidateIds.size === 1 ? "finalist" : "finalists"}
+        </p>
+      </div>
+      <div className="mt-3 space-y-2">
+        {groups.map((group) => {
+          const title = familyTitle(group.family, group.fallbackTitle ?? "Historical result");
+          const activeVariant = activeVariants[group.id] ?? defaultVariantFor(group.variants, selectedCandidateIds);
+          const variants = group.family
+            ? PARAMETER_VARIANTS
+            : PARAMETER_VARIANTS.filter((variant) => group.variants[variant]);
+          return (
+            <section key={group.id} className="min-w-0 rounded-lg bg-surface-subtle/60 p-2">
+              <p className="truncate px-1 text-xs font-semibold text-content-secondary" title={title}>
+                {title}
+              </p>
+              <div className="mt-2 flex gap-1 overflow-x-auto pb-0.5">
+                {variants.map((variant) => {
+                  const candidate = group.variants[variant];
+                  const status = eligibilityStatus(
+                    candidate,
+                    candidate ? diagnostics.get(candidate.candidate_id) : undefined,
+                  );
+                  const isFinalist = Boolean(candidate && selectedCandidateIds.has(candidate.candidate_id));
+                  const isActive = activeVariant === variant;
+                  return (
+                    <button
+                      key={variant}
+                      type="button"
+                      aria-pressed={isActive}
+                      aria-label={`${title}, ${displayVariant(variant)} configuration: ${eligibilityLabel(status)}${isFinalist ? ", finalist" : ""}`}
+                      onClick={() => onSelect(group, variant)}
+                      className={`min-w-28 rounded-md border px-2 py-1.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${eligibilitySurfaceClass(status)} ${isActive ? "ring-1 ring-primary-border" : "hover:border-primary-border"}`}
+                    >
+                      <span className="block text-[10px] font-semibold uppercase tracking-wide text-content-muted">
+                        {displayVariant(variant)}
+                      </span>
+                      <span className="mt-0.5 block text-xs font-semibold text-content">
+                        {eligibilityLabel(status)}
+                      </span>
+                      {isFinalist ? <span className="mt-0.5 block text-[10px] font-semibold text-primary">Finalist</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </nav>
+  );
+  */
 }
 
 function DiscoveryDetails({
@@ -1362,6 +1669,8 @@ function DiscoveryDetails({
   families?: StrategyFamilySpec[];
   selection?: StrategySelection | null;
 }) {
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
   const selectedCandidateIds = new Set(
     selection?.selections.map((item) => item.candidate_id) ?? [],
   );
@@ -1383,46 +1692,72 @@ function DiscoveryDetails({
           matchedCandidateIds.add(candidate.candidate_id);
         }
       }
-      return { family, variants };
+      return { id: family.family_id, family, variants };
     })
-    .filter(({ variants }) => Object.keys(variants).length > 0);
   const unmatched =
     discovery?.candidates.filter(
       (candidate) => !matchedCandidateIds.has(candidate.candidate_id),
     ) ?? [];
+  const groups: HistoricalFamilyGroup[] = [
+    ...familyGroups,
+    ...unmatched.map((candidate) => ({
+      id: candidate.candidate_id,
+      variants: { [variantForCandidateId(candidate.candidate_id)]: candidate },
+    })),
+  ];
+
+  const availableConfigurations = groups.flatMap((group) => {
+    const variants = group.family
+      ? PARAMETER_VARIANTS
+      : PARAMETER_VARIANTS.filter((variant) => group.variants[variant]);
+    return variants.flatMap((variant) => {
+      const candidate = group.variants[variant];
+      return candidate ? [{ group, variant, candidate }] : [];
+    });
+  });
+  const activeGroup = groups.find((group) => group.id === selectedGroupId)
+    ?? groups.find((group) => PARAMETER_VARIANTS.some((variant) => {
+      const candidate = group.variants[variant];
+      return Boolean(candidate && selectedCandidateIds.has(candidate.candidate_id));
+    }))
+    ?? groups[0];
+  const activeConfiguration = availableConfigurations.find(({ group, candidate }) => (
+    group.id === activeGroup?.id && candidate.candidate_id === selectedCandidateId
+  )) ?? availableConfigurations.find(({ group, candidate }) => (
+    group.id === activeGroup?.id && selectedCandidateIds.has(candidate.candidate_id)
+  )) ?? availableConfigurations.find(({ group, variant }) => (
+    group.id === activeGroup?.id && variant === "base"
+  )) ?? availableConfigurations.find(({ group }) => group.id === activeGroup?.id)
+    ?? availableConfigurations[0];
 
   return (
-    <ResultSection title="Historical performance">
-      <div className="space-y-3">
-        {!discovery ? (
-          <EmptyResult>The campaign stopped before discovery.</EmptyResult>
-        ) : null}
-        {discovery?.failure ? (
-          <p className="rounded-lg border border-danger-border bg-danger-soft p-3 text-sm text-danger">
-            {discovery.failure.message}
-          </p>
-        ) : null}
-        {familyGroups.map(({ family, variants }) => (
-          <HistoricalFamily
-            key={family.family_id}
-            family={family}
-            variants={variants}
-            selectedCandidateIds={selectedCandidateIds}
-            diagnostics={diagnostics}
-          />
-        ))}
-        {unmatched.map((candidate) => (
-          <HistoricalFamily
-            key={candidate.candidate_id}
-            variants={{
-              [variantForCandidateId(candidate.candidate_id)]: candidate,
-            }}
-            selectedCandidateIds={selectedCandidateIds}
-            diagnostics={diagnostics}
-          />
-        ))}
-      </div>
-    </ResultSection>
+    <div className="space-y-5">
+      {!discovery ? <EmptyResult>The campaign stopped before discovery.</EmptyResult> : null}
+      {discovery?.failure ? (
+        <p className="rounded-lg border border-danger-border bg-danger-soft p-3 text-sm text-danger">{discovery.failure.message}</p>
+      ) : null}
+      {discovery && groups.length > 0 ? (
+        <HistoricalBacktestNavigator
+          groups={groups}
+          diagnostics={diagnostics}
+          selectedCandidateIds={selectedCandidateIds}
+          activeGroupId={activeGroup?.id ?? null}
+          activeCandidateId={activeConfiguration?.candidate.candidate_id ?? null}
+          onSelectGroup={setSelectedGroupId}
+          onSelectCandidate={setSelectedCandidateId}
+        />
+      ) : null}
+      {discovery && groups.length === 0 ? <EmptyResult>No historical configurations were produced.</EmptyResult> : null}
+      {activeConfiguration ? (
+        <HistoricalFamily
+          family={activeConfiguration.group.family}
+          candidate={activeConfiguration.candidate}
+          diagnostic={diagnostics.get(activeConfiguration.candidate.candidate_id)}
+          variant={activeConfiguration.variant}
+          fallbackTitle={activeConfiguration.group.fallbackTitle}
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -1679,39 +2014,7 @@ function ProgressiveExperimentDetails({
 }: {
   experiment: ProgressiveValidationExperiment;
 }) {
-  return (
-    <ResultSection title="Validation experiment">
-      <div className="space-y-4">
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Metric
-            label="Status"
-            value={experiment.status.replaceAll("_", " ")}
-          />
-          <Metric label="Attempts" value={experiment.attempt_history.length} />
-          {experiment.performance_metrics ? (
-            <Metric
-              label="Return"
-              value={`${experiment.performance_metrics.total_return_pct.toFixed(2)}%`}
-            />
-          ) : null}
-          {experiment.performance_metrics ? (
-            <Metric
-              label="Sharpe"
-              value={experiment.performance_metrics.sharpe_ratio.toFixed(2)}
-            />
-          ) : null}
-        </dl>
-        {experiment.failure ? (
-          <p className="rounded-lg border border-danger-border bg-danger-soft p-3 text-sm text-danger">
-            {experiment.failure.message}
-          </p>
-        ) : null}
-        {experiment.warnings.length > 0 ? (
-          <TextList items={experiment.warnings} />
-        ) : null}
-      </div>
-    </ResultSection>
-  );
+  return <ValidationExperimentCard progress={experiment} />;
 }
 
 function ProgressiveInvestigatorDetails({
@@ -1719,25 +2022,7 @@ function ProgressiveInvestigatorDetails({
 }: {
   report: InvestigatorReport;
 }) {
-  return (
-    <ResultSection title={`${report.investigator} findings`}>
-      <div className="space-y-3">
-        {report.conclusions.map((conclusion) => (
-          <article
-            key={conclusion.conclusion_id}
-            className="rounded-lg border border-border p-4"
-          >
-            <p className="text-sm leading-6 text-content-secondary">
-              {conclusion.text}
-            </p>
-            <p className="mt-3 break-words font-mono text-[10px] text-content-muted">
-              {conclusion.evidence_refs.join(" · ")}
-            </p>
-          </article>
-        ))}
-      </div>
-    </ResultSection>
-  );
+  return <ValidationInvestigatorCard report={report} />;
 }
 
 function ProgressiveVerdictDetails({
@@ -1745,19 +2030,7 @@ function ProgressiveVerdictDetails({
 }: {
   verdict: ValidationVerdict;
 }) {
-  return (
-    <ResultSection title="Research judgment">
-      <div className="space-y-4">
-        <Metric label="Outcome" value={verdict.outcome.replaceAll("_", " ")} />
-        <p className="text-sm leading-6 text-content-secondary">
-          {verdict.reasoning}
-        </p>
-        {verdict.limitations.length > 0 ? (
-          <TextList items={verdict.limitations} />
-        ) : null}
-      </div>
-    </ResultSection>
-  );
+  return <ValidationVerdictCard verdict={verdict} />;
 }
 
 function ProgressiveFinalistDetails({
