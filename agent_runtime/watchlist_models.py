@@ -42,13 +42,14 @@ class WatchEntry(BaseModel):
         return threshold_pct
 
 
-# Default absolute price-move % that fires an analyst run when the user does
-# not specify one on ``POST /watchlist``.
-DEFAULT_THRESHOLD_PCT = 3.0
+# Fixed absolute price move that fires an analyst run. ``threshold_pct`` stays
+# on the wire and in Redis so existing callers and records remain compatible,
+# but it is no longer user-configurable.
+DEFAULT_THRESHOLD_PCT = 5.0
 
 
 class AddTickerRequest(BaseModel):
-    """Input for ``POST /watchlist`` (symbol + optional price-move threshold)."""
+    """Input for ``POST /watchlist`` with a compatibility-only threshold field."""
 
     symbol: str
-    threshold_pct: float = DEFAULT_THRESHOLD_PCT
+    threshold_pct: float | None = None

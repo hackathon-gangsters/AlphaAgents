@@ -30,6 +30,14 @@ body {
   background: var(--color-canvas);
 }
 
+.homepage-brand-wash {
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(circle at 14% 18%, rgb(66 133 244 / 0.08), transparent 28rem),
+    radial-gradient(circle at 84% 24%, rgb(249 171 0 / 0.07), transparent 24rem),
+    radial-gradient(circle at 72% 92%, rgb(52 168 83 / 0.06), transparent 26rem);
+}
+
 button,
 textarea,
 input,

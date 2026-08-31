@@ -30,11 +30,11 @@ export async function getWatchlist(): Promise<WatchEntry[]> {
   return requestJson<WatchEntry[]>('/watchlist', 'List watchlist')
 }
 
-export async function addTicker(symbol: string, thresholdPct: number): Promise<WatchEntry> {
+export async function addTicker(symbol: string): Promise<WatchEntry> {
   return requestJson<WatchEntry>('/watchlist', 'Add ticker', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ symbol, threshold_pct: thresholdPct }),
+    body: JSON.stringify({ symbol }),
   })
 }
 

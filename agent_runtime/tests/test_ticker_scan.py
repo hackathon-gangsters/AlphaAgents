@@ -15,6 +15,7 @@ import pytest
 import agent_runtime.inngest_function.ticker_scan as scan
 from agent_runtime.api import deps
 from agent_runtime.api.deps import backend
+from agent_runtime.constants import WATCHLIST_KEY
 from agent_runtime.models import JobRecord, JobSpec, JobStatus, WorkflowKind
 from agent_runtime.watchlist_models import WatchEntry
 
@@ -49,7 +50,7 @@ async def _seed(**kwargs) -> WatchEntry:
 
 
 async def test_fires_analyst_job_over_threshold(monkeypatch, sent):
-    _stub_close(monkeypatch, close=110.0)  # +10% vs 100 baseline
+    _stub_close(monkeypatch, close=105.0)  # +5% vs 100 baseline
     await _seed()
 
     result = await scan._scan_all()
@@ -59,7 +60,7 @@ async def test_fires_analyst_job_over_threshold(monkeypatch, sent):
     # The fired job is an ANALYST job created in the store, and the ticker is
     # re-baselined to the fired close with trigger bookkeeping updated.
     updated = await deps.watchlist_store().get("AAPL")
-    assert updated.reference_price == 110.0
+    assert updated.reference_price == 105.0
     assert updated.last_job_id is not None
     assert updated.last_triggered_at is not None
     job = await backend.store.get(updated.last_job_id)
@@ -68,7 +69,7 @@ async def test_fires_analyst_job_over_threshold(monkeypatch, sent):
 
 
 async def test_no_fire_under_threshold(monkeypatch, sent):
-    _stub_close(monkeypatch, close=103.0)  # +3% < 5%
+    _stub_close(monkeypatch, close=104.0)  # +4% < 5%
     await _seed()
 
     result = await scan._scan_all()
@@ -77,8 +78,8 @@ async def test_no_fire_under_threshold(monkeypatch, sent):
     assert len(sent) == 0
     # Still records the observation for the dashboard.
     updated = await deps.watchlist_store().get("AAPL")
-    assert updated.last_close == 103.0
-    assert updated.last_change_pct == pytest.approx(3.0)
+    assert updated.last_close == 104.0
+    assert updated.last_change_pct == pytest.approx(4.0)
     assert updated.last_triggered_at is None
 
 
@@ -117,6 +118,20 @@ async def test_skips_ticker_without_snapshot(monkeypatch, sent):
 
     assert result["fired"] == []
     assert len(sent) == 0
+
+
+async def test_scan_normalizes_legacy_threshold_and_persists_it(monkeypatch, sent):
+    _stub_close(monkeypatch, close=104.0)
+    legacy = WatchEntry(symbol="AAPL", threshold_pct=3, reference_price=100.0)
+    await deps.trace_redis.hset(WATCHLIST_KEY, legacy.symbol, legacy.model_dump_json())
+
+    result = await scan._scan_all()
+
+    assert result["fired"] == []
+    updated = await deps.watchlist_store().get("AAPL")
+    assert updated.threshold_pct == 5.0
+    raw = await deps.trace_redis.hget(WATCHLIST_KEY, "AAPL")
+    assert WatchEntry.model_validate_json(raw).threshold_pct == 5.0
 
 
 async def test_cooldown_helper_window():

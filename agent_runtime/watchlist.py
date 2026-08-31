@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from agent_runtime.constants import WATCHLIST_KEY
-from agent_runtime.watchlist_models import WatchEntry
+from agent_runtime.watchlist_models import DEFAULT_THRESHOLD_PCT, WatchEntry
 
 if TYPE_CHECKING:
     from redis.asyncio import Redis
@@ -28,7 +28,11 @@ class WatchlistStore:
     def _decode(raw: bytes | str) -> WatchEntry:
         if isinstance(raw, bytes):
             raw = raw.decode()
-        return WatchEntry.model_validate_json(raw)
+        entry = WatchEntry.model_validate_json(raw)
+        # Existing Redis records may carry a formerly configurable threshold.
+        # Normalize on read; the next write persists the fixed value.
+        entry.threshold_pct = DEFAULT_THRESHOLD_PCT
+        return entry
 
     async def list(self) -> list[WatchEntry]:
         """HGETALL every watched ticker, symbol-sorted."""
