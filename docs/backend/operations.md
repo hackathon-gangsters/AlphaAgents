@@ -42,9 +42,6 @@ The commands have different scopes:
 | `make dev` | Main backend and Vite frontend |
 | `make runtime-up` | Redis, Inngest, socket proxy, runtime API, and workflow image |
 | `make stack` | Main application and all runtime services in Docker |
-| `make detector-start` / `make detector-stop` | Turn the Event Detector's automatic scanning on or off (runtime switch; no restart) |
-| `make detector-status` / `make detector-events` | Inspect the detector and its recent detections |
-| `make routing-start` / `make routing-stop` | Allow or stop detections starting full campaigns (billed; capped per day and per symbol) |
 
 The main backend listens on port 8000. The runtime API listens on 8100, and the
 local Inngest dashboard listens on 8288. The containerized frontend exposes the

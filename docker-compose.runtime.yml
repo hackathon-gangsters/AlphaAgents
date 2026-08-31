@@ -65,9 +65,6 @@ services:
     env_file: .env
     volumes:
       - ./skills:/app/skills:ro
-      # Event Detector watchlist; re-read on every scan, so editing it
-      # takes effect without restarting the service.
-      - ./config:/app/config:ro
     depends_on:
       - redis
       - docker-socket-proxy

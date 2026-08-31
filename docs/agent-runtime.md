@@ -80,37 +80,6 @@ response repair fails the runtime job.
 See the [Research Team implementation guide](design/research-team.md) for the
 full lifecycle, invariants, outcomes, code map, and tests.
 
-## Event Detector
-
-`agent_runtime/detector/` adds three cron-triggered Inngest functions that watch
-market conditions and SEC filings for a configured watchlist and emit one
-`market/event.detected` event per material change, plus a fourth function that
-routes those events into jobs. The router turns one event into an ordinary
-`JobSpec` with `workflow_kind=FULL` — the event's headline and measured values
-become the research question — and submits it through the same seam `POST /jobs`
-uses, so a detector-born campaign runs and renders exactly like a typed one. The
-originating event rides along in `JobSpec.params["trigger"]`.
-
-Detection and routing are **two independent switches**, both read from Redis when
-the functions wake, so starting and stopping either is an API call rather than a
-restart. `DETECTOR_ENABLED` and `ROUTER_ENABLED` are only boot defaults and both
-ship disabled. Detection costs one Redis write per event and is safe to leave on;
-every routed event runs a full campaign, capped by `ROUTER_MAX_JOBS_PER_DAY` and
-`ROUTER_MAX_JOBS_PER_SYMBOL_PER_DAY`.
-
-| Scan | Default schedule | Detects |
-| --- | --- | --- |
-| `detector-scan-price-volume` | `30 21 * * 1-5` | Volatility-normalized daily price moves and volume spikes |
-| `detector-scan-earnings` | hourly | A quarter's reported EPS first appearing |
-| `detector-scan-filings` | every 15 min | New 8-K, 10-Q, and 10-K accessions on SEC EDGAR |
-| `detector-route-event` | on `market/event.detected` | Turns one detection into a full-flow job, subject to the routing switch and budget |
-
-Providers are Yahoo Finance (via the already-pinned `yfinance`) and SEC EDGAR,
-so the detector needs no API key. EDGAR requires a descriptive `SEC_USER_AGENT`.
-
-See [Event Detector design](design/event-detector.md) for the rules, thresholds,
-dedup layers, and operator commands.
-
 ## Execution Flow
 
 ```mermaid
@@ -147,16 +116,6 @@ not receive direct Redis access.
 | `GET /jobs` | List recent jobs |
 | `GET /jobs/{job_id}` | Read status and result |
 | `GET /jobs/{job_id}/stream` | Stream trace events with server-sent events |
-| `GET /jobs/{job_id}/evidence` | List stored evidence records for a job |
-| `GET /detector/status` | Event Detector switch, schedules, watchlist, cursors |
-| `POST /detector/start` | Turn automatic detection on |
-| `POST /detector/stop` | Turn automatic detection off |
-| `POST /detector/scan` | Run one detector scan immediately |
-| `GET /detector/events` | Recent detections |
-| `DELETE /detector/cursors` | Forget detector watermarks |
-| `POST /detector/routing/start` | Let detections start full-flow campaigns |
-| `POST /detector/routing/stop` | Stop starting campaigns; keep detecting |
-| `GET /detector/routings` | Recent routing decisions, skips included |
 | `/api/inngest` | Inngest function callback endpoint |
 | `GET /health` | Liveness check |
 
@@ -169,12 +128,7 @@ not receive direct Redis access.
   limit.
 - Research and Validation sandboxes receive the configured workflow network and
   bounded Yahoo timeout/retry controls, but no Redis or Docker credentials.
-- Skills under `skills/` are mounted read-only into the runtime service, as is
-  `config/` for the Event Detector watchlist.
-- The Event Detector keeps its own Redis state alongside the job store: two
-  on/off flags, one cursor per detector and symbol, short-lived fired-event keys
-  for dedup, per-day and per-symbol campaign counters, and capped lists of recent
-  detections and routing decisions.
+- Skills under `skills/` are mounted read-only into the runtime service.
 - The runtime is experimental and is not yet the execution engine behind the
   main research workspace.
 

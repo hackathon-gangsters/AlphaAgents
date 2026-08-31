@@ -62,7 +62,6 @@ flowchart TB
 | How does the current backend work?                             | [Backend architecture](backend/architecture.md)                        |
 | How are durable Antigravity jobs executed?                     | [Agent runtime](agent-runtime.md)                                      |
 | How does the implemented Research-to-Validation campaign work? | [Research Team](design/research-team.md)                               |
-| How does the runtime start research on its own, without a prompt? | [Event Detector](design/event-detector.md)                          |
 | Which Research reliability risks and follow-ups are known?     | [Research reliability backlog](design/research-team-reliability.md)     |
 | How do the implemented and target teams fit together?          | [Research organization architecture](design/README.md)                 |
 | How do I run and test the project?                             | [Operations](backend/operations.md)                                    |
@@ -84,9 +83,6 @@ The [`backend/`](backend/README.md) pages describe behavior implemented under
 The [`design/`](design/README.md) pages describe the research organization and
 state the implementation status of each team:
 
-- [Event Detector current implementation](design/event-detector.md) — watches
-  for market and filing events and starts a full campaign from one, without a
-  user prompt
 - [Analyst Team](design/analyst-team.md)
 - [Research Team current implementation](design/research-team.md)
 - [Validation Team current implementation](design/validation-team.md)

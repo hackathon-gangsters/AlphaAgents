@@ -138,32 +138,6 @@ the real runtime API even though the containerized research workspace at `/`
 defaults to mock API mode. Live Research and Validation runs require
 `GEMINI_API_KEY` and may fetch market data from Yahoo Finance.
 
-The runtime can also start research on its own. The Event Detector watches the
-watchlist for large price moves, volume spikes, earnings releases, and SEC
-filings, and turns each into a full Analyst → Research → Validation campaign
-without a user prompt.
-
-Detection and routing are two independent switches, both **off** by default and
-both flipped by an API call rather than a restart. Detection costs one Redis
-write per event and is safe to leave on; every routed event runs a full campaign.
-
-```bash
-make detector-status                    # both switches, config, recent events
-make detector-start                     # begin automatic scanning (cheap)
-make detector-events                    # what it has found
-make detector-scan SCAN=price_volume    # run one scan now, without waiting
-
-make routing-start                      # let detections start campaigns (billed)
-make routing-status                     # recent routing decisions, skips included
-make routing-stop                       # stop starting campaigns; keep detecting
-```
-
-The first scan of a symbol seeds its cursor and emits nothing, so run
-`make detector-scan` twice to see it fire. Detector-born jobs appear in `/admin`
-under session `event-detector:<SYMBOL>`. Routing is capped at 20 campaigns/day
-and 1 per symbol/day by default. See
-[Event Detector](docs/design/event-detector.md).
-
 Useful commands:
 
 ```bash
@@ -254,8 +228,7 @@ deployment notes.
 alpha_agents/   Main FastAPI research backend, tools, data layer, backtester,
                 and post-backtest analysis pipeline
 agent_runtime/  Durable agent job service (pluggable Antigravity/OpenAI
-                backends), sandboxed analyst workflow, and the Event Detector
-config/         Event Detector watchlist, mounted into the runtime service
+                backends) and sandboxed analyst workflow
 frontend/       React research workspace and runtime administration pages
 data/           Raw and normalized historical market data
 metadata/       Symbol, sector, and industry metadata

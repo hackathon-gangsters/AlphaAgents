@@ -1,8 +1,6 @@
 .PHONY: backend frontend dev \
 	runtime-build runtime-up runtime runtime-down runtime-restart runtime-logs runtime-ps \
-	stack stack-up stack-down stack-logs stack-ps \
-	detector-start detector-stop detector-status detector-scan detector-events detector-reset \
-	routing-start routing-stop routing-status
+	stack stack-up stack-down stack-logs stack-ps
 
 backend:
 	uv sync --no-install-project --extra dev
@@ -75,54 +73,3 @@ stack-logs:
 
 stack-ps:
 	docker compose ps
-
-# ----------------------------------------------------------------------
-# Event Detector control (docs/design/event-detector.md).
-#
-# The detector's scan functions are always registered with Inngest; these
-# targets flip a Redis switch the functions read when they wake, so starting
-# and stopping never needs a restart and both survive one.
-# ----------------------------------------------------------------------
-RUNTIME_API ?= http://localhost:8100
-# Which scan `make detector-scan` runs: price_volume | earnings | filings | all
-SCAN ?= all
-
-# Start automatic scanning. The first scan per symbol seeds its cursor and
-# emits nothing; detections begin on the scan after that.
-detector-start:
-	@curl -fsS -X POST $(RUNTIME_API)/detector/start | python3 -m json.tool
-
-# Stop automatic scanning. Cursors are kept, so restarting resumes rather than
-# replaying history.
-detector-stop:
-	@curl -fsS -X POST $(RUNTIME_API)/detector/stop | python3 -m json.tool
-
-# Is it on, what is it watching, what has it seen.
-detector-status:
-	@curl -fsS $(RUNTIME_API)/detector/status | python3 -m json.tool
-
-# Run one scan now without waiting for its cron. Forced, so it works while
-# automatic scanning is stopped:  make detector-scan SCAN=price_volume
-detector-scan:
-	@curl -fsS -X POST "$(RUNTIME_API)/detector/scan?scan=$(SCAN)&force=true" | python3 -m json.tool
-
-detector-events:
-	@curl -fsS $(RUNTIME_API)/detector/events | python3 -m json.tool
-
-# Forget every watermark, re-arming a cold start (useful when re-running a demo).
-detector-reset:
-	@curl -fsS -X DELETE $(RUNTIME_API)/detector/cursors | python3 -m json.tool
-
-# --- Routing: the expensive switch ------------------------------------------
-# Detection only records events. Routing turns each one into a full campaign
-# (Analyst -> Research -> Validation), so it is switched separately and is
-# capped by ROUTER_MAX_JOBS_PER_DAY and ROUTER_MAX_JOBS_PER_SYMBOL_PER_DAY.
-routing-start:
-	@curl -fsS -X POST $(RUNTIME_API)/detector/routing/start | python3 -m json.tool
-
-routing-stop:
-	@curl -fsS -X POST $(RUNTIME_API)/detector/routing/stop | python3 -m json.tool
-
-# Recent routing decisions, skips included.
-routing-status:
-	@curl -fsS $(RUNTIME_API)/detector/routings | python3 -m json.tool
