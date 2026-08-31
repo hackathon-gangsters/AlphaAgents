@@ -41,10 +41,12 @@ async def add_ticker(req: AddTickerRequest) -> WatchEntry:
 
     snapshot = await asyncio.to_thread(get_market_snapshot, entry.symbol)
     if snapshot.get("status") == "ok":
-        close = snapshot.get("snapshot", {}).get("close")
+        snap = snapshot.get("snapshot", {})
+        close = snap.get("close")
         entry.reference_price = close
         entry.last_close = close
         entry.last_change_pct = 0.0
+        entry.last_daily_change_pct = snap.get("daily_change_pct")
     else:
         logger.warning(
             "watchlist add: no snapshot for %s: %s",

@@ -19,7 +19,8 @@ class WatchEntry(BaseModel):
     threshold_pct: float  # absolute price-move percentage that fires an analyst run
     reference_price: float | None = None
     last_close: float | None = None
-    last_change_pct: float | None = None
+    last_change_pct: float | None = None  # baseline-drift move; drives the trigger
+    last_daily_change_pct: float | None = None  # live move vs prior close; display only
     last_checked_at: float | None = None
     last_triggered_at: float | None = None
     last_job_id: str | None = None
