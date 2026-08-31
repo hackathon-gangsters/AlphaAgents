@@ -10,7 +10,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import re
 from datetime import date, datetime
 from typing import Literal
 
@@ -18,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from agent_runtime.backtest.contracts import MarketDataRequest
 from agent_runtime.backtest.data import SymbolCoverage
+from agent_runtime.backtest.symbols import YahooSymbolError, resolve_yahoo_symbol
 from agent_runtime.backtest.models import (
     BacktestMetrics,
     BacktestResult,
@@ -26,8 +26,6 @@ from agent_runtime.backtest.models import (
     RunKind,
 )
 from agent_runtime.backtest.sandbox import validate_code
-
-_SYMBOL_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,14}$")
 
 
 class FrozenValidationModel(BaseModel):
@@ -937,7 +935,15 @@ def strategy_code_digest(strategy_code: str) -> str:
 def _validate_symbols(symbols: tuple[str, ...], *, field_name: str) -> None:
     if len(symbols) != len(set(symbols)):
         raise ValueError(f"{field_name} symbols must be unique")
-    invalid = [symbol for symbol in symbols if not _SYMBOL_RE.fullmatch(symbol)]
+    invalid: list[str] = []
+    for symbol in symbols:
+        try:
+            resolve_yahoo_symbol(symbol)
+        except YahooSymbolError:
+            invalid.append(symbol)
+            continue
+        if symbol != symbol.strip().upper():
+            invalid.append(symbol)
     if invalid:
         raise ValueError(
             f"{field_name} contains invalid ticker symbol(s): {', '.join(invalid)}"

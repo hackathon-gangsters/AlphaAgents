@@ -70,20 +70,13 @@ select:focus-visible {
   animation: fade-in-up 0.3s ease-out both;
 }
 
-@keyframes workflow-route-draw {
-  from {
-    opacity: 0;
-    stroke-dashoffset: 1;
+@keyframes workflow-route-pulse {
+  0%,
+  100% {
+    stroke-opacity: 0.55;
   }
-  to {
-    opacity: 1;
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes workflow-route-flow {
-  to {
-    stroke-dashoffset: -0.2;
+  50% {
+    stroke-opacity: 1;
   }
 }
 
@@ -100,22 +93,14 @@ select:focus-visible {
 
 .workflow-route {
   fill: none;
-  stroke-width: 1.5;
+  stroke-width: 2;
   stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
   vector-effect: non-scaling-stroke;
-  animation: workflow-route-draw 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
-  transition: stroke 0.35s ease, opacity 0.35s ease;
+  transition: stroke 0.35s ease, stroke-opacity 0.35s ease;
 }
 
-.workflow-route-flow {
-  fill: none;
-  stroke-width: 2.25;
-  stroke-linecap: round;
-  stroke-dasharray: 0.055 0.095;
-  vector-effect: non-scaling-stroke;
-  animation: workflow-route-flow 1.25s linear infinite;
+.workflow-route-pulse {
+  animation: workflow-route-pulse 1.6s ease-in-out infinite;
 }
 
 .workflow-node-enter {
@@ -123,12 +108,17 @@ select:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .workflow-route,
-  .workflow-route-flow,
+  .workflow-route-pulse,
   .workflow-node-enter {
     animation: none;
+  }
+
+  .workflow-route-pulse {
+    stroke-opacity: 1;
+  }
+
+  .workflow-node-enter {
     opacity: 1;
-    stroke-dashoffset: 0;
     transform: none;
   }
 }

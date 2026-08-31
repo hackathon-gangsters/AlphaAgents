@@ -27,6 +27,7 @@ from pydantic import (
 
 from agent_runtime.backtest.contracts import MarketDataRequest
 from agent_runtime.backtest.models import ENGINE_VERSION, BacktestMetrics
+from agent_runtime.backtest.symbols import YahooSymbolError, resolve_yahoo_symbol
 from agent_runtime.workflow.validation.models import (
     CostVariantSpec,
     DelayVariantSpec,
@@ -213,6 +214,15 @@ class ResearchJobRequest(FrozenResearchModel):
 
     research_input: ResearchTeamInput
     as_of_date: date = Field(default_factory=date.today)
+    benchmark: str = "SPY"
+
+    @field_validator("benchmark")
+    @classmethod
+    def benchmark_must_be_a_yahoo_symbol(cls, value: str) -> str:
+        try:
+            return resolve_yahoo_symbol(value)
+        except YahooSymbolError as error:
+            raise ValueError(str(error)) from error
 
     @model_validator(mode="after")
     def input_must_precede_its_derived_research_cutoff(

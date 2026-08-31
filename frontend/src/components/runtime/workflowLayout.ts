@@ -1,8 +1,9 @@
 export const WORKFLOW_NODE_WIDTH = 190
 export const WORKFLOW_PRIMARY_NODE_WIDTH = 320
 export const WORKFLOW_NODE_GAP = 12
+export const WORKFLOW_GRAPH_PADDING = 16
 export const WORKFLOW_ROUTE_HEIGHT = 64
-export const WORKFLOW_GRAPH_MIN_WIDTH = 360
+export const WORKFLOW_GRAPH_MIN_WIDTH = WORKFLOW_PRIMARY_NODE_WIDTH + WORKFLOW_GRAPH_PADDING * 2
 
 export interface WorkflowFanoutLayout {
   graphWidth: number
@@ -14,7 +15,9 @@ export function workflowGraphWidth(fanoutChildCounts: number[]): number {
   return Math.max(
     WORKFLOW_GRAPH_MIN_WIDTH,
     ...fanoutChildCounts.map((childCount) => (
-      childCount * WORKFLOW_NODE_WIDTH + Math.max(childCount - 1, 0) * WORKFLOW_NODE_GAP
+      childCount * WORKFLOW_NODE_WIDTH
+        + Math.max(childCount - 1, 0) * WORKFLOW_NODE_GAP
+        + WORKFLOW_GRAPH_PADDING * 2
     )),
   )
 }

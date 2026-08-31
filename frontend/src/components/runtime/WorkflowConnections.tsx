@@ -48,15 +48,16 @@ function routeTone(status: WorkflowStatus): string {
   return 'stroke-border-emphasis'
 }
 
-function Route({ d, status, delay = 0 }: { d: string; status: WorkflowStatus; delay?: number }) {
+function Route({ d, status }: { d: string; status: WorkflowStatus }) {
+  if (status === 'pending' || status === 'skipped') return null
+
   return (
     <path
       d={d}
       pathLength={1}
       className={status === 'running'
-        ? 'workflow-route-flow stroke-primary'
+        ? 'workflow-route workflow-route-pulse stroke-warning'
         : `workflow-route ${routeTone(status)}`}
-      style={status === 'running' ? undefined : { animationDelay: `${delay}ms` }}
     />
   )
 }
@@ -73,9 +74,9 @@ function PipelineConnector({ status, height = 40 }: { status: WorkflowStatus; he
 
 function StageSpacing({ status, children }: { status: WorkflowStatus; children: ReactNode }) {
   return (
-    <div className="relative mt-4">
-      <div className="absolute -top-4 left-1/2 -translate-x-1/2" aria-hidden="true">
-        <PipelineConnector status={status} height={16} />
+    <div className="relative mt-10">
+      <div className="absolute -top-10 left-1/2 -translate-x-1/2" aria-hidden="true">
+        <PipelineConnector status={status} height={40} />
       </div>
       {children}
     </div>
@@ -150,7 +151,7 @@ function Fanout({
               preserveAspectRatio="none"
             >
               {children.map((agent, index) => (
-                <Route key={`fanout-${agent.id}`} d={routeForIndex(index)} status={agent.status} delay={index * 70} />
+                <Route key={`fanout-${agent.id}`} d={routeForIndex(index)} status={agent.status} />
               ))}
             </svg>
             <div
@@ -185,7 +186,6 @@ function Fanout({
                     key={`converge-${agent.id}`}
                     d={convergeRouteForIndex(index)}
                     status={convergeStatus}
-                    delay={index * 70}
                   />
                 ))}
               </svg>
@@ -222,11 +222,13 @@ function TeamZone({
   label,
   agents,
   incomingStatus,
+  outgoingStatus,
   children,
 }: {
   label: string
   agents: WorkflowAgent[]
   incomingStatus: WorkflowStatus
+  outgoingStatus?: WorkflowStatus
   children: ReactNode
 }) {
   const status = groupStatus(agents)
@@ -236,7 +238,7 @@ function TeamZone({
 
   return (
     <section className={`relative overflow-hidden rounded-2xl ${teamSurface}`}>
-      <header className="pointer-events-none absolute left-4 top-3 z-10 flex items-center gap-2" aria-label={`${label}: ${completed} complete`}>
+      <header className="pointer-events-none absolute left-4 top-4 z-10 flex items-center gap-2" aria-label={`${label}: ${completed} complete`}>
         <span className={`size-2 rounded-full ${
           status === 'running' ? 'animate-pulse bg-primary'
             : status === 'failed' ? 'bg-danger'
@@ -248,9 +250,8 @@ function TeamZone({
         </span>
       </header>
       <PipelineConnector status={incomingStatus} height={40} />
-      <div className="pb-5">
-        {children}
-      </div>
+      {children}
+      {outgoingStatus ? <PipelineConnector status={outgoingStatus} height={40} /> : <div className="h-10" aria-hidden="true" />}
     </section>
   )
 }
@@ -258,13 +259,13 @@ function TeamZone({
 function TeamContent({
   group,
   graphWidth,
-  analystHandoff,
+  analystHandoffConnectionStatus,
   selectedAgentId,
   onSelectAgent,
 }: {
   group: WorkflowGroup
   graphWidth: number
-  analystHandoff?: WorkflowAgent
+  analystHandoffConnectionStatus?: WorkflowStatus
   selectedAgentId: string
   onSelectAgent: (agentId: string) => void
 }) {
@@ -277,7 +278,7 @@ function TeamContent({
         source={planner}
         children={specialists}
         graphWidth={graphWidth}
-        convergeStatus={analystHandoff?.status}
+        convergeStatus={analystHandoffConnectionStatus}
         selectedAgentId={selectedAgentId}
         onSelectAgent={onSelectAgent}
       />
@@ -345,21 +346,36 @@ export function WorkflowConnections({
     return 0
   }))
   const analystHandoff = workflow.agents.find((agent) => agent.team === 'handoff')
+  const analystSpecialists = orderedGroups
+    .filter((group) => group.agents[0]?.team === 'analyst')
+    .flatMap((group) => group.agents)
+    .filter((agent) => agent.stage !== 'analyst_selection')
+  const analystTeamStarted = analystSpecialists.length > 0 && analystSpecialists.every((agent) => (
+    agent.status !== 'pending'
+  ))
+  const analystHandoffConnectionStatus = analystHandoff
+    ? analystTeamStarted ? analystHandoff.status : 'pending'
+    : undefined
+  const connectorStatus = (agent: WorkflowAgent): WorkflowStatus => (
+    agent.team === 'handoff' ? analystHandoffConnectionStatus ?? agent.status : agent.status
+  )
 
   return (
     <div className="h-full min-h-0">
       <WorkflowMapViewport graphWidth={graphWidth}>
         <div className="space-y-0">
           <CenteredNode agent={root} selectedAgentId={selectedAgentId} onSelectAgent={onSelectAgent} />
-          {orderedGroups.map((group) => {
+          {orderedGroups.map((group, index) => {
             const firstAgent = group.agents[0]
-            const team = firstAgent?.team
             if (!firstAgent) return null
+            const team = firstAgent.team
+            const incomingStatus = connectorStatus(firstAgent)
+            const nextAgent = orderedGroups[index + 1]?.agents[0]
+            const outgoingStatus = nextAgent ? connectorStatus(nextAgent) : undefined
 
             if (team === 'handoff') {
               return (
-                <StageSpacing key={group.id} status={firstAgent.status}>
-                  <PipelineConnector status={firstAgent.status} />
+                <StageSpacing key={group.id} status={incomingStatus}>
                   <WorkflowHandoffNode
                     agent={firstAgent}
                     selected={selectedAgentId === firstAgent.id}
@@ -371,24 +387,24 @@ export function WorkflowConnections({
 
             if (team === 'campaign') {
               return (
-                <StageSpacing key={group.id} status={firstAgent.status}>
-                  <PipelineConnector status={firstAgent.status} />
+                <StageSpacing key={group.id} status={incomingStatus}>
                   <CenteredNode agent={firstAgent} selectedAgentId={selectedAgentId} onSelectAgent={onSelectAgent} />
                 </StageSpacing>
               )
             }
 
             return (
-              <StageSpacing key={group.id} status={firstAgent.status}>
+              <StageSpacing key={group.id} status={incomingStatus}>
                 <TeamZone
                   label={firstAgent.groupLabel}
                   agents={group.agents}
-                  incomingStatus={firstAgent.status}
+                  incomingStatus={incomingStatus}
+                  outgoingStatus={outgoingStatus}
                 >
                   <TeamContent
                     group={group}
                     graphWidth={graphWidth}
-                    analystHandoff={analystHandoff}
+                    analystHandoffConnectionStatus={analystHandoffConnectionStatus}
                     selectedAgentId={selectedAgentId}
                     onSelectAgent={onSelectAgent}
                   />

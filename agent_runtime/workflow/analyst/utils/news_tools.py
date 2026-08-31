@@ -9,6 +9,12 @@ import yfinance as yf
 from dateutil.relativedelta import relativedelta
 from yfinance.exceptions import YFRateLimitError
 
+from agent_runtime.backtest.symbols import (
+    YahooSymbolError,
+    crypto_base as _crypto_base,
+    resolve_yahoo_symbol,
+)
+
 logger = logging.getLogger(__name__)
 
 NEWS_ARTICLE_LIMIT = 20
@@ -22,52 +28,6 @@ GLOBAL_NEWS_QUERIES = (
     "oil commodities supply chain energy",
 )
 
-# Known crypto base currencies (validated after stripping a quote suffix).
-_CRYPTO_BASES = frozenset(
-    {"BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "LTC", "BCH", "DOT", "AVAX", "LINK"}
-)
-# Quote suffixes stripped off a crypto symbol to recover its base.
-_CRYPTO_QUOTES = ("USDT", "USDC", "USD")
-# ISO currency codes; a 6-char symbol splitting into two of these becomes PAIR=X.
-_FOREX_CURRENCIES = frozenset(
-    {
-        "USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD",
-        "CNY", "CNH", "HKD", "SGD", "SEK", "NOK", "DKK", "PLN",
-        "MXN", "ZAR", "TRY", "INR", "KRW", "BRL", "RUB", "THB",
-    }
-)
-# Broker/ trader spellings -> Yahoo Finance ticker (highest-priority lookup).
-_ALIASES = {
-    "XAUUSD": "GC=F", "XAU": "GC=F", "GOLD": "GC=F",
-    "XAGUSD": "SI=F", "XAG": "SI=F", "SILVER": "SI=F",
-    "XPTUSD": "PL=F", "XPDUSD": "PA=F",
-    "WTICOUSD": "CL=F", "USOIL": "CL=F", "WTI": "CL=F",
-    "BCOUSD": "BZ=F", "UKOIL": "BZ=F", "BRENT": "BZ=F",
-    "NATGAS": "NG=F", "XNGUSD": "NG=F",
-    "COPPER": "HG=F", "XCUUSD": "HG=F",
-    "SPX500": "^GSPC", "US500": "^GSPC", "SPX": "^GSPC",
-    "NAS100": "^NDX", "US100": "^NDX", "USTEC": "^NDX",
-    "US30": "^DJI", "DJI30": "^DJI", "WS30": "^DJI",
-    "GER40": "^GDAXI", "GER30": "^GDAXI", "DE40": "^GDAXI",
-    "UK100": "^FTSE", "JP225": "^N225", "JPN225": "^N225",
-    "FRA40": "^FCHI", "EU50": "^STOXX50E", "HK50": "^HSI",
-}
-
-
-def crypto_base(raw: str) -> str | None:
-    """Return the crypto base (e.g. ``BTC``) for a USD/USDT/USDC-quoted crypto
-    symbol in any form (``BTC-USD``, ``BTCUSD``, ``BTC-USDT``), else None.
-    Purely syntactic.
-    """
-    if not isinstance(raw, str):
-        return None
-    compact = raw.strip().upper().rstrip("+").replace("-", "")
-    for quote in _CRYPTO_QUOTES:
-        if compact.endswith(quote):
-            base = compact[: -len(quote)]
-            return base if base in _CRYPTO_BASES else None
-    return None
-
 
 def normalize_symbol(raw: str) -> str:
     """Map a user/broker symbol to its canonical Yahoo Finance symbol.
@@ -75,20 +35,12 @@ def normalize_symbol(raw: str) -> str:
     Resolution order: alias table -> crypto rule (``BASE-USD``) -> forex rule
     (``PAIR=X``) -> passthrough upper-cased. Purely syntactic; no network.
     """
-    if not isinstance(raw, str) or not raw.strip():
-        return raw
-    s = raw.strip().upper().rstrip("+")
+    return resolve_yahoo_symbol(raw)
 
-    crypto = (lambda b: f"{b}-USD" if b else None)(crypto_base(s))
-    if s in _ALIASES:
-        canonical = _ALIASES[s]
-    elif crypto is not None:
-        canonical = crypto
-    elif len(s) == 6 and s[:3] in _FOREX_CURRENCIES and s[3:] in _FOREX_CURRENCIES:
-        canonical = f"{s}=X"
-    else:
-        canonical = s
-    return canonical
+
+def crypto_base(raw: str) -> str | None:
+    """Compatibility export for sentiment tools using Yahoo's crypto syntax."""
+    return _crypto_base(raw)
 
 
 def yf_retry(func, max_retries: int = 3, base_delay: float = 2.0):
@@ -168,7 +120,10 @@ def _in_news_window(pub_date, start_dt, end_dt) -> bool:
 
 def get_news(ticker: str, start_date: str, end_date: str) -> str:
     """Retrieve news for a specific ticker within a date window via yfinance."""
-    canonical = normalize_symbol(ticker)
+    try:
+        canonical = normalize_symbol(ticker)
+    except YahooSymbolError as error:
+        return f"Invalid Yahoo Finance symbol: {error}"
     resolved = "" if canonical == ticker else f" (resolved to {canonical})"
     try:
         stock = yf.Ticker(canonical)

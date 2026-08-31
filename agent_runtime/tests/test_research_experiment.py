@@ -41,7 +41,12 @@ def _contains_key(value, key: str) -> bool:
     return False
 
 
-def _spec(*, candidate_ids: tuple[str, ...] = ("base",)) -> DiscoveryExperimentSpec:
+def _spec(
+    *,
+    candidate_ids: tuple[str, ...] = ("base",),
+    universe: tuple[str, ...] = ("AAA", "BBB"),
+    benchmark: str = "SPY",
+) -> DiscoveryExperimentSpec:
     start = date(2024, 1, 2)
     end = date(2024, 1, 13)
     candidates = tuple(
@@ -51,8 +56,8 @@ def _spec(*, candidate_ids: tuple[str, ...] = ("base",)) -> DiscoveryExperimentS
             family_hash="a" * 64,
             thesis_id="synthetic-thesis",
             parameter_set_id=("low", "base", "high")[index],
-            universe=("AAA", "BBB"),
-            benchmark="SPY",
+            universe=universe,
+            benchmark=benchmark,
             parameters={
                 "lookback": ScalarParameter(
                     value=index + 1,
@@ -61,7 +66,7 @@ def _spec(*, candidate_ids: tuple[str, ...] = ("base",)) -> DiscoveryExperimentS
             },
             strategy_code=STRATEGY_CODE,
             warmup_trading_days=0,
-            max_positions=2,
+            max_positions=len(universe),
         )
         for index, candidate_id in enumerate(candidate_ids)
     )
@@ -90,7 +95,7 @@ def _spec(*, candidate_ids: tuple[str, ...] = ("base",)) -> DiscoveryExperimentS
         portfolio=PortfolioSpec(
             initial_capital=1_000,
             position_sizing="equal_weight",
-            max_positions=2,
+            max_positions=len(universe),
             fill_timing="next_day_open",
             transaction_cost_bps=10,
         ),
@@ -107,7 +112,7 @@ def _spec(*, candidate_ids: tuple[str, ...] = ("base",)) -> DiscoveryExperimentS
     )
 
 
-def _bars() -> list[MarketBar]:
+def _bars(symbols: tuple[str, ...] = ("AAA", "BBB", "SPY")) -> list[MarketBar]:
     start = date(2024, 1, 2)
     return [
         MarketBar(
@@ -120,7 +125,7 @@ def _bars() -> list[MarketBar]:
             adj_close=100 + index + offset,
             volume=1_000,
         )
-        for offset, symbol in enumerate(("AAA", "BBB", "SPY"))
+        for offset, symbol in enumerate(symbols)
         for index in range(12)
     ]
 
@@ -169,6 +174,26 @@ def test_discovery_runner_reuses_one_snapshot_and_persists_compact_summaries():
     assert not _contains_key(persisted, "equity_curve")
     assert not _contains_key(persisted, "portfolio_values")
     assert not _contains_key(persisted, "trades")
+
+
+def test_discovery_runner_executes_the_canonical_sp500_index_benchmark():
+    class RecordingProvider(InMemoryHistoricalDataProvider):
+        def __init__(self, bars):
+            super().__init__(bars)
+            self.requested_symbols = ()
+
+        def fetch(self, request, symbols):
+            self.requested_symbols = tuple(symbols)
+            return super().fetch(request, symbols)
+
+    provider = RecordingProvider(_bars(("NVDA", "^GSPC")))
+    runner = DiscoveryExperimentRunner(provider)
+
+    result = runner.run(_spec(universe=("NVDA",), benchmark="^GSPC"))
+
+    assert provider.requested_symbols == ("NVDA", "^GSPC")
+    assert result.failure is None
+    assert len(result.benchmark) == 5
 
 
 def test_candidate_execution_failure_is_recorded_without_stopping_other_candidates():

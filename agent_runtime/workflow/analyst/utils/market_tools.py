@@ -9,6 +9,8 @@ from typing import Any
 import pandas as pd
 import yfinance as yf
 
+from agent_runtime.backtest.symbols import YahooSymbolError, resolve_yahoo_symbol
+
 SOURCE = "Yahoo Finance via yfinance"
 SUPPORTED_METRICS = frozenset(
     {
@@ -51,7 +53,10 @@ def _normalise_symbol(symbol: str) -> str | dict[str, Any]:
             "symbol_required",
             "Provide an explicit Yahoo Finance symbol; company-name guessing is not supported.",
         )
-    return symbol.strip().upper()
+    try:
+        return resolve_yahoo_symbol(symbol)
+    except YahooSymbolError as error:
+        return _error("invalid_symbol", str(error))
 
 
 @lru_cache(maxsize=32)

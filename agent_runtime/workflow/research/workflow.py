@@ -87,7 +87,16 @@ async def run_research_campaign(
         validate_research_input(request.research_input, windows)
     campaign_id = build_research_campaign_id(request)
     thesis_runner = thesis_researcher or run_thesis_researcher
-    strategy_runner = strategy_researcher or run_strategy_researcher
+    if strategy_researcher is None:
+        async def strategy_runner(research_input, thesis_result, **kwargs):
+            return await run_strategy_researcher(
+                research_input,
+                thesis_result,
+                benchmark=request.benchmark,
+                **kwargs,
+            )
+    else:
+        strategy_runner = strategy_researcher
 
     thesis_result = await thesis_runner(request.research_input)
     if thesis_result.status == "INSUFFICIENT_EVIDENCE":
@@ -104,12 +113,17 @@ async def run_research_campaign(
             )
         )
 
-    strategy_result = await strategy_runner(request.research_input, thesis_result)
+    strategy_result = _bind_runtime_benchmark(
+        await strategy_runner(request.research_input, thesis_result),
+        request.benchmark,
+    )
     preflight = await run_strategy_preflight(
         request.research_input,
         thesis_result,
         strategy_result,
-        strategy_researcher=_repair_strategy_researcher(strategy_runner),
+        strategy_researcher=_repair_strategy_researcher(
+            strategy_runner, request.benchmark
+        ),
     )
     frozen_families = preflight.accepted_families
     if not frozen_families:
@@ -256,18 +270,35 @@ def build_discovery_experiment_spec(
 
 def _repair_strategy_researcher(
     strategy_researcher: StrategyResearcher,
+    benchmark: str,
 ) -> Callable[..., Awaitable[StrategyResearchResult]]:
     """Adapt the normal Strategy Researcher to preflight's repair callback."""
 
     async def repair(research_input, thesis_result, repair_errors, previous_result):
-        return await strategy_researcher(
+        result = await strategy_researcher(
             research_input,
             thesis_result,
             preflight_errors=repair_errors,
             previous_result=previous_result,
         )
+        return _bind_runtime_benchmark(result, benchmark)
 
     return repair
+
+
+def _bind_runtime_benchmark(
+    result: StrategyResearchResult,
+    benchmark: str,
+) -> StrategyResearchResult:
+    """Ensure strategy-agent output cannot alter the frozen benchmark."""
+    return result.model_copy(
+        update={
+            "families": tuple(
+                family.model_copy(update={"benchmark": benchmark})
+                for family in result.families
+            )
+        }
+    )
 
 
 async def _build_discovery_specification(
@@ -284,7 +315,22 @@ async def _build_discovery_specification(
     await _emit_stage(
         "discovery_specification",
         "completed",
-        text=specification.spec_hash,
+        text=(
+            f"{specification.spec_hash}; symbols="
+            + ",".join(
+                tuple(
+                    dict.fromkeys(
+                        symbol
+                        for candidate in specification.candidates
+                        for symbol in (*candidate.universe, candidate.benchmark)
+                    )
+                )
+            )
+            + "; benchmarks="
+            + ",".join(
+                tuple(dict.fromkeys(candidate.benchmark for candidate in specification.candidates))
+            )
+        ),
     )
     return specification
 

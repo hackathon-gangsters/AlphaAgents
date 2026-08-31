@@ -163,7 +163,7 @@ export function WorkflowMapViewport({ graphWidth, children }: WorkflowMapViewpor
         <div className="relative" style={{ width: surfaceWidth, height: contentHeight * scale }}>
           <div
             ref={contentRef}
-            className="absolute top-0 origin-top-left py-5"
+            className="absolute top-0 origin-top-left py-4"
             style={{ left: graphOffsetX, width: graphWidth, transform: `scale(${scale})` }}
           >
             {children}
