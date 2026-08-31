@@ -413,7 +413,13 @@ function EvidenceIcon() {
   );
 }
 
-function EvidenceDetail({ item }: { item: ClaimEvidenceItem }) {
+export function EvidenceDetail({
+  item,
+  variant = "popover",
+}: {
+  item: ClaimEvidenceItem;
+  variant?: "popover" | "inline";
+}) {
   const relationship = relationshipLabel(item.relationship);
   const label = sourceLabel(
     item.data,
@@ -425,30 +431,23 @@ function EvidenceDetail({ item }: { item: ClaimEvidenceItem }) {
     item.relationship === "supporting"
       ? "bg-success-soft text-success"
       : "bg-warning-soft text-warning";
+  const showHeader = variant === "popover";
 
   return (
-    <div className="max-h-[min(28rem,calc(100vh-12rem))] overflow-y-auto px-4 py-3 text-xs leading-5 text-content-secondary sm:px-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-content">{label}</p>
-          <p className="mt-0.5 text-xs text-content-muted">{context}</p>
+    <div className={variant === "popover" ? "max-h-[min(28rem,calc(100vh-12rem))] overflow-y-auto px-4 py-3 text-xs leading-5 text-content-secondary sm:px-5" : "px-3.5 py-3.5 text-xs leading-5 text-content-secondary sm:px-4"}>
+      {showHeader ? (
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-content">{label}</p>
+            <p className="mt-0.5 text-xs text-content-muted">{context}</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {relationship ? <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${relationshipClass}`}>{relationship}</span> : null}
+            {item.observationEndDate ? <span className="text-[10px] text-content-muted">Data through {item.observationEndDate}</span> : null}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
-          {relationship ? (
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${relationshipClass}`}
-            >
-              {relationship}
-            </span>
-          ) : null}
-          {item.observationEndDate ? (
-            <span className="text-[10px] text-content-muted">
-              Data through {item.observationEndDate}
-            </span>
-          ) : null}
-        </div>
-      </div>
-      <div className="mt-3 border-t border-border pt-1">
+      ) : null}
+      <div className={showHeader ? "mt-3 border-t border-border pt-1" : ""}>
         {item.data === undefined ? (
           <p className="py-2 text-content-muted">
             {item.unavailableMessage ??

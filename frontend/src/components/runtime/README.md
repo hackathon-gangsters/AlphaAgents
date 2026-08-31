@@ -88,6 +88,9 @@ The selected-agent UI reads the job document from `GET /jobs/{job_id}` and, for
 Analyst and full workflows, retrieves the stored evidence collection from
 `GET /jobs/{job_id}/evidence`. Analyst findings join `finding.evidence_id` to
 the Analyst bundle or typed Research input record with the same `evidence_id`.
+Each Analyst publishes evidence when its validated report completes, and the
+workspace refreshes the collection immediately without waiting for the other
+parallel Analysts.
 Thesis supporting and conflicting references use that same evidence collection.
 Strategy Selector reasons resolve their registered
 `diagnostics.<candidate_id>.<field>` paths against campaign discovery
@@ -114,9 +117,11 @@ the full-fidelity operational view.
   reference fallbacks there rather than spreading backend-name parsing through
   visual components.
 - `ClaimEvidenceList.tsx` presents a claim with a compact source chip and a
-  single navigable reference surface. Explicit retained source metadata wins;
-  contextual fallbacks are used only when it is absent. Unavailable references
-  remain openable and are clearly marked as unavailable.
+  navigable reference surface. Analyst result views also reuse its evidence
+  detail renderer for a visible, per-analyst evidence section below the
+  findings. Explicit retained source metadata wins; contextual fallbacks are
+  used only when it is absent. Unavailable references remain openable and are
+  clearly marked as unavailable.
 - Evidence popovers show only the provider, context, date, relationship, and
   formatted values; do not repeat that payload in a technical disclosure.
   Report-level technical disclosures retain hashes, metadata, and canonical/raw

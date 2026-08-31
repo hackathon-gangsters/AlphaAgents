@@ -170,6 +170,12 @@ async def run_one_analyst(spec: SubagentSpec, prompt: str) -> dict[str, Any]:
         await _emit_analyst_stage(spec.name, status="failed", actor=spec.name)
         return report.model_dump(mode="json")
 
+    # Publish each completed analyst's evidence immediately rather than waiting
+    # for the other parallel analysts to finish.
+    for finding in report.findings:
+        await evidence_client.emit(
+            EvidenceRecord(evidence_id=finding.evidence_id, data=finding.data)
+        )
     await _emit_analyst_stage(spec.name, status="completed", actor=spec.name)
     return report.model_dump(mode="json")
 
@@ -220,10 +226,6 @@ async def run_analyst_team(
         for report in reports
         for f in report.findings
     ]
-    # Stream each record to the runtime-api collector so it lands in the durable
-    # Evidence Store (Redis).
-    for record in evidence:
-        await evidence_client.emit(record)
     return AnalystTeamBundle(
         research_question=message,
         analyst_reports=reports,

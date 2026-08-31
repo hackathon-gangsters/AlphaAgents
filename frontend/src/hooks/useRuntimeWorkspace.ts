@@ -81,6 +81,12 @@ export function useRuntimeWorkspace(selectedJobId?: string) {
             ? [...current.events, event]
             : [event],
         }))
+        const analystCompleted = event.kind === 'workflow_stage'
+          && event.name?.endsWith('_analyst')
+          && event.text?.split(';', 1)[0]?.trim() === 'completed'
+        if (analystCompleted) {
+          void queryClient.invalidateQueries({ queryKey: runtimeQueryKeys.evidence(selectedJobId) })
+        }
       },
       () => {
         void queryClient.invalidateQueries({ queryKey: runtimeQueryKeys.job(selectedJobId) })
