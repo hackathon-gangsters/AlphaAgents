@@ -17,7 +17,7 @@ env:
 
 jobs:
   # ------------------------------------------------------------------ #
-  # 1. Build and push all four images to Artifact Registry (keyless).   #
+  # 1. Build and push the three active images (keyless).               #
   #    Images stay PRIVATE; Cloud Run + the VM pull them via IAM, so    #
   #    there is no package-visibility step.                             #
   # ------------------------------------------------------------------ #
@@ -42,26 +42,15 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
-      - name: Build and push backend
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/backend:latest
-            ${{ env.REGISTRY }}/backend:${{ github.sha }}
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=max,scope=backend
-
       - name: Build and push frontend
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
           push: true
-          # Same-origin model: the frontend calls /api and /runtime, proxied by
-          # its own nginx. No absolute API URL is baked in.
+          # The legacy /api backend was removed. The active API is the runtime
+          # VM, exposed to the browser through nginx at /runtime.
           build-args: |
-            VITE_API_BASE_URL=
+            VITE_USE_MOCK_API=true
             VITE_RUNTIME_API_URL=/runtime
           tags: |
             ${{ env.REGISTRY }}/frontend:latest
@@ -94,8 +83,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=workflow
 
   # ------------------------------------------------------------------ #
-  # 2. Deploy backend + frontend to Cloud Run (keyless, via WIF).       #
-  #    run-sa has artifactregistry.reader, so pulls are private.        #
+  # 2. Deploy the frontend to Cloud Run (keyless, via WIF).             #
   # ------------------------------------------------------------------ #
   deploy-cloudrun:
     needs: build-and-push
@@ -112,22 +100,6 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
-      - name: Deploy backend
-        run: |
-          gcloud run deploy alphaagent-backend \
-            --project="${GCP_PROJECT}" --region="${GCP_REGION}" \
-            --image="${REGISTRY}/backend:${{ github.sha }}" \
-            --service-account="run-sa@${GCP_PROJECT}.iam.gserviceaccount.com" \
-            --allow-unauthenticated \
-            --set-env-vars=GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=${GCP_PROJECT},GOOGLE_CLOUD_LOCATION=${GCP_REGION} \
-            --set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest
-
-      - name: Resolve backend URL
-        id: backend
-        run: |
-          URL=$(gcloud run services describe alphaagent-backend --project="${GCP_PROJECT}" --region="${GCP_REGION}" --format='value(status.url)')
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
-
       - name: Deploy frontend
         run: |
           gcloud run deploy alphaagent-frontend \
@@ -135,7 +107,7 @@ jobs:
             --image="${REGISTRY}/frontend:${{ github.sha }}" \
             --allow-unauthenticated \
             --port=80 \
-            --set-env-vars=BACKEND_URL=${{ steps.backend.outputs.url }},RUNTIME_URL=https://${{ secrets.RUNTIME_DOMAIN }},RUNTIME_SECRET=${{ secrets.RUNTIME_SHARED_SECRET }}
+            --set-env-vars=RUNTIME_URL=https://${{ secrets.RUNTIME_DOMAIN }},RUNTIME_SECRET=${{ secrets.RUNTIME_SHARED_SECRET }}
 
   # ------------------------------------------------------------------ #
   # 3. Refresh the runtime sub-stack on the VM (keyless, via IAP SSH).  #

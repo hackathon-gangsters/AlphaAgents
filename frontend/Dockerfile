@@ -8,8 +8,10 @@ RUN npm ci
 
 COPY . .
 
-ARG VITE_API_BASE_URL=""
-ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+# The legacy alpha_agents API is gone. Keep the prototype workspace on its
+# mock adapter while the admin/product runtime pages use VITE_RUNTIME_API_URL.
+ARG VITE_USE_MOCK_API="true"
+ENV VITE_USE_MOCK_API=$VITE_USE_MOCK_API
 
 # Same-origin path to the agent runtime API (proxied by nginx to runtime-api).
 ARG VITE_RUNTIME_API_URL="/runtime"
@@ -20,15 +22,14 @@ RUN npm run build
 # ---------- runtime stage ----------
 FROM nginx:alpine
 
-# envsubst ships with nginx:alpine (gettext). Proxy targets are rendered at
-# container start from BACKEND_URL / RUNTIME_URL (see docker-entrypoint.sh).
+# envsubst ships with nginx:alpine (gettext). The runtime proxy target is
+# rendered at container start from RUNTIME_URL (see docker-entrypoint.sh).
 COPY nginx.conf.template /etc/nginx/nginx.conf.template
 COPY docker-entrypoint.sh /docker-entrypoint-custom.sh
 RUN chmod +x /docker-entrypoint-custom.sh
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Compose defaults; Cloud Run overrides these with the backend/runtime URLs.
-ENV BACKEND_URL=http://backend:8000
+# Compose default; Cloud Run overrides this with the runtime VM URL.
 ENV RUNTIME_URL=http://runtime-api:8100
 
 EXPOSE 80
