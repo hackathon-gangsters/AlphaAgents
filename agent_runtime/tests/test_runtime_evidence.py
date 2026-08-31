@@ -101,7 +101,9 @@ async def test_run_analysis_team_emits_each_record(monkeypatch):
         key = analyst_team.ANALYST_KEYS[spec.name]
         return {
             "analyst": key,
-            "findings": [{"evidence_id": f"{key}_01", "claim": f"{key} claim"}],
+            "findings": [
+                {"evidence_id": f"{key}_01", "claim": f"{key} claim", "data": {"value": 1}},
+            ],
             "limitations": [],
         }
 

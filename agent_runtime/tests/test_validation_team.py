@@ -568,3 +568,12 @@ async def test_validation_pipeline_emits_all_required_workflow_stages(monkeypatc
     }.issubset(stages)
     acquisition_event = next(event for event in emitted if event.name == "acquisition")
     assert review.experiment.data_snapshot.data_hash in acquisition_event.text
+    artifacts = [
+        json.loads(event.text) for event in emitted if event.kind == "artifact"
+    ]
+    assert {item["kind"] for item in artifacts} == {
+        "validation_experiment",
+        "investigator_report",
+        "validation_verdict",
+    }
+    assert all(item["schema_version"] == "1" for item in artifacts)

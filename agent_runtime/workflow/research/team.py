@@ -74,6 +74,7 @@ async def run_strategy_researcher(
     research_input: ResearchTeamInput,
     thesis_result: ThesisResearchResult,
     *,
+    benchmark: str = "SPY",
     preflight_errors: tuple[str, ...] = (),
     previous_result: StrategyResearchResult | None = None,
 ) -> StrategyResearchResult:
@@ -105,7 +106,10 @@ async def run_strategy_researcher(
     )
     prompt = (
         "Return one StrategyResearchResult JSON object.\n\n"
-        "## Completed theses\n"
+        "## Runtime-owned benchmark\n"
+        + _json_payload({"benchmark": benchmark})
+        + "\nUse this exact benchmark in every family. The runtime will enforce it.\n\n"
+        + "## Completed theses\n"
         + _json_payload(
             [thesis.model_dump(mode="json") for thesis in thesis_result.theses]
         )
@@ -155,15 +159,26 @@ async def _run_research_agent(
     """Run one direct agent with lifecycle tracing around its repair budget."""
     await _emit_research_stage(stage, status="started")
     try:
-        result = await run_agent_with_response_model(
-            config,
-            prompt,
-            response_model,
-            response_validator=response_validator,
-        )
+        with trace_client.actor_scope(stage):
+            result = await run_agent_with_response_model(
+                config,
+                prompt,
+                response_model,
+                response_validator=response_validator,
+            )
     except Exception:
         await _emit_research_stage(stage, status="failed")
         raise
+    await trace_client.emit_artifact(
+        stage,
+        result,
+        artifact_kind=(
+            "thesis_research_result"
+            if response_model is ThesisResearchResult
+            else "strategy_research_result"
+        ),
+        actor=stage,
+    )
     await _emit_research_stage(stage, status="completed")
     return result
 

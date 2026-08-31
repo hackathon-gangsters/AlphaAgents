@@ -72,6 +72,24 @@ class ValidationJobRequest(BaseModel):
             raise ValueError("as_of_date cannot be in the future")
         return as_of_date
 
+    @field_validator("hypothesis", mode="before")
+    @classmethod
+    def canonicalize_hypothesis_benchmark(cls, value: object) -> object:
+        """Resolve aliases before freezing a direct Validation request."""
+        from agent_runtime.backtest.symbols import YahooSymbolError, resolve_yahoo_symbol
+
+        if hasattr(value, "model_dump"):
+            payload = value.model_dump()  # type: ignore[union-attr]
+        elif isinstance(value, dict):
+            payload = dict(value)
+        else:
+            return value
+        try:
+            payload["benchmark"] = resolve_yahoo_symbol(payload.get("benchmark"))
+        except YahooSymbolError as error:
+            raise ValueError(str(error)) from error
+        return payload
+
 
 class JobSpec(BaseModel):
     """The work request submitted to the runtime"""
@@ -128,14 +146,19 @@ class TraceEvent(BaseModel):
     """One unit of agent/subagent activity streamed to the admin panel.
 
     ``kind`` is one of: subagent_start, subagent_end, tool_call, tool_result,
-    thought, text, workflow_stage, done.  ``actor`` is "orchestrator" or a
-    subagent/workflow role name.
+    thought, text, artifact, workflow_stage, done. ``artifact`` events carry
+    a validated, versioned stage result in ``text``. ``actor`` is
+    "orchestrator" or a subagent/workflow role name.
     """
 
     kind: str
     actor: str = "orchestrator"
     name: str | None = None  # tool / subagent name
     text: str | None = None
+    # Direct-agent response attempt (one-based) when a backend streams text.
+    attempt: int | None = Field(default=None, ge=1)
+    # Validation hypothesis ID, used to attribute concurrent/replayed traces.
+    execution_id: str | None = None
     ts: float = Field(default_factory=time.time)
 
 

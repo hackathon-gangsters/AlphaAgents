@@ -65,6 +65,7 @@ export interface ResearchTeamInput {
 export interface ResearchJobRequest {
   research_input: ResearchTeamInput
   as_of_date: string
+  benchmark?: string
 }
 
 export interface JobSpec {
@@ -194,6 +195,12 @@ export interface CandidateThesis {
   falsification_criteria: string[]
 }
 
+export interface ThesisResearchResult {
+  status: 'COMPLETED' | 'INSUFFICIENT_EVIDENCE'
+  theses: CandidateThesis[]
+  limitations: string[]
+}
+
 export interface StrategyParameterSet {
   parameter_set_id: 'low' | 'base' | 'high'
   parameters: Record<string, ScalarParameter>
@@ -216,6 +223,30 @@ export interface StrategyFamilySpec {
   parameter_sets: StrategyParameterSet[]
   limitations: string[]
   family_hash: string | null
+}
+
+export interface StrategyResearchResult {
+  families: StrategyFamilySpec[]
+}
+
+export interface PreflightConfigurationReport {
+  parameter_set_id: 'low' | 'base' | 'high'
+  errors: string[]
+}
+
+export interface PreflightFamilyReport {
+  family_id: string
+  status: 'ACCEPTED' | 'REJECTED'
+  family_errors: string[]
+  configurations: PreflightConfigurationReport[]
+  frozen_family: StrategyFamilySpec | null
+}
+
+export interface StrategyPreflightReport {
+  families: PreflightFamilyReport[]
+  outcome: 'COMPLETED' | 'REPAIR_REQUIRED' | 'INSUFFICIENT_RESEARCH_EVIDENCE'
+  repair_attempted: boolean
+  initial_repair_errors: string[]
 }
 
 export interface BacktestMetrics {
@@ -323,6 +354,45 @@ export interface FinalistValidationResult {
   result: ValidationRunResult
 }
 
+export interface ProgressiveValidationExperiment {
+  experiment_id: string
+  hypothesis_id: string
+  status: 'completed' | 'insufficient_evidence'
+  spec_hash: string
+  data_snapshot: MarketDataSnapshotMetadata | null
+  warnings: string[]
+  attempt_history: Array<{ phase: string; attempt_number: number; status: string; error_type?: string | null; message?: string | null }>
+  failure: ExperimentFailure | null
+  performance_metrics: BacktestMetrics | null
+  risk_metrics: Record<string, number> | null
+}
+
+export interface ProgressiveFinalistValidation {
+  hypothesis_id: string
+  experiment_id: string
+  experiment_status: string
+  investigator_reports: InvestigatorReport[]
+  verdict: ValidationVerdict
+  view_refs: string[]
+}
+
+export type RuntimeStageArtifactKind =
+  | 'thesis_research_result'
+  | 'strategy_research_result'
+  | 'strategy_preflight_report'
+  | 'discovery_result'
+  | 'strategy_selection'
+  | 'validation_experiment'
+  | 'investigator_report'
+  | 'validation_verdict'
+  | 'finalist_validation_summary'
+
+export interface RuntimeStageArtifactEnvelope {
+  schema_version: '1'
+  kind: RuntimeStageArtifactKind
+  payload: unknown
+}
+
 export type CampaignOutcome =
   | 'COMPLETED'
   | 'INSUFFICIENT_RESEARCH_EVIDENCE'
@@ -381,6 +451,7 @@ export type TraceKind =
   | 'tool_result'
   | 'thought'
   | 'text'
+  | 'artifact'
   | 'workflow_stage'
   | 'done'
 
@@ -389,5 +460,7 @@ export interface TraceEvent {
   actor: string
   name: string | null
   text: string | null
+  attempt: number | null
+  execution_id: string | null
   ts: number
 }

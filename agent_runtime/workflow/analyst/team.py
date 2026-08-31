@@ -216,7 +216,7 @@ async def run_analyst_team(
     )
     reports = [AnalystReport.model_validate(r) for r in results]
     evidence = [
-        EvidenceRecord(evidence_id=f.evidence_id, data={"claim": f.claim})
+        EvidenceRecord(evidence_id=f.evidence_id, data=f.data)
         for report in reports
         for f in report.findings
     ]

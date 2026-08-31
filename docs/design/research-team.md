@@ -69,7 +69,14 @@ only typed request is:
 ResearchJobRequest:
     research_input: ResearchTeamInput
     as_of_date: date
+    benchmark: str = "SPY"
 ```
+
+The runtime owns the campaign benchmark: Full Flow and omitted direct requests
+use tradable, dividend-adjusted `SPY`; direct callers may choose another Yahoo
+symbol. Before a family is hashed or discovery data is acquired, deterministic
+preflight canonicalizes supported broker aliases such as `SPX` to Yahoo's
+`^GSPC`. Strategy-agent output cannot override the frozen request benchmark.
 
 `ResearchTeamInput` contains `research_question`, `analyst_reports`, and
 `evidence`. Every analyst finding names one evidence ID; each supplied evidence
@@ -81,6 +88,15 @@ The job result is schema version `1` with kind `research_campaign` and an
 immutable `ResearchCampaignResult` payload. Sandbox encoding, Inngest
 execution, Redis or in-memory persistence, API retrieval, and legacy Analyst
 compatibility use the same `JobResultEnvelope` as the other workflows.
+
+While a campaign runs, the trace also carries progressive stage artifacts.
+Antigravity text chunks expose in-progress direct-agent output and are labeled
+by response attempt; once a response or deterministic stage is accepted, the
+runtime emits a compact, versioned artifact for the Thesis Researcher, Strategy
+Researcher, preflight, discovery, selector, and Validation stages. These
+artifacts make completed stage details inspectable before the whole campaign
+finishes. They intentionally exclude large validation chart series, which
+remain in the terminal campaign result.
 
 ## Agents
 
@@ -99,7 +115,7 @@ agents and owns every retry, validation, date, calculation, and state transition
 | Component | Responsibility |
 | --- | --- |
 | Input validator | Resolves evidence IDs and enforces the research cutoff |
-| Strategy preflight | Validates schemas, code, parameters, OHLCV access, dry-runs, and prefix invariance |
+| Strategy preflight | Canonicalizes Yahoo symbols, validates schemas, code, parameters, OHLCV access, dry-runs, and prefix invariance |
 | Discovery specification builder | Freezes dates, six candidates, costs, delay, subperiods, and canonical hashes |
 | Discovery runner | Executes all accepted configurations from one older-data snapshot |
 | Eligibility and diagnostics | Calculates fixed gates, stability, execution sensitivity, and evidence paths |

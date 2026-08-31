@@ -64,7 +64,6 @@ flowchart TB
 | How does the implemented Research-to-Validation campaign work? | [Research Team](design/research-team.md)                               |
 | Which Research reliability risks and follow-ups are known?     | [Research reliability backlog](design/research-team-reliability.md)     |
 | How do the implemented and target teams fit together?          | [Research organization architecture](design/README.md)                 |
-| How does the competition frontend prototype work?              | [Frontend workflow prototype](design/frontend.md)                      |
 | How do I run and test the project?                             | [Operations](backend/operations.md)                                    |
 
 ## Current Implementation Reference

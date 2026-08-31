@@ -104,6 +104,14 @@ def test_validation_request_persists_as_of_date_and_rejects_future_dates():
         raise AssertionError("future as_of_date was accepted")
 
 
+def test_validation_request_canonicalizes_benchmark_aliases():
+    request = ValidationJobRequest(
+        hypothesis=FROZEN_HYPOTHESIS.model_copy(update={"benchmark": "SPX"}),
+    )
+
+    assert request.hypothesis.benchmark == "^GSPC"
+
+
 def test_research_workflow_request_and_result_roundtrip():
     request = research_request()
     spec = JobSpec(

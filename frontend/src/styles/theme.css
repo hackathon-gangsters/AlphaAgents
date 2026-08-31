@@ -24,6 +24,12 @@
   --color-primary-border: #bfdbfe;
   --color-focus: #60a5fa;
 
+  /* Google-inspired team surfaces: blue for Analyst, yellow for Research,
+     and green for Validation. Status colors remain independent. */
+  --color-team-analyst: #e8f0fe;
+  --color-team-research: #fef7e0;
+  --color-team-validation: #e6f4ea;
+
   --color-success: #15803d;
   --color-success-soft: #f0fdf4;
   --color-success-border: #bbf7d0;

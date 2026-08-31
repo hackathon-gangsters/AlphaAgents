@@ -6,7 +6,6 @@ import { AdminJobDetail } from '@/pages/admin/AdminJobDetail'
 import { AdminJobs } from '@/pages/admin/AdminJobs'
 import { ResearchSubmission } from '@/pages/admin/ResearchSubmission'
 import { ValidationSubmission } from '@/pages/admin/ValidationSubmission'
-import { DemoPage } from '@/features/workflow-demo/DemoPage'
 
 function App() {
   return (
@@ -31,7 +30,6 @@ function App() {
         <Route path="/admin/validation" element={<ValidationSubmission />} />
         <Route path="/admin/research" element={<ResearchSubmission />} />
         <Route path="/admin/:id" element={<AdminJobDetail />} />
-        <Route path="/demo" element={<DemoPage />} />
       </Routes>
       <AdminShortcut />
     </>

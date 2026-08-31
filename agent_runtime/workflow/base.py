@@ -103,6 +103,13 @@ async def _run_full_workflow(spec: JobSpec, skills: list[str]):
     await _emit_full_stage("analyst_handoff", "started")
     bundle = await run_analysis_team(spec.message, spec.history, skills)
     research_input = _research_input_from_analyst_bundle(bundle, campaign_date)
+    await trace_client.emit(
+        TraceEvent(
+            kind="text",
+            actor="analyst_handoff",
+            text=research_input.model_dump_json(),
+        )
+    )
     await _emit_full_stage(
         "analyst_handoff",
         "completed",

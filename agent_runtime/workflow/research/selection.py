@@ -154,15 +154,22 @@ async def run_strategy_selector(
 
     await _emit_selection_stage(status="started")
     try:
-        selection = await run_agent_with_response_model(
-            config,
-            prompt,
-            StrategySelection,
-            response_validator=validate_response,
-        )
+        with trace_client.actor_scope("strategy_selector"):
+            selection = await run_agent_with_response_model(
+                config,
+                prompt,
+                StrategySelection,
+                response_validator=validate_response,
+            )
     except Exception:
         await _emit_selection_stage(status="failed")
         raise
+    await trace_client.emit_artifact(
+        "strategy_selector",
+        selection,
+        artifact_kind="strategy_selection",
+        actor="strategy_selector",
+    )
     await _emit_selection_stage(status="completed")
     return selection
 

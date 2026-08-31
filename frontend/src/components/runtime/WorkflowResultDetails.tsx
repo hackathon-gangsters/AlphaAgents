@@ -1,26 +1,44 @@
+import { useState, type ReactNode } from 'react'
 import type {
   AnalystBundleResult,
   AnalystOutput,
   BacktestMetrics,
+  CandidateThesis,
+  DiscoveryCandidateResult,
+  DiscoveryResult,
+  DiscoveryRunSummary,
+  InvestigatorReport,
   JobResultEnvelope,
+  ProgressiveFinalistValidation,
+  ProgressiveValidationExperiment,
   ResearchCampaignResult,
+  ScalarParameter,
+  SelectionDiagnostics,
+  StrategyPreflightReport,
   StrategyFamilySpec,
+  StrategyParameterSet,
+  StrategyResearchResult,
+  StrategySelection,
+  ThesisResearchResult,
   ValidationRunResult,
+  ValidationVerdict,
 } from '@/api/runtimeTypes'
 import type {
   WorkflowAgent,
   WorkflowEvidenceRecord,
   WorkflowEvidenceStatus,
+  WorkflowStageArtifact,
 } from '@/api/runtimeWorkflowTypes'
-import { Card } from '@/components/ui'
 import {
   ClaimEvidenceDisclosure,
   ClaimEvidenceList,
+  EvidenceValue,
   type ClaimEvidenceItem,
 } from './ClaimEvidenceList'
 import { DisclosureSummary } from './DisclosureSummary'
+import { sourceHintForReference } from './evidencePresentation'
 import { ResearchCampaignReport } from './reports/ResearchCampaignReport'
-import { TextList } from './reports/ReportPrimitives'
+import { ParameterTable, TextList } from './reports/ReportPrimitives'
 import {
   ValidationExperimentCard,
   ValidationInvestigatorCard,
@@ -37,38 +55,47 @@ function Metric({ label, value }: { label: string; value: string | number }) {
   )
 }
 
+function ResultSection({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={className || 'space-y-4'}>
+      <h3 className="text-sm font-semibold text-content">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
 function EmptyResult({ children }: { children: string }) {
   return <p className="text-sm leading-6 text-content-muted">{children}</p>
 }
 
-function StageSummary({ agent }: { agent: WorkflowAgent }) {
+export function StageSummary({ agent }: { agent: WorkflowAgent }) {
   return (
-    <Card className="overflow-hidden">
-      <div className="border-b border-border px-5 py-4">
-        <h3 className="text-sm font-semibold text-content">Stage result</h3>
-      </div>
-      <div className="p-5">
-        <p className="whitespace-pre-wrap text-sm leading-6 text-content-secondary">
-          {agent.summary ?? 'No stage-level summary was retained.'}
+    <ResultSection title="Stage result" className="space-y-3">
+      <p className="whitespace-pre-wrap text-sm leading-6 text-content-secondary">
+        {agent.summary ?? 'No stage-level summary was retained.'}
+      </p>
+      {agent.team === 'analyst' && !agent.analystReport ? (
+        <p className="text-xs leading-5 text-content-muted">
+          No structured Analyst output was found in the currently loaded trace.
         </p>
-        {agent.team === 'analyst' && !agent.analystReport ? (
-          <p className="mt-3 text-xs leading-5 text-content-muted">
-            No structured Analyst output was found in the currently loaded trace.
-          </p>
-        ) : null}
-      </div>
-    </Card>
-  )
-}
-
-function Metrics({ metrics }: { metrics: BacktestMetrics }) {
-  return (
-    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Metric label="Return" value={`${metrics.total_return_pct.toFixed(2)}%`} />
-      <Metric label="Sharpe" value={metrics.sharpe_ratio.toFixed(2)} />
-      <Metric label="Max drawdown" value={`${metrics.max_drawdown_pct.toFixed(2)}%`} />
-      <Metric label="Trades" value={metrics.num_trades} />
-    </dl>
+      ) : null}
+      {agent.team === 'handoff' && agent.handoffPayload ? (
+        <details className="group border-y border-border">
+          <DisclosureSummary className="py-3">
+            <span className="text-xs font-semibold text-content-secondary">
+              View adapted Research input
+            </span>
+          </DisclosureSummary>
+          <div className="border-t border-border py-3">
+            <EvidenceValue value={agent.handoffPayload} />
+          </div>
+        </details>
+      ) : agent.team === 'handoff' && agent.status === 'completed' ? (
+        <p className="text-xs leading-5 text-content-muted">
+          The adapted Research input was not found in the currently loaded trace.
+        </p>
+      ) : null}
+    </ResultSection>
   )
 }
 
@@ -101,6 +128,7 @@ function evidenceItem(
     reference,
     data: record?.data,
     type: record ? 'stored evidence' : undefined,
+    sourceHint: sourceHintForReference(reference),
     observationEndDate: record?.observationEndDate,
     relationship,
     unavailableMessage: record ? undefined : missingEvidenceMessage(status, error),
@@ -140,55 +168,43 @@ export function AnalystReportCard({
   evidenceStatus?: WorkflowEvidenceStatus
   evidenceError?: string | null
 }) {
-  const findingCount = reports.reduce((count, report) => count + report.findings.length, 0)
-  const resolvedCount = reports.reduce(
-    (count, report) => count + report.findings.filter(
-      (finding) => evidence.some((record) => record.evidenceId === finding.evidence_id),
-    ).length,
-    0,
-  )
   const evidenceLabel = evidenceStatus === 'loading'
     ? 'Loading stored evidence…'
     : evidenceStatus === 'error'
       ? 'Stored evidence unavailable'
-      : `${resolvedCount}/${findingCount} stored records`
+      : null
+  const hasMultipleReports = reports.length > 1
 
   return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-        <h3 className="text-sm font-semibold text-content">Analyst evidence</h3>
-        <span className={`text-xs ${evidenceStatus === 'error' ? 'text-warning' : 'text-content-muted'}`}>{evidenceLabel}</span>
-      </div>
-      <div className="space-y-5 p-5">
-        {reports.length === 0 ? <EmptyResult>No structured Analyst report is attached to this stage.</EmptyResult> : null}
-        {reports.map((report) => (
-          <article key={report.analyst}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-sm font-semibold capitalize text-content">{report.analyst.replaceAll('_', ' ')}</h4>
-              <span className="text-xs text-content-muted">
-                {report.findings.length} finding(s) · {report.limitations.length} limitation(s)
-              </span>
-            </div>
-            <div className="mt-3">
-              <ClaimEvidenceList
-                claims={report.findings.map((finding) => ({
-                  id: finding.evidence_id,
-                  text: finding.claim,
-                  evidence: [analystEvidenceItem(finding, evidence, evidenceStatus, evidenceError)],
-                }))}
-                emptyMessage="No evidence findings were returned."
-              />
-            </div>
-            {report.limitations.length > 0 ? (
-              <div className="mt-3 rounded-lg border border-warning-border bg-warning-soft p-3">
-                <p className="mb-2 text-xs font-semibold text-warning">Limitations</p>
-                <TextList items={report.limitations} tone="warning" />
-              </div>
-            ) : null}
-          </article>
-        ))}
-      </div>
-    </Card>
+    <section className="space-y-6">
+      {reports.length === 0 ? <EmptyResult>No structured Analyst report is attached to this stage.</EmptyResult> : null}
+      {reports.map((report) => (
+        <article key={report.analyst} className={hasMultipleReports ? 'space-y-3' : ''}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-content">
+              {hasMultipleReports ? report.analyst.replaceAll('_', ' ') : 'Key findings'}
+            </h3>
+            <span className={`text-xs ${evidenceStatus === 'error' ? 'text-warning' : 'text-content-muted'}`}>
+              {evidenceLabel ?? `${report.findings.length} ${report.findings.length === 1 ? 'finding' : 'findings'}`}
+            </span>
+          </div>
+          <ClaimEvidenceList
+            claims={report.findings.map((finding) => ({
+              id: finding.evidence_id,
+              text: finding.claim,
+              evidence: [analystEvidenceItem(finding, evidence, evidenceStatus, evidenceError)],
+            }))}
+            emptyMessage="No evidence findings were returned."
+          />
+          {report.limitations.length > 0 ? (
+            <section className="border-t border-warning-border pt-3">
+              <p className="mb-2 text-xs font-semibold text-warning">Limitations</p>
+              <TextList items={report.limitations} tone="warning" />
+            </section>
+          ) : null}
+        </article>
+      ))}
+    </section>
   )
 }
 
@@ -246,63 +262,171 @@ function ValidationStageDetails({
 }
 
 function ThesisDetails({
-  campaign,
+  theses,
   evidence,
   evidenceStatus,
   evidenceError,
 }: {
-  campaign: ResearchCampaignResult
+  theses: CandidateThesis[]
   evidence: WorkflowEvidenceRecord[]
   evidenceStatus: WorkflowEvidenceStatus
   evidenceError: string | null
 }) {
   return (
-    <Card className="overflow-hidden">
-      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Research theses</h3></div>
-      <div className="grid gap-3 p-5">
-        {campaign.theses.length === 0 ? <EmptyResult>No thesis passed the evidence boundary.</EmptyResult> : null}
-        {campaign.theses.map((thesis) => (
-          <article key={thesis.thesis_id} className="rounded-lg border border-border p-4">
-            <span className="font-mono text-[10px] font-semibold text-primary">{thesis.thesis_id}</span>
-            <h4 className="mt-1 text-sm font-semibold text-content">{thesis.claim}</h4>
-            <p className="mt-2 text-sm leading-6 text-content-secondary">{thesis.rationale}</p>
-            <ClaimEvidenceDisclosure
-              evidence={[
-                ...thesis.supporting_evidence.map((reference) => evidenceItem(reference, evidence, 'supporting', evidenceStatus, evidenceError)),
-                ...thesis.conflicting_evidence.map((reference) => evidenceItem(reference, evidence, 'conflicting', evidenceStatus, evidenceError)),
-              ]}
-            />
-            <details className="group mt-3 overflow-hidden rounded-lg border border-border bg-canvas">
-              <DisclosureSummary className="px-3 py-2.5">
+    <ResultSection title="Research theses">
+      <div className="divide-y divide-border">
+        {theses.length === 0 ? <EmptyResult>No thesis passed the evidence boundary.</EmptyResult> : null}
+        {theses.map((thesis) => (
+          <article key={thesis.thesis_id} className="py-5 first:pt-0 last:pb-0">
+            <h4 className="text-sm font-semibold leading-6 text-content">{thesis.claim}</h4>
+            <div className="mt-3 text-sm leading-6 text-content-secondary">
+              <section>
+                <h5 className="text-xs font-semibold text-content-secondary">Support</h5>
+                <p className="mt-1">{thesis.mechanism}</p>
+              </section>
+              <p className="mt-1.5">
+                {thesis.rationale}
+                <ClaimEvidenceDisclosure
+                  evidence={[
+                    ...thesis.supporting_evidence.map((reference) => evidenceItem(reference, evidence, 'supporting', evidenceStatus, evidenceError)),
+                    ...thesis.conflicting_evidence.map((reference) => evidenceItem(reference, evidence, 'conflicting', evidenceStatus, evidenceError)),
+                  ]}
+                />
+              </p>
+            </div>
+            <details className="group mt-4 border-y border-border">
+              <DisclosureSummary className="py-3">
                 <span className="text-xs font-semibold text-content-secondary">
-                  Falsification criteria ({thesis.falsification_criteria.length})
+                  Risk triggers ({thesis.falsification_criteria.length})
                 </span>
               </DisclosureSummary>
-              <div className="border-t border-border p-3">
+              <div className="border-t border-border py-3">
                 <TextList items={thesis.falsification_criteria} />
               </div>
             </details>
           </article>
         ))}
       </div>
-    </Card>
+    </ResultSection>
   )
+}
+
+const PARAMETER_VARIANTS = ['low', 'base', 'high'] as const
+
+type ParameterVariant = typeof PARAMETER_VARIANTS[number]
+
+function displayVariant(variant: string): string {
+  return `${variant.slice(0, 1).toUpperCase()}${variant.slice(1)}`
+}
+
+function parameterValue(parameter: ScalarParameter | undefined): string {
+  if (!parameter) return '—'
+  return `${String(parameter.value)}${parameter.unit ? ` ${parameter.unit}` : ''}`
+}
+
+function parameterSignature(parameter: ScalarParameter | undefined): string {
+  if (!parameter) return 'missing'
+  return `${typeof parameter.value}:${String(parameter.value)}:${parameter.unit ?? ''}`
+}
+
+function changedParameterEntries(parameterSets: StrategyParameterSet[]): Array<[string, Record<ParameterVariant, ScalarParameter | undefined>]> {
+  const byVariant = new Map(parameterSets.map((set) => [set.parameter_set_id, set.parameters]))
+  const names = new Set(parameterSets.flatMap((set) => Object.keys(set.parameters)))
+  return [...names].sort().flatMap((name) => {
+    const values = Object.fromEntries(
+      PARAMETER_VARIANTS.map((variant) => [variant, byVariant.get(variant)?.[name]]),
+    ) as Record<ParameterVariant, ScalarParameter | undefined>
+    const signatures = new Set(PARAMETER_VARIANTS.map((variant) => parameterSignature(values[variant])))
+    return signatures.size > 1 ? [[name, values]] : []
+  })
+}
+
+function sharedParameters(parameterSets: StrategyParameterSet[]): Record<string, ScalarParameter> {
+  const byVariant = new Map(parameterSets.map((set) => [set.parameter_set_id, set.parameters]))
+  const names = new Set(parameterSets.flatMap((set) => Object.keys(set.parameters)))
+  return Object.fromEntries(
+    [...names].flatMap((name) => {
+      const values = PARAMETER_VARIANTS.map((variant) => byVariant.get(variant)?.[name])
+      const signatures = new Set(values.map(parameterSignature))
+      return signatures.size === 1 && values[0] ? [[name, values[0]]] : []
+    }),
+  )
+}
+
+function ParameterComparison({ parameterSets }: { parameterSets: StrategyParameterSet[] }) {
+  const changed = changedParameterEntries(parameterSets)
+  const variants = PARAMETER_VARIANTS.map((variant) => parameterSets.find((set) => set.parameter_set_id === variant))
+
+  if (changed.length === 0) {
+    return <p className="mt-4 text-sm leading-6 text-content-muted">All parameter values are shared across the low, base, and high configurations.</p>
+  }
+
+  return (
+    <section className="mt-4">
+      <h5 className="text-xs font-semibold text-content-secondary">Parameter differences</h5>
+      <div className="mt-3 hidden overflow-hidden rounded-lg border border-border sm:block">
+        <table className="w-full table-fixed text-left text-xs">
+          <thead className="bg-surface-subtle text-content-muted">
+            <tr>
+              <th className="w-[34%] px-3 py-2.5 font-semibold">Parameter</th>
+              {PARAMETER_VARIANTS.map((variant) => <th key={variant} className="px-3 py-2.5 font-semibold">{displayVariant(variant)}</th>)}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {changed.map(([name, values]) => (
+              <tr key={name}>
+                <td className="px-3 py-2.5 font-mono text-content-secondary">{name}</td>
+                {PARAMETER_VARIANTS.map((variant) => <td key={variant} className="px-3 py-2.5 text-content">{parameterValue(values[variant])}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3 space-y-2 sm:hidden">
+        {PARAMETER_VARIANTS.map((variant) => (
+          <section key={variant} className="rounded-lg border border-border bg-surface-subtle/40 p-3">
+            <h6 className="text-xs font-semibold text-content">{displayVariant(variant)}</h6>
+            <dl className="mt-2 space-y-1.5 text-xs">
+              {changed.map(([name, values]) => (
+                <div key={name} className="flex items-start justify-between gap-3">
+                  <dt className="font-mono text-content-muted">{name}</dt>
+                  <dd className="text-right font-medium text-content">{parameterValue(values[variant])}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        {variants.map((set, index) => (
+          <p key={PARAMETER_VARIANTS[index]} className="text-xs leading-5 text-content-secondary">
+            <span className="font-semibold text-content">{displayVariant(PARAMETER_VARIANTS[index])}: </span>
+            {set?.rationale ?? 'Configuration details were not retained.'}
+          </p>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function familyTitle(family: StrategyFamilySpec | undefined, fallback: string): string {
+  return family?.signal_description || fallback
 }
 
 function StrategyFamilyDetails({
   family,
-  campaign,
+  theses,
   evidence,
   evidenceStatus,
   evidenceError,
 }: {
   family: StrategyFamilySpec
-  campaign: ResearchCampaignResult
+  theses: CandidateThesis[]
   evidence: WorkflowEvidenceRecord[]
   evidenceStatus: WorkflowEvidenceStatus
   evidenceError: string | null
 }) {
-  const thesis = campaign.theses.find((item) => item.thesis_id === family.thesis_id)
+  const thesis = theses.find((item) => item.thesis_id === family.thesis_id)
   const references = thesis
     ? [
         ...thesis.supporting_evidence.map((reference) => evidenceItem(reference, evidence, 'supporting', evidenceStatus, evidenceError)),
@@ -313,7 +437,7 @@ function StrategyFamilyDetails({
   return (
     <article className="rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-mono text-xs font-semibold text-primary">{family.family_id}</h4>
+        <h4 className="text-sm font-semibold leading-6 text-content">{family.signal_description}</h4>
         <span className="text-xs text-content-muted">{family.universe.join(', ')} · {family.benchmark}</span>
       </div>
       <p className="mt-2 text-sm leading-6 text-content-secondary">{family.rationale}</p>
@@ -321,19 +445,20 @@ function StrategyFamilyDetails({
         evidence={references}
         emptyMessage="No thesis evidence is linked to this strategy family."
       />
-      <div className="mt-3 flex flex-wrap gap-2">
-        {family.parameter_sets.map((set) => (
-          <span key={set.parameter_set_id} className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">
-            {set.parameter_set_id}
-          </span>
-        ))}
-      </div>
-      <details className="group mt-3 overflow-hidden rounded-lg border border-border bg-canvas">
-        <DisclosureSummary className="px-3 py-2.5">
-          <span className="text-xs font-semibold text-content-secondary">Strategy rules and source</span>
+      <ParameterComparison parameterSets={family.parameter_sets} />
+      <details className="group mt-3 border-t border-border">
+        <DisclosureSummary className="py-3">
+          <span className="text-xs font-semibold text-content-secondary">Rules and implementation</span>
         </DisclosureSummary>
-        <div className="border-t border-border p-3">
-          <p className="text-xs leading-5 text-content-secondary">{family.entry_rule} Exit: {family.exit_rule}</p>
+        <div className="space-y-4 border-t border-border py-3">
+          <dl className="grid gap-3 text-xs sm:grid-cols-2">
+            <div><dt className="font-semibold text-content-muted">Entry</dt><dd className="mt-1 leading-5 text-content-secondary">{family.entry_rule}</dd></div>
+            <div><dt className="font-semibold text-content-muted">Exit</dt><dd className="mt-1 leading-5 text-content-secondary">{family.exit_rule}</dd></div>
+          </dl>
+          <div>
+            <p className="mb-2 text-xs font-semibold text-content-secondary">Shared parameters</p>
+            <ParameterTable parameters={sharedParameters(family.parameter_sets)} />
+          </div>
           <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-content p-3 font-mono text-xs leading-5 text-surface">{family.strategy_code}</pre>
         </div>
       </details>
@@ -342,66 +467,363 @@ function StrategyFamilyDetails({
 }
 
 function StrategyDetails({
-  campaign,
+  families,
+  theses,
   evidence,
   evidenceStatus,
   evidenceError,
 }: {
-  campaign: ResearchCampaignResult
+  families: StrategyFamilySpec[]
+  theses: CandidateThesis[]
   evidence: WorkflowEvidenceRecord[]
   evidenceStatus: WorkflowEvidenceStatus
   evidenceError: string | null
 }) {
   return (
-    <Card className="overflow-hidden">
-      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Strategy families</h3></div>
-      <div className="space-y-3 p-5">
-        {campaign.strategy_families.length === 0 ? <EmptyResult>No strategy family passed preflight.</EmptyResult> : null}
-        {campaign.strategy_families.map((family) => (
+    <ResultSection title="Strategy candidates">
+      <div className="space-y-3">
+        {families.length === 0 ? <EmptyResult>No strategy family passed preflight.</EmptyResult> : null}
+        {families.map((family) => (
           <StrategyFamilyDetails
             key={family.family_id}
             family={family}
-            campaign={campaign}
+            theses={theses}
             evidence={evidence}
             evidenceStatus={evidenceStatus}
             evidenceError={evidenceError}
           />
         ))}
       </div>
-    </Card>
+    </ResultSection>
   )
 }
 
-function DiscoveryDetails({ campaign }: { campaign: ResearchCampaignResult }) {
-  const discovery = campaign.discovery
+const COMPARISON_METRICS: Array<{ label: string; value: (metrics: BacktestMetrics) => string }> = [
+  { label: 'Total return', value: (metrics) => `${metrics.total_return_pct.toFixed(2)}%` },
+  { label: 'CAGR', value: (metrics) => `${metrics.cagr_pct.toFixed(2)}%` },
+  { label: 'Sharpe', value: (metrics) => metrics.sharpe_ratio.toFixed(2) },
+  { label: 'Max drawdown', value: (metrics) => `${metrics.max_drawdown_pct.toFixed(2)}%` },
+]
+
+const ADVANCED_METRICS: Array<{ label: string; value: (metrics: BacktestMetrics) => string }> = [
+  { label: 'CAGR', value: (metrics) => `${metrics.cagr_pct.toFixed(2)}%` },
+  { label: 'Volatility', value: (metrics) => `${metrics.annualized_volatility_pct.toFixed(2)}%` },
+  { label: 'Sortino', value: (metrics) => metrics.sortino_ratio.toFixed(2) },
+  { label: 'Calmar', value: (metrics) => metrics.calmar_ratio.toFixed(2) },
+  { label: 'Downside deviation', value: (metrics) => `${metrics.downside_deviation_pct.toFixed(2)}%` },
+  { label: 'Worst day', value: (metrics) => `${metrics.worst_day_return_pct.toFixed(2)}%` },
+  { label: 'Win rate', value: (metrics) => `${metrics.win_rate_pct.toFixed(2)}%` },
+  { label: 'Profit factor', value: (metrics) => String(metrics.profit_factor) },
+  { label: 'Trades', value: (metrics) => String(metrics.num_trades) },
+  { label: 'Average holding', value: (metrics) => `${metrics.avg_holding_days.toFixed(2)} days` },
+]
+
+function difference(value: number, baseline: number | null): string {
+  if (baseline === null) return '—'
+  const delta = value - baseline
+  return `${delta >= 0 ? '+' : ''}${delta.toFixed(2)} pp`
+}
+
+function ScenarioComparison({ candidate }: { candidate: DiscoveryCandidateResult }) {
+  const runs = [
+    { label: 'Baseline', run: candidate.baseline },
+    { label: 'Transaction cost', run: candidate.cost_stress },
+    { label: 'Execution delay', run: candidate.delay_stress },
+  ].flatMap((item) => item.run ? [{ label: item.label, run: item.run }] : [])
+  const baselineReturn = candidate.baseline?.metrics.total_return_pct ?? null
+
   return (
-    <Card className="overflow-hidden">
-      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Discovery results</h3></div>
-      <div className="space-y-3 p-5">
-        {!discovery ? <EmptyResult>The campaign stopped before discovery.</EmptyResult> : null}
-        {discovery?.failure ? <p className="rounded-lg border border-danger-border bg-danger-soft p-3 text-sm text-danger">{discovery.failure.message}</p> : null}
-        {discovery?.candidates.map((candidate) => (
-          <article key={candidate.candidate_id} className="rounded-lg border border-border p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="font-mono text-xs font-semibold text-content">{candidate.candidate_id}</h4>
-              <span className="text-xs font-semibold text-content-muted">{candidate.status}</span>
-            </div>
-            {candidate.baseline ? <div className="mt-3"><Metrics metrics={candidate.baseline.metrics} /></div> : null}
-            {candidate.eligibility_failures.length > 0 ? (
-              <p className="mt-3 text-xs leading-5 text-warning">{candidate.eligibility_failures.join(' · ')}</p>
-            ) : null}
-          </article>
+    <>
+      <div className="hidden overflow-hidden rounded-lg border border-border sm:block">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-surface-subtle text-content-muted">
+            <tr><th className="px-3 py-2.5 font-semibold">Scenario</th><th className="px-3 py-2.5 font-semibold">Total return</th><th className="px-3 py-2.5 font-semibold">Change</th><th className="px-3 py-2.5 font-semibold">Sharpe</th><th className="px-3 py-2.5 font-semibold">Max drawdown</th></tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {runs.map(({ label, run }) => (
+              <tr key={label}>
+                <th scope="row" className="px-3 py-2.5 font-medium text-content-secondary">{label}</th>
+                <td className="px-3 py-2.5 font-semibold text-content">{run.metrics.total_return_pct.toFixed(2)}%</td>
+                <td className="px-3 py-2.5 text-content-secondary">{label === 'Baseline' ? '—' : difference(run.metrics.total_return_pct, baselineReturn)}</td>
+                <td className="px-3 py-2.5 font-semibold text-content">{run.metrics.sharpe_ratio.toFixed(2)}</td>
+                <td className="px-3 py-2.5 font-semibold text-content">{run.metrics.max_drawdown_pct.toFixed(2)}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="space-y-2 sm:hidden">
+        {runs.map(({ label, run }) => (
+          <section key={label} className="rounded-lg border border-border p-3">
+            <h6 className="text-xs font-semibold text-content-secondary">{label}</h6>
+            <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
+              <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-content-muted">Return</dt><dd className="mt-1 text-sm font-semibold text-content">{run.metrics.total_return_pct.toFixed(2)}%</dd></div>
+              <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-content-muted">Change</dt><dd className="mt-1 text-sm font-semibold text-content">{label === 'Baseline' ? '—' : difference(run.metrics.total_return_pct, baselineReturn)}</dd></div>
+              <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-content-muted">Sharpe</dt><dd className="mt-1 text-sm font-semibold text-content">{run.metrics.sharpe_ratio.toFixed(2)}</dd></div>
+              <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-content-muted">Max drawdown</dt><dd className="mt-1 text-sm font-semibold text-content">{run.metrics.max_drawdown_pct.toFixed(2)}%</dd></div>
+            </dl>
+          </section>
         ))}
       </div>
-    </Card>
+    </>
   )
 }
 
-function SelectionDetails({ campaign }: { campaign: ResearchCampaignResult }) {
+function AdvancedMetrics({ candidate }: { candidate: DiscoveryCandidateResult }) {
+  const runs = [
+    { label: 'Baseline', run: candidate.baseline },
+    { label: 'Transaction cost', run: candidate.cost_stress },
+    { label: 'Execution delay', run: candidate.delay_stress },
+  ].flatMap((item) => item.run ? [{ label: item.label, run: item.run }] : [])
+
+  if (runs.length === 0) return null
+  return (
+    <details className="group border-t border-border pt-3">
+      <DisclosureSummary className="py-1">
+        <span className="text-xs font-semibold text-content-secondary">Advanced metrics</span>
+      </DisclosureSummary>
+      <div className="mt-3 hidden overflow-hidden rounded-lg border border-border sm:block">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-surface-subtle text-content-muted"><tr><th className="px-3 py-2.5 font-semibold">Measure</th>{runs.map(({ label }) => <th key={label} className="px-3 py-2.5 font-semibold">{label}</th>)}</tr></thead>
+          <tbody className="divide-y divide-border">
+            {ADVANCED_METRICS.map((metric) => <tr key={metric.label}><th scope="row" className="px-3 py-2 font-medium text-content-secondary">{metric.label}</th>{runs.map(({ label, run }) => <td key={label} className="px-3 py-2 text-content">{metric.value(run.metrics)}</td>)}</tr>)}
+          </tbody>
+        </table>
+      </div>
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs sm:hidden">
+        {ADVANCED_METRICS.map((metric) => <div key={metric.label}><dt className="font-semibold text-content-muted">{metric.label}</dt><dd className="mt-1 text-content">{runs.map(({ label, run }) => `${label}: ${metric.value(run.metrics)}`).join(' · ')}</dd></div>)}
+      </dl>
+    </details>
+  )
+}
+
+function SubperiodSummary({ runs }: { runs: DiscoveryRunSummary[] }) {
+  return (
+    <section className="border-t border-border pt-4">
+      <h6 className="text-xs font-semibold text-content-secondary">Market periods</h6>
+      <div className="mt-2 overflow-hidden rounded-lg border border-border">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-surface-subtle text-content-muted"><tr><th className="px-3 py-2 font-semibold">Period</th><th className="px-3 py-2 font-semibold">Return</th><th className="px-3 py-2 font-semibold">Sharpe</th></tr></thead>
+          <tbody className="divide-y divide-border">
+            {runs.map((run, index) => {
+              const match = /subperiod:(\d{4})_(\d{4})/.exec(run.run_id)
+              const label = match ? `${match[1]}–${match[2]}` : `Period ${index + 1}`
+              return <tr key={run.run_id}><td className="px-3 py-2 text-content-secondary">{label}</td><td className="px-3 py-2 font-semibold text-content">{run.metrics.total_return_pct.toFixed(2)}%</td><td className="px-3 py-2 font-semibold text-content">{run.metrics.sharpe_ratio.toFixed(2)}</td></tr>
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function DiagnosticsSummary({ diagnostic }: { diagnostic: SelectionDiagnostics | undefined }) {
+  if (!diagnostic) return null
+  return (
+    <section className="border-t border-border pt-4">
+      <h6 className="text-xs font-semibold text-content-secondary">Selection diagnostics</h6>
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs sm:grid-cols-3">
+        <div><dt className="font-semibold text-content-muted">Eligibility</dt><dd className={`mt-1 font-semibold ${diagnostic.eligible ? 'text-success' : 'text-warning'}`}>{diagnostic.eligible ? 'Eligible' : 'Not eligible'}</dd></div>
+        <div><dt className="font-semibold text-content-muted">Positive periods</dt><dd className="mt-1 font-semibold text-content">{diagnostic.positive_subperiod_count}/4</dd></div>
+        <div><dt className="font-semibold text-content-muted">Worst-period Sharpe</dt><dd className="mt-1 font-semibold text-content">{diagnostic.worst_subperiod_sharpe_ratio.toFixed(2)}</dd></div>
+        <div><dt className="font-semibold text-content-muted">Profit concentration</dt><dd className="mt-1 font-semibold text-content">{diagnostic.strongest_subperiod_profit_share_pct.toFixed(2)}%</dd></div>
+        <div><dt className="font-semibold text-content-muted">Family agreement</dt><dd className="mt-1 font-semibold text-content">{(diagnostic.family_configuration_agreement * 100).toFixed(0)}%</dd></div>
+      </dl>
+    </section>
+  )
+}
+
+function VariantComparison({
+  variants,
+  selectedCandidateIds,
+}: {
+  variants: Partial<Record<ParameterVariant, DiscoveryCandidateResult>>
+  selectedCandidateIds: Set<string>
+}) {
+  const metricValue = (candidate: DiscoveryCandidateResult | undefined, metric: typeof COMPARISON_METRICS[number]) => (
+    candidate?.baseline ? metric.value(candidate.baseline.metrics) : '—'
+  )
+
+  return (
+    <>
+      <div className="mt-4 hidden overflow-hidden rounded-lg border border-border sm:block">
+        <table className="w-full table-fixed text-left text-xs">
+          <thead className="bg-surface-subtle text-content-muted">
+            <tr>
+              <th className="w-[30%] px-3 py-2.5 font-semibold">Measure</th>
+              {PARAMETER_VARIANTS.map((variant) => {
+                const candidate = variants[variant]
+                const selected = Boolean(candidate && selectedCandidateIds.has(candidate.candidate_id))
+                return (
+                  <th key={variant} className={`px-3 py-2.5 font-semibold ${selected ? 'bg-primary-soft text-primary' : ''}`}>
+                    <span className="block">{displayVariant(variant)}</span>
+                    {selected ? <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide">Selected finalist</span> : null}
+                  </th>
+                )
+              })}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {COMPARISON_METRICS.map((metric) => (
+              <tr key={metric.label}>
+                <th scope="row" className="px-3 py-2.5 font-medium text-content-secondary">{metric.label}</th>
+                {PARAMETER_VARIANTS.map((variant) => {
+                  const candidate = variants[variant]
+                  const selected = Boolean(candidate && selectedCandidateIds.has(candidate.candidate_id))
+                  return <td key={variant} className={`px-3 py-2.5 font-semibold text-content ${selected ? 'bg-primary-soft/40' : ''}`}>{metricValue(candidate, metric)}</td>
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-4 space-y-3 sm:hidden">
+        {PARAMETER_VARIANTS.map((variant) => {
+          const candidate = variants[variant]
+          const selected = Boolean(candidate && selectedCandidateIds.has(candidate.candidate_id))
+          return (
+            <section key={variant} className={`rounded-lg border p-3 ${selected ? 'border-primary-border bg-primary-soft/40' : 'border-border'}`}>
+              <div className="flex items-center justify-between gap-3">
+                <h5 className="text-sm font-semibold text-content">{displayVariant(variant)}</h5>
+                {selected ? <span className="text-[10px] font-semibold uppercase tracking-wide text-primary">Selected finalist</span> : null}
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
+                {COMPARISON_METRICS.map((metric) => (
+                  <div key={metric.label}><dt className="text-[10px] font-semibold uppercase tracking-wide text-content-muted">{metric.label}</dt><dd className="mt-1 text-sm font-semibold text-content">{metricValue(candidate, metric)}</dd></div>
+                ))}
+              </dl>
+            </section>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+function HistoricalFamily({
+  family,
+  variants,
+  selectedCandidateIds,
+  diagnostics,
+  fallbackTitle = 'Historical result',
+}: {
+  family?: StrategyFamilySpec
+  variants: Partial<Record<ParameterVariant, DiscoveryCandidateResult>>
+  selectedCandidateIds: Set<string>
+  diagnostics: Map<string, SelectionDiagnostics>
+  fallbackTitle?: string
+}) {
+  const title = familyTitle(family, fallbackTitle)
+  const availableVariants = PARAMETER_VARIANTS.filter((variant) => variants[variant])
+  const selectedVariant = availableVariants.find((variant) => {
+    const candidate = variants[variant]
+    return candidate ? selectedCandidateIds.has(candidate.candidate_id) : false
+  })
+  const defaultVariant = selectedVariant ?? (variants.base ? 'base' : availableVariants[0])
+  const [activeVariant, setActiveVariant] = useState<ParameterVariant>(defaultVariant ?? 'base')
+  const activeCandidate = variants[activeVariant] ?? variants[defaultVariant ?? 'base']
+
+  return (
+    <article className="rounded-lg border border-border p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h4 className="text-sm font-semibold leading-6 text-content">{title}</h4>
+          {family ? <p className="mt-1 text-xs text-content-muted">{family.universe.join(', ')} · {family.benchmark}</p> : null}
+        </div>
+      </div>
+      <VariantComparison variants={variants} selectedCandidateIds={selectedCandidateIds} />
+      <details className="group mt-4 border-t border-border">
+        <DisclosureSummary className="py-3">
+          <span className="text-xs font-semibold text-content-secondary">Stress tests and diagnostics</span>
+        </DisclosureSummary>
+        <div className="space-y-4 border-t border-border py-4">
+          {availableVariants.length > 1 ? (
+            <div className="flex flex-wrap gap-1 rounded-lg bg-surface-subtle p-1" aria-label="Configuration">
+              {availableVariants.map((variant) => {
+                const candidate = variants[variant]
+                const selected = candidate ? selectedCandidateIds.has(candidate.candidate_id) : false
+                return <button key={variant} type="button" aria-pressed={activeVariant === variant} onClick={() => setActiveVariant(variant)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${activeVariant === variant ? 'bg-surface text-content shadow-card' : 'text-content-muted hover:text-content'}`}>{displayVariant(variant)}{selected ? ' · finalist' : ''}</button>
+              })}
+            </div>
+          ) : null}
+          {activeCandidate ? (
+            <>
+              <ScenarioComparison candidate={activeCandidate} />
+              <AdvancedMetrics candidate={activeCandidate} />
+              <DiagnosticsSummary diagnostic={diagnostics.get(activeCandidate.candidate_id)} />
+              {activeCandidate.subperiods.length > 0 ? <SubperiodSummary runs={activeCandidate.subperiods} /> : null}
+              {activeCandidate.warnings.length > 0 ? <TextList items={activeCandidate.warnings} tone="warning" /> : null}
+              {activeCandidate.eligibility_failures.length > 0 ? <TextList items={activeCandidate.eligibility_failures} tone="warning" /> : null}
+              {activeCandidate.failure ? <p className="text-sm text-danger">{activeCandidate.failure.message}</p> : null}
+            </>
+          ) : <EmptyResult>No historical result is available for this configuration.</EmptyResult>}
+        </div>
+      </details>
+    </article>
+  )
+}
+
+function variantForCandidateId(candidateId: string): ParameterVariant {
+  return PARAMETER_VARIANTS.find((variant) => candidateId.endsWith(`-${variant}`)) ?? 'base'
+}
+
+function DiscoveryDetails({
+  discovery,
+  families = [],
+  selection = null,
+}: {
+  discovery: DiscoveryResult | null
+  families?: StrategyFamilySpec[]
+  selection?: StrategySelection | null
+}) {
+  const selectedCandidateIds = new Set(selection?.selections.map((item) => item.candidate_id) ?? [])
+  const diagnostics = new Map(discovery?.diagnostics.map((item) => [item.candidate_id, item]) ?? [])
+  const matchedCandidateIds = new Set<string>()
+  const familyGroups = families.map((family) => {
+    const variants: Partial<Record<ParameterVariant, DiscoveryCandidateResult>> = {}
+    for (const variant of PARAMETER_VARIANTS) {
+      const candidate = discovery?.candidates.find((item) => item.candidate_id === `${family.family_id}-${variant}`)
+      if (candidate) {
+        variants[variant] = candidate
+        matchedCandidateIds.add(candidate.candidate_id)
+      }
+    }
+    return { family, variants }
+  }).filter(({ variants }) => Object.keys(variants).length > 0)
+  const unmatched = discovery?.candidates.filter((candidate) => !matchedCandidateIds.has(candidate.candidate_id)) ?? []
+
+  return (
+    <ResultSection title="Historical performance">
+      <div className="space-y-3">
+        {!discovery ? <EmptyResult>The campaign stopped before discovery.</EmptyResult> : null}
+        {discovery?.failure ? <p className="rounded-lg border border-danger-border bg-danger-soft p-3 text-sm text-danger">{discovery.failure.message}</p> : null}
+        {familyGroups.map(({ family, variants }) => <HistoricalFamily key={family.family_id} family={family} variants={variants} selectedCandidateIds={selectedCandidateIds} diagnostics={diagnostics} />)}
+        {unmatched.map((candidate) => (
+          <HistoricalFamily
+            key={candidate.candidate_id}
+            variants={{ [variantForCandidateId(candidate.candidate_id)]: candidate }}
+            selectedCandidateIds={selectedCandidateIds}
+            diagnostics={diagnostics}
+          />
+        ))}
+      </div>
+    </ResultSection>
+  )
+}
+
+function SelectionDetails({
+  selection,
+  discovery,
+  families = [],
+}: {
+  selection: StrategySelection | null
+  discovery: DiscoveryResult | null
+  families?: StrategyFamilySpec[]
+}) {
   const diagnosticEvidence = (reference: string): ClaimEvidenceItem => {
     const match = /^diagnostics\.([^.]+)\.([^.]+)$/.exec(reference)
     const diagnostic = match
-      ? campaign.discovery?.diagnostics.find((item) => item.candidate_id === match[1])
+      ? discovery?.diagnostics.find((item) => item.candidate_id === match[1])
       : undefined
     const field = match?.[2]
     const value = diagnostic && field && field in diagnostic
@@ -411,29 +833,30 @@ function SelectionDetails({ campaign }: { campaign: ResearchCampaignResult }) {
       reference,
       data: value === undefined ? undefined : { [field ?? 'value']: value },
       relationship: 'cited',
+      sourceHint: 'Selection analysis',
+      contextLabel: 'Finalist selection',
     }
   }
 
   return (
-    <Card className="overflow-hidden">
-      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Selected validation baselines</h3></div>
-      <div className="space-y-3 p-5">
-        {!campaign.selection || campaign.selection.selections.length === 0
+    <ResultSection title="Validation finalists">
+      <div className="space-y-3">
+        {!selection || selection.selections.length === 0
           ? <EmptyResult>No eligible finalist was selected.</EmptyResult>
-          : campaign.selection.selections.map((selection) => (
-            <article key={selection.candidate_id} className="rounded-lg border border-border p-4">
-              <h4 className="font-mono text-xs font-semibold text-primary">{selection.candidate_id}</h4>
-              {selection.reasons.map((reason, index) => (
-                <article key={`${selection.candidate_id}-${index}`} className="mt-3 rounded-lg border border-border bg-surface-subtle/40 p-3">
-                  <span className="font-mono text-[10px] font-semibold text-primary">reason_{index + 1}</span>
-                  <p className="mt-2 text-sm leading-6 text-content-secondary">{reason.text}</p>
+          : selection.selections.map((item) => (
+            <article key={item.candidate_id} className="rounded-lg border border-border p-4">
+              <h4 className="text-sm font-semibold text-content">{familyTitle(families.find((family) => family.family_id === item.family_id), 'Selected strategy')}</h4>
+              <p className="mt-1 text-xs text-content-muted">{displayVariant(item.candidate_id.slice(`${item.family_id}-`.length))} configuration</p>
+              {item.reasons.map((reason, index) => (
+                <article key={`${item.candidate_id}-${index}`} className="mt-3 border-t border-border pt-3 first:border-t-0 first:pt-0">
+                  <p className="text-sm leading-6 text-content-secondary">{reason.text}</p>
                   <ClaimEvidenceDisclosure evidence={reason.evidence_refs.map(diagnosticEvidence)} />
                 </article>
               ))}
             </article>
           ))}
       </div>
-    </Card>
+    </ResultSection>
   )
 }
 
@@ -466,25 +889,35 @@ function CampaignStageDetails({
   if (agent.stage === 'thesis_researcher') {
     return (
       <ThesisDetails
-        campaign={campaign}
+        theses={campaign.theses}
         evidence={evidence}
         evidenceStatus={evidenceStatus}
         evidenceError={evidenceError}
       />
     )
   }
-  if (agent.stage === 'strategy_researcher' || agent.stage === 'strategy_preflight') {
+  if (agent.stage === 'strategy_researcher') {
     return (
       <StrategyDetails
-        campaign={campaign}
+        families={campaign.strategy_families}
+        theses={campaign.theses}
         evidence={evidence}
         evidenceStatus={evidenceStatus}
         evidenceError={evidenceError}
       />
     )
   }
-  if (agent.stage === 'discovery_backtests') return <DiscoveryDetails campaign={campaign} />
-  if (agent.stage === 'strategy_selector') return <SelectionDetails campaign={campaign} />
+  if (agent.stage === 'strategy_preflight') {
+    return agent.artifact?.kind === 'strategy_preflight_report'
+      ? <PreflightDetails report={agent.artifact.payload as StrategyPreflightReport} />
+      : <StrategyDetails families={campaign.strategy_families} theses={campaign.theses} evidence={evidence} evidenceStatus={evidenceStatus} evidenceError={evidenceError} />
+  }
+  if (agent.stage === 'discovery_backtests') {
+    return <DiscoveryDetails discovery={campaign.discovery} families={campaign.strategy_families} selection={campaign.selection} />
+  }
+  if (agent.stage === 'strategy_selector') {
+    return <SelectionDetails selection={campaign.selection} discovery={campaign.discovery} families={campaign.strategy_families} />
+  }
   if (agent.team === 'validation') {
     const validation = agent.executionId
       ? campaign.validations.find((item) => item.hypothesis_id === agent.executionId)?.result
@@ -492,6 +925,143 @@ function CampaignStageDetails({
     return validation ? <ValidationStageDetails result={validation} agent={agent} /> : <StageSummary agent={agent} />
   }
   return <ResearchCampaignReport campaign={campaign} />
+}
+
+function PreflightDetails({ report }: { report: StrategyPreflightReport }) {
+  return (
+    <ResultSection title="Strategy preflight">
+      <div className="space-y-3">
+        <p className="text-sm text-content-secondary">
+          {report.outcome === 'COMPLETED' ? 'Strategy review is complete.' : 'Strategy review found items that need attention.'}
+        </p>
+        {report.repair_attempted ? <p className="text-xs text-warning">One deterministic repair was requested before discovery.</p> : null}
+        {report.families.map((family) => (
+          <article key={family.family_id} className="rounded-lg border border-border p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <h4 className="text-sm font-semibold leading-6 text-content">{familyTitle(family.frozen_family ?? undefined, 'Strategy review')}</h4>
+              <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${family.status === 'ACCEPTED' ? 'border-success-border bg-success-soft text-success' : 'border-warning-border bg-warning-soft text-warning'}`}>
+                {family.status === 'ACCEPTED' ? 'Ready for testing' : 'Needs revision'}
+              </span>
+            </div>
+            {family.family_errors.length > 0 ? <div className="mt-3"><TextList items={family.family_errors} tone="warning" /></div> : null}
+            {family.configurations.some((item) => item.errors.length > 0) ? (
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                {family.configurations.filter((item) => item.errors.length > 0).map((item) => (
+                  <section key={item.parameter_set_id} className="rounded-lg border border-warning-border bg-warning-soft p-3">
+                    <p className="text-xs font-semibold text-warning">{displayVariant(item.parameter_set_id)}</p>
+                    <div className="mt-2"><TextList items={item.errors} tone="warning" /></div>
+                  </section>
+                ))}
+              </div>
+            ) : null}
+          </article>
+        ))}
+      </div>
+    </ResultSection>
+  )
+}
+
+function ProgressiveExperimentDetails({ experiment }: { experiment: ProgressiveValidationExperiment }) {
+  return (
+    <ResultSection title="Validation experiment">
+      <div className="space-y-4">
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Metric label="Status" value={experiment.status.replaceAll('_', ' ')} />
+          <Metric label="Attempts" value={experiment.attempt_history.length} />
+          {experiment.performance_metrics ? <Metric label="Return" value={`${experiment.performance_metrics.total_return_pct.toFixed(2)}%`} /> : null}
+          {experiment.performance_metrics ? <Metric label="Sharpe" value={experiment.performance_metrics.sharpe_ratio.toFixed(2)} /> : null}
+        </dl>
+        {experiment.failure ? <p className="rounded-lg border border-danger-border bg-danger-soft p-3 text-sm text-danger">{experiment.failure.message}</p> : null}
+        {experiment.warnings.length > 0 ? <TextList items={experiment.warnings} /> : null}
+      </div>
+    </ResultSection>
+  )
+}
+
+function ProgressiveInvestigatorDetails({ report }: { report: InvestigatorReport }) {
+  return (
+    <ResultSection title={`${report.investigator} findings`}>
+      <div className="space-y-3">
+        {report.conclusions.map((conclusion) => (
+          <article key={conclusion.conclusion_id} className="rounded-lg border border-border p-4">
+            <p className="text-sm leading-6 text-content-secondary">{conclusion.text}</p>
+            <p className="mt-3 break-words font-mono text-[10px] text-content-muted">{conclusion.evidence_refs.join(' · ')}</p>
+          </article>
+        ))}
+      </div>
+    </ResultSection>
+  )
+}
+
+function ProgressiveVerdictDetails({ verdict }: { verdict: ValidationVerdict }) {
+  return (
+    <ResultSection title="Research judgment">
+      <div className="space-y-4">
+        <Metric label="Outcome" value={verdict.outcome.replaceAll('_', ' ')} />
+        <p className="text-sm leading-6 text-content-secondary">{verdict.reasoning}</p>
+        {verdict.limitations.length > 0 ? <TextList items={verdict.limitations} /> : null}
+      </div>
+    </ResultSection>
+  )
+}
+
+function ProgressiveFinalistDetails({ finalist }: { finalist: ProgressiveFinalistValidation }) {
+  return (
+    <div className="space-y-4">
+      <ProgressiveVerdictDetails verdict={finalist.verdict} />
+      <p className="rounded-lg border border-border bg-surface-subtle/50 p-3 text-xs text-content-muted">
+        {finalist.investigator_reports.length} investigator reports and {finalist.view_refs.length} compiled evidence views are ready. Full charts load with the final campaign result.
+      </p>
+    </div>
+  )
+}
+
+export function WorkflowStageArtifactDetails({
+  artifact,
+  agent,
+  agents,
+  evidence = [],
+  evidenceStatus = 'ready',
+  evidenceError = null,
+}: {
+  artifact: WorkflowStageArtifact
+  agent: WorkflowAgent
+  agents: WorkflowAgent[]
+  evidence?: WorkflowEvidenceRecord[]
+  evidenceStatus?: WorkflowEvidenceStatus
+  evidenceError?: string | null
+}) {
+  const thesisArtifact = agents.find((item) => item.stage === 'thesis_researcher')?.artifact
+  const strategyArtifact = agents.find((item) => item.stage === 'strategy_researcher')?.artifact
+  const discoveryArtifact = agents.find((item) => item.stage === 'discovery_backtests')?.artifact
+  if (artifact.kind === 'thesis_research_result') {
+    return <ThesisDetails theses={(artifact.payload as ThesisResearchResult).theses} evidence={evidence} evidenceStatus={evidenceStatus} evidenceError={evidenceError} />
+  }
+  if (artifact.kind === 'strategy_research_result') {
+    const theses = thesisArtifact?.kind === 'thesis_research_result'
+      ? (thesisArtifact.payload as ThesisResearchResult).theses
+      : []
+    return <StrategyDetails families={(artifact.payload as StrategyResearchResult).families} theses={theses} evidence={evidence} evidenceStatus={evidenceStatus} evidenceError={evidenceError} />
+  }
+  if (artifact.kind === 'strategy_preflight_report') return <PreflightDetails report={artifact.payload as StrategyPreflightReport} />
+  if (artifact.kind === 'discovery_result') {
+    const families = strategyArtifact?.kind === 'strategy_research_result'
+      ? (strategyArtifact.payload as StrategyResearchResult).families
+      : []
+    return <DiscoveryDetails discovery={artifact.payload as DiscoveryResult} families={families} />
+  }
+  if (artifact.kind === 'strategy_selection') {
+    const discovery = discoveryArtifact?.kind === 'discovery_result' ? discoveryArtifact.payload as DiscoveryResult : null
+    const families = strategyArtifact?.kind === 'strategy_research_result'
+      ? (strategyArtifact.payload as StrategyResearchResult).families
+      : []
+    return <SelectionDetails selection={artifact.payload as StrategySelection} discovery={discovery} families={families} />
+  }
+  if (artifact.kind === 'validation_experiment') return <ProgressiveExperimentDetails experiment={artifact.payload as ProgressiveValidationExperiment} />
+  if (artifact.kind === 'investigator_report') return <ProgressiveInvestigatorDetails report={artifact.payload as InvestigatorReport} />
+  if (artifact.kind === 'validation_verdict') return <ProgressiveVerdictDetails verdict={artifact.payload as ValidationVerdict} />
+  if (artifact.kind === 'finalist_validation_summary') return <ProgressiveFinalistDetails finalist={artifact.payload as ProgressiveFinalistValidation} />
+  return <StageSummary agent={agent} />
 }
 
 export function WorkflowResultDetails({

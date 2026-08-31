@@ -3,7 +3,6 @@ import type {
   MarketDataSnapshotMetadata,
   ValidationRunResult,
 } from '@/api/runtimeTypes'
-import { Card } from '@/components/ui'
 import {
   ClaimEvidenceDisclosure,
   ClaimEvidenceList,
@@ -11,6 +10,7 @@ import {
   type ClaimEvidenceItem,
 } from '../ClaimEvidenceList'
 import { DisclosureSummary } from '../DisclosureSummary'
+import { evidenceContextLabel, evidenceTitle } from '../evidencePresentation'
 import {
   JsonDisclosure,
   Metric,
@@ -33,9 +33,7 @@ function SnapshotDetails({ snapshot }: { snapshot: MarketDataSnapshotMetadata })
     <div className="space-y-4">
       <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Metric label="Provider" value={snapshot.provider} />
-        <Metric label="Library" value={snapshot.provider_library_version} />
-        <Metric label="Fetched at" value={snapshot.fetched_at} />
-        <Metric label="Data hash" value={snapshot.data_hash} mono />
+        <Metric label="Data retrieved" value={snapshot.fetched_at} />
         <Metric label="Test start" value={request.test_start_date} />
         <Metric label="Test end" value={request.test_end_date} />
         <Metric label="Interval" value={request.interval} />
@@ -73,8 +71,15 @@ function SnapshotDetails({ snapshot }: { snapshot: MarketDataSnapshotMetadata })
         <Metric label="Actions" value={request.actions ? 'Yes' : 'No'} />
         <Metric label="Repair" value={request.repair ? 'Yes' : 'No'} />
         <Metric label="Pre/post" value={request.prepost ? 'Yes' : 'No'} />
-        <Metric label="Requested provider" value={request.provider} />
       </dl>
+      <JsonDisclosure
+        title="Technical details: data request"
+        value={{
+          provider_library_version: snapshot.provider_library_version,
+          data_hash: snapshot.data_hash,
+          request,
+        }}
+      />
       {snapshot.warnings.length > 0 ? (
         <div className="rounded-lg border border-warning-border bg-warning-soft p-4">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-warning">Data warnings</p>
@@ -90,17 +95,14 @@ function EvidenceView({ view }: { view: CompiledEvidenceView }) {
     <details className="group overflow-hidden rounded-lg border border-border bg-surface">
       <DisclosureSummary
         className="px-4 py-3"
-        trailing={<span className="text-[10px] text-content-muted">{view.conclusion_ids.length} citation(s)</span>}
+        trailing={<span className="text-[10px] text-content-muted">{view.conclusion_ids.length} {view.conclusion_ids.length === 1 ? 'citation' : 'citations'}</span>}
       >
         <span className="min-w-0">
-          <span className="mr-2 rounded bg-primary-soft px-2 py-0.5 font-mono text-[10px] font-semibold text-primary">
-            {view.view_type}
-          </span>
-          <span className="break-all font-mono text-xs font-semibold text-content-secondary">{view.evidence_ref}</span>
+          <span className="text-xs font-semibold text-content-secondary">{evidenceTitle(view.evidence_ref, evidenceContextLabel(view.evidence_ref, view.view_type))}</span>
         </span>
       </DisclosureSummary>
       <div className="border-t border-border p-4">
-        <p className="mb-3 text-xs text-content-muted">Cited by: {view.conclusion_ids.join(', ') || 'none'}</p>
+        <p className="mb-3 text-xs text-content-muted">Used in {view.conclusion_ids.length} {view.conclusion_ids.length === 1 ? 'conclusion' : 'conclusions'}.</p>
         <div className="max-h-80 overflow-auto rounded-lg bg-canvas p-3 text-xs leading-5 text-content-secondary">
           <EvidenceValue value={view.data} />
         </div>
@@ -122,6 +124,8 @@ function evidenceItems(
       reference,
       data: view?.data,
       type: view?.view_type,
+      sourceHint: 'Backtest results',
+      contextLabel: view ? evidenceContextLabel(view.evidence_ref, view.view_type) : 'Backtest results',
       relationship: 'cited',
       metadata: view ? {
         experiment_id: view.experiment_id,
@@ -170,12 +174,10 @@ export function ValidationReport({
       </section>
 
       <section className="rounded-xl border border-border p-4">
-        <h4 className="text-sm font-semibold text-content">Experiment and provenance</h4>
+        <h4 className="text-sm font-semibold text-content">Test setup and data</h4>
         <dl className="mt-3 grid grid-cols-2 gap-2">
-          <Metric label="Experiment" value={experiment.experiment_id} mono />
-          <Metric label="Hypothesis" value={experiment.hypothesis_id} mono />
-          <Metric label="Specification hash" value={experiment.spec_hash} mono />
-          <Metric label="Evidence views" value={report.views.length} />
+          <Metric label="Test status" value={humanize(experiment.status)} />
+          <Metric label="Supporting views" value={report.views.length} />
         </dl>
         {experiment.failure ? (
           <div className="mt-4 rounded-lg border border-danger-border bg-danger-soft p-4 text-sm text-danger">
@@ -190,7 +192,7 @@ export function ValidationReport({
         ) : <p className="mt-4 text-sm text-content-muted">No completed market-data snapshot.</p>}
         {experiment.evidence ? (
           <div className="mt-4">
-            <JsonDisclosure title="Canonical experiment evidence" value={experiment.evidence} />
+            <JsonDisclosure title="Technical details: test evidence" value={experiment.evidence} />
           </div>
         ) : null}
       </section>
@@ -198,7 +200,7 @@ export function ValidationReport({
       <section className="rounded-xl border border-border p-4">
         <div className="flex items-center justify-between gap-3">
           <h4 className="text-sm font-semibold text-content">Investigator conclusions</h4>
-          <span className="text-xs text-content-muted">{investigator_reports.length} report(s)</span>
+          <span className="text-xs text-content-muted">{investigator_reports.length} {investigator_reports.length === 1 ? 'report' : 'reports'}</span>
         </div>
         {investigator_reports.length > 0 ? (
           <div className="mt-3 grid gap-3">
@@ -225,50 +227,46 @@ export function ValidationReport({
       <section className="rounded-xl border border-border p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h4 className="text-sm font-semibold text-content">Compiled evidence</h4>
-            <p className="mt-1 text-xs leading-5 text-content-muted">Canonical evidence views cited by the investigator conclusions.</p>
+            <h4 className="text-sm font-semibold text-content">Supporting data</h4>
+            <p className="mt-1 text-xs leading-5 text-content-muted">Data used to support the investigator conclusions.</p>
           </div>
           <span className="font-mono text-[10px] text-content-muted">{report.experiment_id}</span>
         </div>
         <div className="mt-3 space-y-2">
           {report.views.length > 0
             ? report.views.map((view) => <EvidenceView key={view.evidence_ref} view={view} />)
-            : <p className="text-sm text-content-muted">No compiled evidence views.</p>}
+            : <p className="text-sm text-content-muted">No supporting data was produced.</p>}
         </div>
       </section>
 
-      {showCanonicalJson ? <JsonDisclosure title="Canonical validation result JSON" value={result} /> : null}
+      {showCanonicalJson ? <JsonDisclosure title="Technical details: validation record" value={result} /> : null}
     </div>
   )
 }
 
 export function ValidationReportCard({ result }: { result: ValidationRunResult }) {
   return (
-    <Card className="overflow-hidden">
-      <div className="border-b border-border px-5 py-4">
-        <h3 className="text-sm font-semibold text-content">Validation report</h3>
-      </div>
-      <div className="p-5"><ValidationReport result={result} /></div>
-    </Card>
+    <section className="space-y-4">
+      <h3 className="text-sm font-semibold text-content">Validation report</h3>
+      <ValidationReport result={result} />
+    </section>
   )
 }
 
 export function ValidationExperimentCard({ result }: { result: ValidationRunResult }) {
   const { experiment } = result
   return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-        <h3 className="text-sm font-semibold text-content">Validation experiment</h3>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-content">Validation test</h3>
         <StatusPill tone={experiment.status === 'completed' ? 'success' : 'warning'}>
           {humanize(experiment.status)}
         </StatusPill>
       </div>
-      <div className="space-y-4 p-5">
+      <div className="space-y-4">
         <dl className="grid grid-cols-2 gap-2">
-          <Metric label="Experiment" value={experiment.experiment_id} mono />
-          <Metric label="Hypothesis" value={experiment.hypothesis_id} mono />
-          <Metric label="Specification hash" value={experiment.spec_hash} mono />
-          <Metric label="Evidence views" value={result.report.views.length} />
+          <Metric label="Test status" value={humanize(experiment.status)} />
+          <Metric label="Supporting views" value={result.report.views.length} />
         </dl>
         {experiment.failure ? (
           <div className="rounded-lg border border-danger-border bg-danger-soft p-4 text-sm text-danger">
@@ -279,10 +277,10 @@ export function ValidationExperimentCard({ result }: { result: ValidationRunResu
         {experiment.data_snapshot
           ? <SnapshotDetails snapshot={experiment.data_snapshot} />
           : <p className="text-sm text-content-muted">No completed market-data snapshot.</p>}
-        {experiment.evidence ? <JsonDisclosure title="Canonical experiment evidence" value={experiment.evidence} /> : null}
-        <JsonDisclosure title="Canonical experiment JSON" value={experiment} />
+        {experiment.evidence ? <JsonDisclosure title="Technical details: test evidence" value={experiment.evidence} /> : null}
+        <JsonDisclosure title="Technical details: test record" value={experiment} />
       </div>
-    </Card>
+    </section>
   )
 }
 
@@ -299,9 +297,10 @@ export function ValidationInvestigatorCard({
 
   if (!investigatorReport) {
     return (
-      <Card className="p-5">
+      <section className="space-y-4">
+        <h3 className="text-sm font-semibold text-content">{humanize(investigator)} report</h3>
         <p className="text-sm text-content-muted">No {humanize(investigator)} investigator report was produced.</p>
-      </Card>
+      </section>
     )
   }
 
@@ -311,17 +310,17 @@ export function ValidationInvestigatorCard({
   const relevantViews = result.report.views.filter((view) => evidenceRefs.has(view.evidence_ref))
 
   return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">Validation investigator</p>
           <h3 className="mt-1 text-sm font-semibold text-content">{humanize(investigator)} report</h3>
         </div>
         <span className="text-xs text-content-muted">
-          {investigatorReport.conclusions.length} conclusion(s) · {relevantViews.length} evidence view(s)
+          {investigatorReport.conclusions.length} {investigatorReport.conclusions.length === 1 ? 'conclusion' : 'conclusions'} · {relevantViews.length} {relevantViews.length === 1 ? 'supporting view' : 'supporting views'}
         </span>
       </div>
-      <div className="space-y-5 p-5">
+      <div className="space-y-5">
         {investigatorReport.conclusions.length > 0 ? (
           <ClaimEvidenceList
             claims={investigatorReport.conclusions.map((conclusion) => ({
@@ -332,20 +331,18 @@ export function ValidationInvestigatorCard({
           />
         ) : <p className="text-sm text-content-muted">This investigator returned no conclusions.</p>}
 
-        <JsonDisclosure title="Canonical investigator report JSON" value={investigatorReport} />
+        <JsonDisclosure title="Technical details: investigator report" value={investigatorReport} />
       </div>
-    </Card>
+    </section>
   )
 }
 
 export function ValidationVerdictCard({ result }: { result: ValidationRunResult }) {
   const { experiment, verdict } = result
   return (
-    <Card className="overflow-hidden">
-      <div className="border-b border-border px-5 py-4">
-        <h3 className="text-sm font-semibold text-content">Research Judge verdict</h3>
-      </div>
-      <div className="space-y-4 p-5">
+    <section className="space-y-4">
+      <h3 className="text-sm font-semibold text-content">Research Judge verdict</h3>
+      <div className="space-y-4">
         <section className="rounded-xl border border-primary-border bg-primary-soft/60 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -367,8 +364,8 @@ export function ValidationVerdictCard({ result }: { result: ValidationRunResult 
             <TextList items={verdict.limitations} tone="warning" />
           </div>
         ) : null}
-        <JsonDisclosure title="Canonical verdict JSON" value={verdict} />
+        <JsonDisclosure title="Technical details: final assessment" value={verdict} />
       </div>
-    </Card>
+    </section>
   )
 }

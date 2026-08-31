@@ -30,7 +30,9 @@ def test_runner_emits_analyst_bundle(monkeypatch, capsys):
         key = analyst_team.ANALYST_KEYS[spec.name]
         return {
             "analyst": key,
-            "findings": [{"evidence_id": f"{key}_01", "claim": f"{key} claim"}],
+            "findings": [
+                {"evidence_id": f"{key}_01", "claim": f"{key} claim", "data": {"value": 1}},
+            ],
             "limitations": [],
         }
 
