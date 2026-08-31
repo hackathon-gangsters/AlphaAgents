@@ -19,7 +19,8 @@ NEWS_INSTRUCTIONS = (
     "result — e.g. {\"source\": \"Reuters\", \"published_at\": \"2026-01-14\", "
     "\"headline\": \"...\"}. Never put the claim sentence itself in data.\n"
     "- limitations: plain strings, one per coverage gap.\n"
-    "If all tools returned sentinels, call finish with empty findings and a limitations entry."
+    "If all tools returned sentinels, return empty findings and the neutral limitation "
+    "'No relevant news information was found for this request.' Do not describe this as a failure."
 )
 
 SENTIMENT_INSTRUCTIONS = (
@@ -42,9 +43,10 @@ SENTIMENT_INSTRUCTIONS = (
     "- data: the specific figures behind this claim, taken directly from the tool "
     "result — e.g. {\"bullish_pct\": 62, \"bearish_pct\": 38, \"message_volume\": 340}. "
     "Never put the claim sentence itself in data.\n"
-    "- limitations: plain strings, one per gap (e.g. 'StockTwits returned no data', "
-    "'Reddit sentiment is an approximate lexicon-based score, not user-labeled').\n"
-    "If both sources returned sentinels, call finish with empty findings and a limitations entry."
+    "- limitations: plain strings, one per material gap.\n"
+    "If both sources returned sentinels or no usable posts, return empty findings and the neutral "
+    "limitation 'No relevant sentiment information was found for this request.' "
+    "Do not expose transport errors or describe this as a failed analysis."
 )
 
 FUNDAMENTAL_INSTRUCTIONS = (
@@ -69,7 +71,9 @@ FUNDAMENTAL_INSTRUCTIONS = (
     "result — e.g. {\"revenue\": 24300000000, \"revenue_yoy_growth_pct\": 14, "
     "\"period\": \"Q2FY25\"}. Never put the claim sentence itself in data.\n"
     "- limitations: plain strings, one per material gap.\n"
-    "Prefer fewer well-supported findings over many vague ones."
+    "If no usable data was returned, use empty findings and the neutral limitation "
+    "'No relevant fundamental information was found for this request.' "
+    "Do not describe this as a failure. Prefer fewer well-supported findings over many vague ones."
 )
 
 MARKET_INSTRUCTIONS = (
@@ -88,7 +92,9 @@ MARKET_INSTRUCTIONS = (
     "- data: the specific figures behind this claim, taken directly from the tool "
     "result — e.g. {\"close\": 187.4, \"daily_change_pct\": 1.8, \"high_52w\": 199.6}. "
     "Never put the claim sentence itself in data.\n"
-    "- limitations: plain strings, one per material gap."
+    "- limitations: plain strings, one per material gap.\n"
+    "If no usable data was returned, use empty findings and the neutral limitation "
+    "'No relevant market information was found for this request.' Do not describe this as a failure."
 )
 
 MACRO_INSTRUCTIONS = (
@@ -115,5 +121,7 @@ MACRO_INSTRUCTIONS = (
     "result — e.g. {\"series_id\": \"CPIAUCSL\", \"value_pct_yoy\": 3.1, "
     "\"observation_date\": \"2026-06-30\"}. Never put the claim sentence itself in data.\n"
     "- limitations: plain strings, one per material gap.\n"
-    "Prefer fewer well-supported findings over many vague ones."
+    "If no relevant FRED data applies or no usable data was returned, use empty findings and the "
+    "neutral limitation 'No relevant macroeconomic information was found for this request.' "
+    "Do not describe this as a failure. Prefer fewer well-supported findings over many vague ones."
 )

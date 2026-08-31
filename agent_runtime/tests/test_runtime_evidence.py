@@ -10,8 +10,6 @@ from agent_runtime.api import deps
 from agent_runtime.api.app import app
 from agent_runtime.constants import EVIDENCE_TTL_SECONDS, evidence_key
 from agent_runtime.evidence import EvidenceStore
-from agent_runtime.models import Message
-from agent_runtime.workflow import team
 from agent_runtime.workflow.analyst.schema import EvidenceRecord
 
 
@@ -91,34 +89,41 @@ def test_get_unknown_evidence_returns_404(monkeypatch):
 
 
 # --- analyst emit path ---
-async def test_run_analysis_team_emits_each_record(monkeypatch):
+async def test_run_one_analyst_emits_evidence_before_completion(monkeypatch):
     import agent_runtime.workflow.analyst.team as analyst_team
+    from agent_runtime.workflow.analyst.schema import AnalystReport
 
-    async def fake_select_all(prompt):
-        return list(analyst_team.ANALYST_SUBAGENTS)
+    async def fake_run_agent(*args, **kwargs):
+        return AnalystReport.model_validate(
+            {
+                "analyst": "market",
+                "findings": [
+                    {
+                        "evidence_id": "market_01",
+                        "claim": "market claim",
+                        "data": {"value": 1},
+                    }
+                ],
+                "limitations": [],
+            }
+        )
 
-    async def fake_run_one_analyst(spec, prompt):
-        key = analyst_team.ANALYST_KEYS[spec.name]
-        return {
-            "analyst": key,
-            "findings": [
-                {"evidence_id": f"{key}_01", "claim": f"{key} claim", "data": {"value": 1}},
-            ],
-            "limitations": [],
-        }
-
-    emitted: list[EvidenceRecord] = []
+    events: list[str] = []
 
     async def fake_emit(record):
-        emitted.append(record)
+        events.append(f"evidence:{record.evidence_id}")
 
-    monkeypatch.setattr(analyst_team, "select_relevant_analysts", fake_select_all)
-    monkeypatch.setattr(analyst_team, "run_one_analyst", fake_run_one_analyst)
+    async def fake_stage(stage, *, status, actor="analyst_orchestrator"):
+        events.append(f"stage:{status}")
+
+    monkeypatch.setattr(analyst_team, "run_agent_with_response_model", fake_run_agent)
     monkeypatch.setattr(analyst_team.evidence_client, "emit", fake_emit)
+    monkeypatch.setattr(analyst_team, "_emit_analyst_stage", fake_stage)
 
-    result = await team.run_analysis_team(
-        "analyze NVDA", [Message(role="user", content="hi")], []
+    spec = next(
+        item for item in analyst_team.ANALYST_SUBAGENTS if item.name == "market_analyst"
     )
+    result = await analyst_team.run_one_analyst(spec, "analyze NVDA")
 
-    assert {e.evidence_id for e in emitted} == {e.evidence_id for e in result.evidence}
-    assert len(emitted) == len(result.evidence) == 5
+    assert result["findings"][0]["evidence_id"] == "market_01"
+    assert events == ["stage:started", "evidence:market_01", "stage:completed"]

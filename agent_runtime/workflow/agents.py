@@ -60,20 +60,21 @@ async def run_agent(config: DirectAgentSpec, prompt: str) -> str:
     return await get_backend().run_direct(config, prompt)
 
 
-def _extract_json_object(text: str) -> str:
-    """Return the first balanced ``{...}`` object in text.
+def _extract_json_objects(text: str) -> list[str]:
+    """Return balanced top-level ``{...}`` objects found in text.
 
-    Tolerates prose around the JSON (e.g. a trailing model note) by scanning
-    brace depth while skipping over string contents.
+    Tolerates prose around JSON while scanning brace depth and skipping over
+    string contents. Multiple objects are retained so a schema preceding the
+    actual response does not mask the response.
     """
-    start = text.find("{")
-    if start == -1:
-        return text
+    objects: list[str] = []
+    start: int | None = None
     depth = 0
     in_string = False
     escape = False
-    for i in range(start, len(text)):
-        ch = text[i]
+    for i, ch in enumerate(text):
+        if depth == 0 and ch != "{":
+            continue
         if in_string:
             if escape:
                 escape = False
@@ -85,12 +86,15 @@ def _extract_json_object(text: str) -> str:
         if ch == '"':
             in_string = True
         elif ch == "{":
+            if depth == 0:
+                start = i
             depth += 1
         elif ch == "}":
             depth -= 1
-            if depth == 0:
-                return text[start : i + 1]
-    return text[start:]
+            if depth == 0 and start is not None:
+                objects.append(text[start : i + 1])
+                start = None
+    return objects
 
 
 def parse_agent_response(
@@ -98,14 +102,23 @@ def parse_agent_response(
 ) -> ResponseModelT:
     """Parse one captured final response as a Pydantic model.
 
-    Falls back to the first balanced ``{...}`` substring when the raw response
-    has extra text around the JSON object (e.g. a trailing model note),
-    instead of hard-failing the whole attempt over harmless prose.
+    Accept harmless wrappers or prose and prefer the last valid top-level JSON
+    object, since some providers prepend the response schema.
     """
+    normalized = raw_response.strip()
+    if normalized.startswith("<answer>"):
+        normalized = normalized.removeprefix("<answer>").lstrip()
+    if normalized.endswith("</answer>"):
+        normalized = normalized.removesuffix("</answer>").rstrip()
     try:
-        return response_model.model_validate_json(raw_response)
-    except ValidationError:
-        return response_model.model_validate_json(_extract_json_object(raw_response))
+        return response_model.model_validate_json(normalized)
+    except (ValidationError, ValueError) as exact_error:
+        for candidate in reversed(_extract_json_objects(normalized)):
+            try:
+                return response_model.model_validate_json(candidate)
+            except (ValidationError, ValueError):
+                continue
+        raise exact_error
 
 
 async def run_agent_with_response_model(

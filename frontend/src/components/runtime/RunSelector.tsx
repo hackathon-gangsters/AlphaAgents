@@ -24,6 +24,8 @@ interface RunSelectorProps {
   align?: 'left' | 'right'
   onNewRun?: () => void
   trigger?: 'label' | 'icon'
+  iconSize?: 'sm' | 'md'
+  showEmptyTrigger?: boolean
 }
 
 function runLabel(job: RuntimeJob, runNumber: number): string {
@@ -38,6 +40,8 @@ export function RunSelector({
   align = 'left',
   onNewRun,
   trigger = 'label',
+  iconSize = 'sm',
+  showEmptyTrigger = false,
 }: RunSelectorProps) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -53,7 +57,7 @@ export function RunSelector({
     return () => document.removeEventListener('mousedown', closeOnOutsideClick)
   }, [])
 
-  if (jobs.length === 0 && !onNewRun) return null
+  if (jobs.length === 0 && !onNewRun && !showEmptyTrigger) return null
 
   return (
     <div ref={containerRef} className="relative">
@@ -62,16 +66,16 @@ export function RunSelector({
         size={trigger === 'icon' ? 'icon' : 'sm'}
         aria-expanded={isOpen}
         aria-haspopup="menu"
-        aria-label={trigger === 'icon' ? 'Open run menu' : undefined}
+        aria-label={trigger === 'icon' ? 'Open run history' : undefined}
         onClick={() => setIsOpen((open) => !open)}
-        className={trigger === 'icon' ? 'shrink-0' : 'group max-w-56 justify-between gap-2'}
+        className={trigger === 'icon'
+          ? `${iconSize === 'md' ? 'size-10' : ''} shrink-0 hover:bg-transparent hover:text-content`
+          : 'group max-w-56 justify-between gap-2'}
       >
         {trigger === 'icon' ? (
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.5">
-            <rect x="2.25" y="2.25" width="4.5" height="4.5" rx="0.75" />
-            <rect x="9.25" y="2.25" width="4.5" height="4.5" rx="0.75" />
-            <rect x="2.25" y="9.25" width="4.5" height="4.5" rx="0.75" />
-            <rect x="9.25" y="9.25" width="4.5" height="4.5" rx="0.75" />
+            <circle cx="8" cy="8" r="5.5" />
+            <path d="M8 4.75v3.5l2.25 1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         ) : (
           <>
@@ -128,6 +132,9 @@ export function RunSelector({
               </button>
               )
             })}
+            {jobs.length === 0 ? (
+              <p className="px-3 py-4 text-center text-xs text-content-muted">No previous runs yet.</p>
+            ) : null}
           </div>
         </div>
       ) : null}

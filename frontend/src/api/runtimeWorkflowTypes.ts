@@ -1,9 +1,9 @@
 import type {
   AnalystOutput,
   DiscoveryResult,
-  InvestigatorReport,
   JobResultEnvelope,
   ProgressiveFinalistValidation,
+  ProgressiveInvestigatorReport,
   ProgressiveValidationExperiment,
   ResearchTeamInput,
   RuntimeStageArtifactKind,
@@ -46,7 +46,7 @@ export type WorkflowStageArtifactPayload =
   | DiscoveryResult
   | StrategySelection
   | ProgressiveValidationExperiment
-  | InvestigatorReport
+  | ProgressiveInvestigatorReport
   | ValidationVerdict
   | ProgressiveFinalistValidation
 

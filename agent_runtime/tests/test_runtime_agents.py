@@ -20,8 +20,10 @@ from agent_runtime.workflow.agents import (
     AgentInvocationError,
     AgentResponseValidationError,
     build_direct_agent_config,
+    parse_agent_response,
     run_agent_with_response_model,
 )
+from agent_runtime.workflow.analyst.schema import AnalystReport
 from agent_runtime.workflow.backends import Capability, SubagentSpec, TeamSpec
 from agent_runtime.workflow.backends import antigravity_backend as ab
 from agent_runtime.workflow.backends.base import AgentConfigurationError
@@ -171,6 +173,25 @@ async def test_direct_agent_dispatches_to_selected_backend(monkeypatch):
 
     assert await agents.run_agent(spec, "typed prompt") == "{}"
     assert captured == {"spec": spec, "prompt": "typed prompt"}
+
+
+@pytest.mark.parametrize(
+    "raw_response",
+    [
+        '{"analyst":"macro","findings":[],"limitations":[]}</answer>',
+        '<answer>{"analyst":"macro","findings":[],"limitations":[]}</answer>',
+        (
+            '{"$schema":"https://json-schema.org/draft/2020-12/schema",'
+            '"type":"object"}\n'
+            '{"analyst":"macro","findings":[],"limitations":[]}'
+        ),
+    ],
+)
+def test_parse_agent_response_recovers_valid_report_object(raw_response: str):
+    report = parse_agent_response(raw_response, AnalystReport)
+
+    assert report.analyst == "macro"
+    assert report.findings == []
 
 
 async def test_run_agent_with_response_model_retries_invalid_investigator_report(

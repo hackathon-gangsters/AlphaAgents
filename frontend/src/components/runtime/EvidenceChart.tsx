@@ -72,9 +72,19 @@ export function EvidenceChart({ model }: { model: EvidenceChartModel }) {
         return {
           name: series.name,
           type: 'bar',
-          data: series.values,
+          data: series.values.map((value) => (
+            value === null
+              ? null
+              : {
+                  value,
+                  itemStyle: {
+                    color,
+                    borderRadius: value < 0 ? [0, 0, 5, 5] : [5, 5, 0, 0],
+                  },
+                }
+          )),
           barMaxWidth: 32,
-          itemStyle: { color, borderRadius: [5, 5, 0, 0] },
+          itemStyle: { color },
         }
       }
       return {

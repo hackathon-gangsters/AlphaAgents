@@ -17,8 +17,7 @@ export function useWatchlist() {
     queryClient.invalidateQueries({ queryKey: runtimeQueryKeys.watchlist })
 
   const addMutation = useMutation({
-    mutationFn: ({ symbol, thresholdPct }: { symbol: string; thresholdPct: number }) =>
-      addTicker(symbol, thresholdPct),
+    mutationFn: (symbol: string) => addTicker(symbol),
     onSuccess: invalidate,
   })
 
@@ -36,8 +35,7 @@ export function useWatchlist() {
     watchlist: watchlistQuery.data ?? [],
     isLoading: watchlistQuery.isLoading,
     error: watchlistQuery.error instanceof Error ? watchlistQuery.error.message : null,
-    addTicker: (symbol: string, thresholdPct: number) =>
-      addMutation.mutateAsync({ symbol, thresholdPct }),
+    addTicker: (symbol: string) => addMutation.mutateAsync(symbol),
     removeTicker: (symbol: string) => removeMutation.mutateAsync(symbol),
     isAdding: addMutation.isPending,
     addError: addMutation.error instanceof Error ? addMutation.error.message : null,

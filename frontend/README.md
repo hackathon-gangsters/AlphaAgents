@@ -60,6 +60,32 @@ paths rather than direct service URLs.
 | `/admin/validation` | Direct validation submission |
 | `/admin/research` | Typed research-campaign submission |
 
+## Runtime financial charts
+
+The active runtime workspace renders typed chart data with ECharts; it does not
+receive graph images or use the legacy chat/backtest transport. Charts appear
+in `/runs/:id` as validated artifacts arrive and reconcile with the terminal
+job result when the run completes.
+
+- **Historical performance** shows baseline strategy-versus-benchmark equity
+  growth and drawdown for each selected configuration, plus existing
+  cost/delay stress-test and market-period comparisons.
+- **Validation execution** shows cumulative strategy-versus-benchmark returns,
+  drawdown, and available parameter, execution-assumption, and subperiod
+  robustness comparisons.
+- **Investigator nodes** show their standard domain charts while running and
+  any additional chartable evidence cited by their validated reports. Terminal
+  results are authoritative and replace progressive chart data.
+
+Equity series retain their backend values and are indexed to 100 only for the
+comparison display. Drawdown points are decimal values in the runtime contract
+and are converted to percentages in the presentation layer. Raw trades,
+entry/exit markers, candlesticks, and portfolio-accounting series are not part
+of the normal runtime chart payload.
+
+See [`src/components/runtime/README.md`](src/components/runtime/README.md) for
+the detailed runtime artifact and chart contract.
+
 ## Validation
 
 The frontend currently has no test runner. Run these checks for frontend source

@@ -15,9 +15,10 @@ separate as a low-level console for raw jobs, requests, results, and traces.
    stage artifacts, and its typed result envelope into the presentation-neutral
    types in `runtimeWorkflowTypes.ts`.
 5. Components in this directory render the vertical pipeline and selected
-   stage. Product-facing campaign and validation documents live in `reports/`;
-   their sticky navigation and collapsible detail preserve the complete typed
-   result without falling back to Admin styling.
+   stage. Product-facing campaign and validation documents live in `reports/`.
+   The final Research Report is decision-focused; detailed research, strategy,
+   testing, and audit information stays with its originating workflow node or
+   in the Admin console.
 
 Keep backend stage-name knowledge in the topology and adapter. Keep parsing and
 layout calculations outside React components.
@@ -42,7 +43,7 @@ The main submission route uses the runtime's `full` workflow:
 
 ```text
 Analyst Team → Analyst handoff → Research Team
-             → Validation Team (one group per finalist) → Campaign result
+             → Validation Team (one selectable view per finalist) → Campaign result
 ```
 
 The workflow pane renders this topology as a top-to-bottom map rather than
@@ -56,16 +57,22 @@ zoom, or the persistent map controls to zoom and fit the graph to width.
 
 The five standard Analyst specialists are always present in the workflow view.
 Their lifecycle events update those nodes, while unselected specialists remain
-visible as skipped; unknown future specialists can still be added dynamically.
+visible as skipped and do not connect onward to the Analyst handoff; unknown
+future specialists can still be added dynamically.
 Structured Analyst JSON text is attached by the payload's `analyst` identifier
 (including the `market_research` compatibility alias), so concurrent Analyst
 completion does not depend on whichever stage happened to be active last.
+That direct text is progressive and best-effort: when it is absent from a
+trace, the accepted Analyst handoff reconciles its normalized reports onto the
+matching specialist nodes without copying handoff activity to those nodes.
 Direct Analyst and Validation investigator runs apply task-local actor context
 to their trace events, allowing concurrent tool calls to remain attached to
 their originating specialist. Research stages are known workflow boundaries.
 Each `finalist_validation; <hypothesis_id>` event creates an independent
-Validation Team group, so the current maximum of two sequential finalists does
-not merge their final reports.
+Validation Team group. Campaign maps render one group at a time and use
+numbered selector buttons to switch finalists, so the current maximum of two
+sequential finalists does not make the map unnecessarily tall or merge their
+reports. Direct Validation workflows keep their single unnumbered team.
 
 Direct Antigravity agents stream raw `text` events while they generate. The
 runtime emits a versioned `artifact` trace event only after a typed response or
@@ -73,7 +80,17 @@ deterministic stage result is accepted. The selected-stage pane is
 activity-first: it opens compact execution activity while a node is running,
 including live raw output, and presents the validated artifact beneath it. The
 terminal job result remains the authority for complete campaign reports and
-chart data.
+chart data. Discovery artifacts retain full daily baseline equity and drawdown
+series plus each shared full-window benchmark equity curve. The UI renders
+those as indexed strategy-versus-benchmark and drawdown charts, while existing
+stress and subperiod metrics render as compact comparison charts. Validation
+execution artifacts add standard performance, drawdown, and available
+robustness chart views. Investigator artifacts add their cited views and their
+domain's standard chart views, so graphs render before the final job result;
+the terminal result replaces progressive data. Canonical drawdowns remain
+decimals in the contract and become percentages only in the presentation
+layer. Raw trades and portfolio-accounting series are intentionally omitted
+from the runtime chart payload.
 Validation trace events include `execution_id` and direct-agent text includes
 an `attempt` number so replay and repairs stay attached to the right stage.
 
@@ -85,6 +102,9 @@ The selected-agent UI reads the job document from `GET /jobs/{job_id}` and, for
 Analyst and full workflows, retrieves the stored evidence collection from
 `GET /jobs/{job_id}/evidence`. Analyst findings join `finding.evidence_id` to
 the Analyst bundle or typed Research input record with the same `evidence_id`.
+Each Analyst publishes evidence when its validated report completes, and the
+workspace refreshes the collection immediately without waiting for the other
+parallel Analysts.
 Thesis supporting and conflicting references use that same evidence collection.
 Strategy Selector reasons resolve their registered
 `diagnostics.<candidate_id>.<field>` paths against campaign discovery
@@ -111,9 +131,11 @@ the full-fidelity operational view.
   reference fallbacks there rather than spreading backend-name parsing through
   visual components.
 - `ClaimEvidenceList.tsx` presents a claim with a compact source chip and a
-  single navigable reference surface. Explicit retained source metadata wins;
-  contextual fallbacks are used only when it is absent. Unavailable references
-  remain openable and are clearly marked as unavailable.
+  navigable reference surface. Analyst result views also reuse its evidence
+  detail renderer for a visible, per-analyst evidence section below the
+  findings. Explicit retained source metadata wins; contextual fallbacks are
+  used only when it is absent. Unavailable references remain openable and are
+  clearly marked as unavailable.
 - Evidence popovers show only the provider, context, date, relationship, and
   formatted values; do not repeat that payload in a technical disclosure.
   Report-level technical disclosures retain hashes, metadata, and canonical/raw

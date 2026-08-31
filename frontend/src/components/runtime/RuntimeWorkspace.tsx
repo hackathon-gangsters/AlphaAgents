@@ -28,9 +28,11 @@ export function RuntimeWorkspace() {
   if (!selectedJobId) {
     return (
       <TickerDashboard
+        jobs={runtime.jobs}
         isSubmitting={runtime.isSubmitting}
-        error={runtime.submissionError ?? runtime.jobsError?.message ?? null}
+        error={runtime.submissionError}
         onSubmit={submit}
+        onSelectRun={selectRun}
       />
     )
   }

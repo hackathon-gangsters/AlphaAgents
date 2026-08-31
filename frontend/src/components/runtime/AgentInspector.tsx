@@ -9,10 +9,11 @@ interface AgentInspectorProps {
 }
 
 function stateMessage(agent: WorkflowAgent): string {
-  if (agent.status === 'pending') return 'Waiting to start.'
-  if (agent.status === 'skipped') return 'This stage was not reached in this campaign.'
-  if (agent.status === 'failed') return 'This stage did not produce a validated result.'
-  return 'No validated result was produced.'
+  if (agent.status === 'pending') return 'Waiting for this stage to start.'
+  if (agent.status === 'running') return 'This agent is still working. Results will appear here when they’re ready.'
+  if (agent.status === 'skipped') return 'This stage wasn’t reached in this run.'
+  if (agent.status === 'failed') return 'This stage couldn’t complete, so no result is available.'
+  return 'This stage completed without a reportable result.'
 }
 
 function CompactFallback({ output, error }: { output: string | null; error: string | null }) {

@@ -29,6 +29,8 @@ from agent_runtime.backtest.data import (
 from agent_runtime.backtest.sandbox import StrategyExecutionError
 from agent_runtime.config import VALIDATION_ACQUISITION_MAX_ATTEMPTS
 from agent_runtime.workflow.research.models import (
+    DiscoveryBenchmarkChart,
+    DiscoveryCandidateChart,
     DiscoveryCandidateResult,
     DiscoveryCandidateSpec,
     DiscoveryCandidateStatus,
@@ -138,7 +140,7 @@ class DiscoveryExperimentRunner:
 
         snapshot_metadata = _snapshot_metadata(snapshot)
         try:
-            benchmark = self._run_benchmarks(spec, snapshot)
+            benchmark, benchmark_charts = self._run_benchmarks(spec, snapshot)
         except Exception as exc:  # noqa: BLE001 - a deterministic execution boundary.
             return DiscoveryResult(
                 specification=spec,
@@ -146,9 +148,13 @@ class DiscoveryExperimentRunner:
                 failure=_failure_from_exception(exc, stage="execution"),
             )
 
-        candidates = tuple(
+        candidate_results = tuple(
             self._run_candidate(spec, candidate, snapshot)
             for candidate in spec.candidates
+        )
+        candidates = tuple(result for result, _ in candidate_results)
+        candidate_charts = tuple(
+            chart for _, chart in candidate_results if chart is not None
         )
         return add_selection_diagnostics(
             DiscoveryResult(
@@ -156,6 +162,14 @@ class DiscoveryExperimentRunner:
                 snapshot=snapshot_metadata,
                 benchmark=benchmark,
                 candidates=candidates,
+                chart_data=(
+                    {
+                        "candidates": candidate_charts,
+                        "benchmarks": benchmark_charts,
+                    }
+                    if candidate_charts or benchmark_charts
+                    else None
+                ),
             )
         )
 
@@ -180,8 +194,9 @@ class DiscoveryExperimentRunner:
         self,
         spec: DiscoveryExperimentSpec,
         snapshot: MarketDataSnapshot,
-    ) -> tuple[DiscoveryRunSummary, ...]:
+    ) -> tuple[tuple[DiscoveryRunSummary, ...], tuple[DiscoveryBenchmarkChart, ...]]:
         summaries: list[DiscoveryRunSummary] = []
+        charts: list[DiscoveryBenchmarkChart] = []
         for benchmark in _benchmarks(spec):
             runs = self._run_with_retries(
                 lambda: _execute_benchmark_runs(
@@ -192,14 +207,21 @@ class DiscoveryExperimentRunner:
                 )
             )
             summaries.extend(_run_summary(run) for run in runs)
-        return tuple(summaries)
+            full_window = runs[0]
+            charts.append(
+                DiscoveryBenchmarkChart(
+                    symbol=benchmark,
+                    equity_curve=full_window.equity_curve,
+                )
+            )
+        return tuple(summaries), tuple(charts)
 
     def _run_candidate(
         self,
         spec: DiscoveryExperimentSpec,
         candidate: DiscoveryCandidateSpec,
         snapshot: MarketDataSnapshot,
-    ) -> DiscoveryCandidateResult:
+    ) -> tuple[DiscoveryCandidateResult, DiscoveryCandidateChart | None]:
         try:
             baseline, cost_stress, delay_stress, subperiods = self._run_with_retries(
                 lambda: _execute_candidate_runs(
@@ -210,33 +232,44 @@ class DiscoveryExperimentRunner:
                 )
             )
         except Exception as exc:  # noqa: BLE001 - one candidate must not stop others.
-            return DiscoveryCandidateResult(
-                candidate_id=candidate.candidate_id,
-                status=DiscoveryCandidateStatus.FAILED,
-                failure=_failure_from_exception(exc, stage="execution"),
+            return (
+                DiscoveryCandidateResult(
+                    candidate_id=candidate.candidate_id,
+                    status=DiscoveryCandidateStatus.FAILED,
+                    failure=_failure_from_exception(exc, stage="execution"),
+                ),
+                None,
             )
 
         baseline_summary = _run_summary(baseline)
         cost_stress_summary = _run_summary(cost_stress)
         delay_stress_summary = _run_summary(delay_stress)
         subperiod_summaries = tuple(_run_summary(run) for run in subperiods)
-        return DiscoveryCandidateResult(
-            candidate_id=candidate.candidate_id,
-            status=DiscoveryCandidateStatus.COMPLETED,
-            baseline=baseline_summary,
-            cost_stress=cost_stress_summary,
-            delay_stress=delay_stress_summary,
-            subperiods=subperiod_summaries,
-            warnings=_unique_warnings(
-                baseline.warnings,
-                cost_stress.warnings,
-                delay_stress.warnings,
-                *(run.warnings for run in subperiods),
+        return (
+            DiscoveryCandidateResult(
+                candidate_id=candidate.candidate_id,
+                status=DiscoveryCandidateStatus.COMPLETED,
+                baseline=baseline_summary,
+                cost_stress=cost_stress_summary,
+                delay_stress=delay_stress_summary,
+                subperiods=subperiod_summaries,
+                warnings=_unique_warnings(
+                    baseline.warnings,
+                    cost_stress.warnings,
+                    delay_stress.warnings,
+                    *(run.warnings for run in subperiods),
+                ),
+                eligibility_failures=_eligibility_failures(
+                    baseline_summary,
+                    cost_stress_summary,
+                    subperiod_summaries,
+                ),
             ),
-            eligibility_failures=_eligibility_failures(
-                baseline_summary,
-                cost_stress_summary,
-                subperiod_summaries,
+            DiscoveryCandidateChart(
+                candidate_id=candidate.candidate_id,
+                benchmark_symbol=candidate.benchmark,
+                equity_curve=baseline.equity_curve,
+                drawdown_series=baseline.drawdown_series,
             ),
         )
 

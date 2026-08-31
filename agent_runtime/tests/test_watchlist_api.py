@@ -12,6 +12,8 @@ from fastapi.testclient import TestClient
 import agent_runtime.api.watchlist.routes as watchlist_routes
 from agent_runtime.api import deps
 from agent_runtime.api.app import app
+from agent_runtime.constants import WATCHLIST_KEY
+from agent_runtime.watchlist_models import WatchEntry
 
 client = TestClient(app)
 
@@ -31,7 +33,7 @@ def test_add_lists_and_seeds_reference_price(monkeypatch):
     monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
     _stub_snapshot(monkeypatch, close=187.5)
 
-    post = client.post("/watchlist", json={"symbol": "aapl", "threshold_pct": 5})
+    post = client.post("/watchlist", json={"symbol": "aapl", "threshold_pct": 8})
     assert post.status_code == 201
     body = post.json()
     assert body["symbol"] == "AAPL"  # normalised upper-case
@@ -44,13 +46,13 @@ def test_add_lists_and_seeds_reference_price(monkeypatch):
     assert [e["symbol"] for e in listed.json()] == ["AAPL"]
 
 
-def test_add_defaults_threshold_to_3pct(monkeypatch):
+def test_add_uses_fixed_5pct_threshold_when_omitted(monkeypatch):
     monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
     _stub_snapshot(monkeypatch)
 
     post = client.post("/watchlist", json={"symbol": "NVDA"})  # no threshold_pct
     assert post.status_code == 201
-    assert post.json()["threshold_pct"] == 3.0
+    assert post.json()["threshold_pct"] == 5.0
 
 
 def test_add_without_snapshot_leaves_reference_none(monkeypatch):
@@ -62,12 +64,25 @@ def test_add_without_snapshot_leaves_reference_none(monkeypatch):
     assert post.json()["reference_price"] is None
 
 
-def test_add_rejects_non_positive_threshold(monkeypatch):
+def test_add_ignores_non_positive_compatibility_threshold(monkeypatch):
     monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
     _stub_snapshot(monkeypatch)
 
     resp = client.post("/watchlist", json={"symbol": "AAPL", "threshold_pct": 0})
-    assert resp.status_code == 422
+    assert resp.status_code == 201
+    assert resp.json()["threshold_pct"] == 5.0
+
+
+async def test_list_normalizes_legacy_threshold(monkeypatch):
+    monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
+    _stub_snapshot(monkeypatch)
+    legacy = WatchEntry(symbol="AAPL", threshold_pct=3)
+    await deps.trace_redis.hset(WATCHLIST_KEY, legacy.symbol, legacy.model_dump_json())
+
+    listed = client.get("/watchlist")
+
+    assert listed.status_code == 200
+    assert listed.json()[0]["threshold_pct"] == 5.0
 
 
 def test_delete_roundtrip(monkeypatch):

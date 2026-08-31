@@ -5,6 +5,7 @@ import type {
   WorkflowAgent,
   WorkflowStatus,
 } from '@/api/runtimeWorkflowTypes'
+import type { StrategyResearchResult, StrategySelection } from '@/api/runtimeTypes'
 import { WorkflowHandoffNode } from './WorkflowHandoffNode'
 import { WorkflowMapViewport } from './WorkflowMapViewport'
 import { WorkflowNode } from './WorkflowNode'
@@ -40,6 +41,43 @@ function groupStatus(agents: WorkflowAgent[]): WorkflowStatus {
   if (agents.every((agent) => agent.status === 'skipped')) return 'skipped'
   if (agents.every((agent) => agent.status === 'completed' || agent.status === 'skipped')) return 'completed'
   return 'pending'
+}
+
+function validationStrategyLabel(
+  workflow: RuntimeWorkflowViewModel,
+  group: WorkflowGroup,
+  index: number,
+): string {
+  const executionId = group.agents[0]?.executionId
+  if (!executionId) return `Strategy ${index + 1}`
+
+  const campaign = workflow.resultEnvelope?.kind === 'research_campaign'
+    ? workflow.resultEnvelope.payload
+    : undefined
+  const selectionArtifact = workflow.agents.find((agent) => agent.stage === 'strategy_selector')?.artifact
+  const progressiveSelection = selectionArtifact?.kind === 'strategy_selection'
+    ? selectionArtifact.payload as StrategySelection
+    : undefined
+  const strategyArtifact = workflow.agents.find((agent) => agent.stage === 'strategy_researcher')?.artifact
+  const progressiveFamilies = strategyArtifact?.kind === 'strategy_research_result'
+    ? (strategyArtifact.payload as StrategyResearchResult).families
+    : []
+  const familyId = campaign?.finalists.find((finalist) => (
+    finalist.hypothesis.hypothesis_id === executionId
+  ))?.discovery_lineage.family_id
+    ?? campaign?.selection?.selections.find((selection) => selection.candidate_id === executionId)?.family_id
+    ?? progressiveSelection?.selections.find((selection) => selection.candidate_id === executionId)?.family_id
+  const family = campaign?.strategy_families.find((item) => item.family_id === familyId)
+    ?? progressiveFamilies.find((item) => item.family_id === familyId)
+
+  return family?.signal_description || `Strategy ${index + 1}`
+}
+
+function statusIndicatorClass(status: WorkflowStatus): string {
+  if (status === 'running') return 'bg-warning animate-pulse'
+  if (status === 'failed') return 'bg-danger'
+  if (status === 'completed') return 'bg-success'
+  return 'bg-content-subtle'
 }
 
 function routeTone(status: WorkflowStatus): string {
@@ -185,7 +223,7 @@ function Fanout({
                   <Route
                     key={`converge-${agent.id}`}
                     d={convergeRouteForIndex(index)}
-                    status={convergeStatus}
+                    status={agent.status === 'skipped' ? 'skipped' : convergeStatus}
                   />
                 ))}
               </svg>
@@ -223,12 +261,18 @@ function TeamZone({
   agents,
   incomingStatus,
   outgoingStatus,
+  validationTeams,
+  activeValidationTeamId,
+  onSelectValidationTeam,
   children,
 }: {
   label: string
   agents: WorkflowAgent[]
   incomingStatus: WorkflowStatus
   outgoingStatus?: WorkflowStatus
+  validationTeams?: Array<{ group: WorkflowGroup; label: string }>
+  activeValidationTeamId?: string
+  onSelectValidationTeam?: (group: WorkflowGroup) => void
   children: ReactNode
 }) {
   const status = groupStatus(agents)
@@ -238,13 +282,39 @@ function TeamZone({
 
   return (
     <section className={`relative overflow-hidden rounded-2xl ${teamSurface}`}>
-      <header className="pointer-events-none absolute left-4 top-4 z-10 flex items-center gap-2" aria-label={`${label}: ${completed} complete`}>
+      <header className="absolute left-4 top-4 z-10 flex items-center gap-2" aria-label={`${label}: ${completed} complete`}>
+        {validationTeams?.map(({ group, label: strategyLabel }, index) => {
+          const teamStatus = groupStatus(group.agents)
+          const selected = group.id === activeValidationTeamId
+          return (
+            <button
+              key={group.id}
+              type="button"
+              aria-pressed={selected}
+              aria-label={`Show validation team ${index + 1}: ${strategyLabel}. ${teamStatus}.`}
+              className={`relative flex size-7 items-center justify-center rounded-sm border text-xs font-semibold tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-team-validation ${
+                selected
+                  ? 'border-primary bg-primary text-white'
+                  : 'border-border bg-surface/80 text-content-secondary hover:border-primary hover:text-content'
+              }`}
+              onClick={() => onSelectValidationTeam?.(group)}
+            >
+              {index + 1}
+              <span className={`absolute -right-0.5 -top-0.5 size-1.5 rounded-full ring-1 ring-team-validation ${statusIndicatorClass(teamStatus)}`} aria-hidden="true" />
+            </button>
+          )
+        })}
         <span className={`size-2 rounded-full ${
           status === 'running' ? 'animate-pulse bg-primary'
             : status === 'failed' ? 'bg-danger'
               : status === 'completed' ? 'bg-success' : 'bg-content-subtle'
         }`} />
         <h3 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-content-secondary">{label}</h3>
+        {validationTeams ? (
+          <span className="max-w-44 truncate text-[10px] text-content-muted">
+            {validationTeams.find(({ group }) => group.id === activeValidationTeamId)?.label}
+          </span>
+        ) : null}
         <span className="text-[10px] text-content-muted">
           {completed} complete{skipped > 0 ? ` · ${skipped} skipped` : ''}
         </span>
@@ -335,7 +405,32 @@ export function WorkflowConnections({
   }
 
   const orderedGroups: WorkflowGroup[] = [...groups.entries()].map(([id, agents]) => ({ id, agents }))
-  const graphWidth = workflowGraphWidth(orderedGroups.map(({ agents }) => {
+  const validationGroups = orderedGroups.filter((group) => group.agents[0]?.team === 'validation')
+  const selectedValidationGroup = validationGroups.find((group) => (
+    group.agents.some((agent) => agent.id === selectedAgentId)
+  ))
+  const runningValidationGroup = [...validationGroups]
+    .reverse()
+    .find((group) => groupStatus(group.agents) === 'running')
+  const activeValidationGroup = selectedValidationGroup ?? runningValidationGroup ?? validationGroups[0]
+  const hasFinalistValidationGroups = validationGroups.length > 0 && validationGroups.every((group) => (
+    Boolean(group.agents[0]?.executionId)
+  ))
+  const displayedGroups = hasFinalistValidationGroups && activeValidationGroup
+    ? orderedGroups.flatMap((group, index) => {
+      if (group.agents[0]?.team !== 'validation') return [group]
+      return index === orderedGroups.findIndex((candidate) => candidate.agents[0]?.team === 'validation')
+        ? [activeValidationGroup]
+        : []
+    })
+    : orderedGroups
+  const validationTeams = hasFinalistValidationGroups
+    ? validationGroups.map((group, index) => ({
+      group,
+      label: validationStrategyLabel(workflow, group, index),
+    }))
+    : undefined
+  const graphWidth = workflowGraphWidth(displayedGroups.map(({ agents }) => {
     const team = agents[0]?.team
     if (team === 'analyst') return Math.max(agents.length - 1, 0)
     if (team === 'validation') {
@@ -346,7 +441,7 @@ export function WorkflowConnections({
     return 0
   }))
   const analystHandoff = workflow.agents.find((agent) => agent.team === 'handoff')
-  const analystSpecialists = orderedGroups
+  const analystSpecialists = displayedGroups
     .filter((group) => group.agents[0]?.team === 'analyst')
     .flatMap((group) => group.agents)
     .filter((agent) => agent.stage !== 'analyst_selection')
@@ -365,12 +460,12 @@ export function WorkflowConnections({
       <WorkflowMapViewport graphWidth={graphWidth}>
         <div className="space-y-0">
           <CenteredNode agent={root} selectedAgentId={selectedAgentId} onSelectAgent={onSelectAgent} />
-          {orderedGroups.map((group, index) => {
+          {displayedGroups.map((group, index) => {
             const firstAgent = group.agents[0]
             if (!firstAgent) return null
             const team = firstAgent.team
             const incomingStatus = connectorStatus(firstAgent)
-            const nextAgent = orderedGroups[index + 1]?.agents[0]
+            const nextAgent = displayedGroups[index + 1]?.agents[0]
             const outgoingStatus = nextAgent ? connectorStatus(nextAgent) : undefined
 
             if (team === 'handoff') {
@@ -396,10 +491,19 @@ export function WorkflowConnections({
             return (
               <StageSpacing key={group.id} status={incomingStatus}>
                 <TeamZone
-                  label={firstAgent.groupLabel}
+                  label={team === 'validation' && validationTeams ? 'Validation Team' : firstAgent.groupLabel}
                   agents={group.agents}
                   incomingStatus={incomingStatus}
                   outgoingStatus={outgoingStatus}
+                  validationTeams={team === 'validation' ? validationTeams : undefined}
+                  activeValidationTeamId={team === 'validation' ? activeValidationGroup?.id : undefined}
+                  onSelectValidationTeam={team === 'validation'
+                    ? (validationGroup) => {
+                      const entryAgent = validationGroup.agents.find((agent) => agent.stage === 'finalist_validation')
+                        ?? validationGroup.agents[0]
+                      if (entryAgent) onSelectAgent(entryAgent.id)
+                    }
+                    : undefined}
                 >
                   <TeamContent
                     group={group}

@@ -1,7 +1,7 @@
 """Watchlist routes — manage the shared list of price-watched tickers.
 
     GET    /watchlist              -- list every watched ticker (symbol-sorted)
-    POST   /watchlist              -- add/replace a ticker + its price threshold
+    POST   /watchlist              -- add/replace a ticker at the fixed trigger
     DELETE /watchlist/{symbol}     -- stop watching a ticker
 
 ``POST`` seeds ``reference_price`` from a live market snapshot so the very first
@@ -21,7 +21,11 @@ from agent_runtime.api import deps
 from agent_runtime.api.deps import backend, inngest_client
 from agent_runtime.constants import EVENT_JOB_SUBMITTED
 from agent_runtime.models import JobRecord, JobSpec, JobStatus, WorkflowKind
-from agent_runtime.watchlist_models import AddTickerRequest, WatchEntry
+from agent_runtime.watchlist_models import (
+    DEFAULT_THRESHOLD_PCT,
+    AddTickerRequest,
+    WatchEntry,
+)
 from agent_runtime.workflow.analyst.utils.market_tools import get_market_snapshot
 
 logger = logging.getLogger(__name__)
@@ -37,9 +41,13 @@ async def list_watchlist() -> list[WatchEntry]:
 
 @router.post("/watchlist", response_model=WatchEntry, status_code=201)
 async def add_ticker(req: AddTickerRequest) -> WatchEntry:
-    """Add (or replace) a watched ticker, seeding its price baseline."""
+    """Add (or replace) a watched ticker, seeding its price baseline.
+
+    ``threshold_pct`` is accepted only so older clients continue to work. All
+    entries use the fixed trigger defined by ``DEFAULT_THRESHOLD_PCT``.
+    """
     try:
-        entry = WatchEntry(symbol=req.symbol, threshold_pct=req.threshold_pct)
+        entry = WatchEntry(symbol=req.symbol, threshold_pct=DEFAULT_THRESHOLD_PCT)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

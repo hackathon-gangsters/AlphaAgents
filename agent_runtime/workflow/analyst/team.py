@@ -118,9 +118,27 @@ ANALYST_KEYS: dict[str, str] = {
     spec.name: spec.name.removesuffix("_analyst") for spec in ANALYST_SUBAGENTS
 }
 
+_NO_DATA_MESSAGES: dict[str, str] = {
+    "news": "No relevant news information was found for this request.",
+    "sentiment": "No relevant sentiment information was found for this request.",
+    "fundamental": "No relevant fundamental information was found for this request.",
+    "market": "No relevant market information was found for this request.",
+    "macro": "No relevant macroeconomic information was found for this request.",
+}
+
 
 def _placeholder_report(analyst_key: str, reason: str) -> AnalystReport:
     return AnalystReport(analyst=analyst_key, limitations=[reason])
+
+
+def _normalize_empty_report(report: AnalystReport) -> AnalystReport:
+    """Make a successful lookup with no findings a neutral no-data result."""
+    if report.findings:
+        return report
+    message = _NO_DATA_MESSAGES.get(
+        report.analyst, "No relevant information was found for this request."
+    )
+    return report.model_copy(update={"limitations": [message]})
 
 
 async def _emit_analyst_stage(
@@ -173,6 +191,14 @@ async def run_one_analyst(spec: SubagentSpec, prompt: str) -> dict[str, Any]:
         await _emit_analyst_stage(spec.name, status="failed", actor=spec.name)
         return report.model_dump(mode="json")
 
+    report = _normalize_empty_report(report)
+
+    # Publish each completed analyst's evidence immediately rather than waiting
+    # for the other parallel analysts to finish.
+    for finding in report.findings:
+        await evidence_client.emit(
+            EvidenceRecord(evidence_id=finding.evidence_id, data=finding.data)
+        )
     await _emit_analyst_stage(spec.name, status="completed", actor=spec.name)
     return report.model_dump(mode="json")
 
@@ -223,10 +249,6 @@ async def run_analyst_team(
         for report in reports
         for f in report.findings
     ]
-    # Stream each record to the runtime-api collector so it lands in the durable
-    # Evidence Store (Redis).
-    for record in evidence:
-        await evidence_client.emit(record)
     return AnalystTeamBundle(
         research_question=message,
         analyst_reports=reports,

@@ -82,17 +82,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-// Returns the first balanced `{...}` substring in text, tolerating prose
-// around the JSON (e.g. a trailing model note or leaked tool-call tokens).
-function extractJsonObject(text: string): string | null {
-  const start = text.indexOf('{')
-  if (start === -1) return null
-
+// Returns balanced top-level `{...}` substrings, tolerating surrounding prose.
+// Keeping every object lets callers prefer a report that follows a schema.
+function extractJsonObjects(text: string): string[] {
+  const objects: string[] = []
+  let start: number | null = null
   let depth = 0
   let inString = false
   let escape = false
-  for (let i = start; i < text.length; i += 1) {
+  for (let i = 0; i < text.length; i += 1) {
     const ch = text[i]
+    if (depth === 0 && ch !== '{') continue
     if (inString) {
       if (escape) escape = false
       else if (ch === '\\') escape = true
@@ -100,17 +100,25 @@ function extractJsonObject(text: string): string | null {
       continue
     }
     if (ch === '"') inString = true
-    else if (ch === '{') depth += 1
+    else if (ch === '{') {
+      if (depth === 0) start = i
+      depth += 1
+    }
     else if (ch === '}') {
       depth -= 1
-      if (depth === 0) return text.slice(start, i + 1)
+      if (depth === 0 && start !== null) {
+        objects.push(text.slice(start, i + 1))
+        start = null
+      }
     }
   }
-  return null
+  return objects
 }
 
 function parseStructuredRecord(text: string): Record<string, unknown> | null {
   const unfenced = text.trim()
+    .replace(/^<answer>\s*/i, '')
+    .replace(/\s*<\/answer>$/i, '')
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/, '')
 
@@ -118,12 +126,15 @@ function parseStructuredRecord(text: string): Record<string, unknown> | null {
   try {
     value = JSON.parse(unfenced)
   } catch {
-    const extracted = extractJsonObject(unfenced)
-    if (!extracted) return null
-    try {
-      value = JSON.parse(extracted)
-    } catch {
-      return null
+    value = null
+    const candidates = extractJsonObjects(unfenced)
+    for (let index = candidates.length - 1; index >= 0; index -= 1) {
+      try {
+        value = JSON.parse(candidates[index])
+        break
+      } catch {
+        // Continue looking for an earlier complete object.
+      }
     }
   }
 
@@ -269,16 +280,18 @@ function analystStage(report: AnalystOutput): string {
 
 function analystSummary(report: AnalystOutput): string {
   const findingCount = report.findings.length
-  const limitationCount = report.limitations.length
   if (findingCount > 0) {
     const noun = findingCount === 1 ? 'finding' : 'findings'
     return `${findingCount} ${noun}. ${report.findings[0]?.claim ?? ''}`.trim()
   }
-  if (limitationCount > 0) {
-    const noun = limitationCount === 1 ? 'limitation' : 'limitations'
-    return `No evidence findings; ${limitationCount} ${noun}. ${report.limitations[0] ?? ''}`.trim()
-  }
-  return 'No evidence findings or limitations were reported.'
+  return 'No relevant information was found by this analyst.'
+}
+
+function isSuccessfulNoDataReport(report: AnalystOutput): boolean {
+  return report.findings.length === 0 && report.limitations.some((limitation) => (
+    limitation.startsWith('No relevant ')
+    && limitation.endsWith(' information was found for this request.')
+  ))
 }
 
 function workflowStatus(status: JobStatus): WorkflowStatus {
@@ -764,6 +777,15 @@ export function mapRuntimeJobToWorkflow(
           target.handoffPayload = handoffPayload
           if (activity) target.activities.push(activity)
         }
+        // Individual Analyst text events are progressive and best-effort. The
+        // accepted handoff is the durable, normalized record of the reports
+        // that actually reached Research, so use it to repair a specialist
+        // node when its final text event was not retained in the trace.
+        for (const report of handoffPayload.analyst_reports) {
+          const analyst = ensureDynamicAnalyst(analystStage(report), event.ts)
+          analyst.analystReport = report
+          analyst.summary = analystSummary(report)
+        }
         return
       }
 
@@ -842,6 +864,15 @@ export function mapRuntimeJobToWorkflow(
 
   applyResultSummaries(agents, job.result)
   reconcileTerminalState(agents.values(), jobState, job.updated_at)
+
+  // A validated empty report is a completed lookup, even if an earlier trace
+  // records a failed parse/repair attempt for the same analyst.
+  for (const agent of agents.values()) {
+    if (!agent.analystReport || !isSuccessfulNoDataReport(agent.analystReport)) continue
+    agent.status = 'completed'
+    agent.completedAt ??= job.updated_at
+    agent.durationSeconds = duration(agent.startedAt, agent.completedAt)
+  }
 
   return {
     id: job.job_id,

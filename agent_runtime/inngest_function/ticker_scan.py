@@ -13,7 +13,7 @@ from agent_runtime.api.deps import backend
 from agent_runtime.constants import EVENT_JOB_SUBMITTED, WATCHLIST_COOLDOWN_SECONDS
 from agent_runtime.inngest_client import inngest_client
 from agent_runtime.models import JobRecord, JobSpec, JobStatus, WorkflowKind
-from agent_runtime.watchlist_models import WatchEntry
+from agent_runtime.watchlist_models import DEFAULT_THRESHOLD_PCT, WatchEntry
 from agent_runtime.workflow.analyst.utils.market_tools import get_market_snapshot
 
 logger = logging.getLogger(__name__)
@@ -99,9 +99,10 @@ async def _scan_all() -> dict:
         entry.last_change_pct = change_pct
         entry.last_daily_change_pct = snap.get("daily_change_pct")
         entry.last_checked_at = time.time()
+        entry.threshold_pct = DEFAULT_THRESHOLD_PCT
 
         if (
-            abs(change_pct) >= entry.threshold_pct
+            abs(change_pct) >= DEFAULT_THRESHOLD_PCT
             and not _in_cooldown(entry)
             and not await _job_in_flight(entry)
         ):

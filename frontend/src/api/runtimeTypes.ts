@@ -131,6 +131,7 @@ export interface InvestigatorConclusion {
 export interface InvestigatorReport {
   investigator: string
   conclusions: InvestigatorConclusion[]
+  limitations: string[]
 }
 
 export interface ValidationVerdict {
@@ -147,6 +148,18 @@ export interface CompiledEvidenceView {
   conclusion_ids: string[]
   view_type: string
   data: unknown
+}
+
+export interface RuntimeChartView {
+  experiment_id: string
+  evidence_ref: string
+  view_type: 'line_chart' | 'area_chart' | 'bar_chart'
+  data: unknown
+}
+
+export interface ProgressiveInvestigatorReport extends InvestigatorReport {
+  views?: CompiledEvidenceView[]
+  chart_views?: RuntimeChartView[]
 }
 
 export interface ValidationExperimentResult {
@@ -174,6 +187,7 @@ export interface ValidationRunResult {
   report: {
     experiment_id: string
     views: CompiledEvidenceView[]
+    chart_views?: RuntimeChartView[]
   }
 }
 
@@ -271,6 +285,28 @@ export interface DiscoveryRunSummary {
   warnings: string[]
 }
 
+export interface BacktestChartPoint {
+  date: string
+  value: number
+}
+
+export interface DiscoveryCandidateChart {
+  candidate_id: string
+  benchmark_symbol: string
+  equity_curve: BacktestChartPoint[]
+  drawdown_series: BacktestChartPoint[]
+}
+
+export interface DiscoveryBenchmarkChart {
+  symbol: string
+  equity_curve: BacktestChartPoint[]
+}
+
+export interface DiscoveryChartData {
+  candidates: DiscoveryCandidateChart[]
+  benchmarks: DiscoveryBenchmarkChart[]
+}
+
 export interface ExperimentFailure {
   stage: string
   error_type: string
@@ -311,7 +347,9 @@ export interface DiscoveryResult {
     spec_hash: string | null
   }
   snapshot: MarketDataSnapshotMetadata | null
+  benchmark?: DiscoveryRunSummary[]
   candidates: DiscoveryCandidateResult[]
+  chart_data?: DiscoveryChartData | null
   diagnostics: SelectionDiagnostics[]
   failure: ExperimentFailure | null
 }
@@ -363,8 +401,28 @@ export interface ProgressiveValidationExperiment {
   warnings: string[]
   attempt_history: Array<{ phase: string; attempt_number: number; status: string; error_type?: string | null; message?: string | null }>
   failure: ExperimentFailure | null
-  performance_metrics: BacktestMetrics | null
-  risk_metrics: Record<string, number> | null
+  performance_metrics: ValidationPerformanceMetrics | null
+  risk_metrics: ValidationRiskMetrics | null
+  chart_views?: RuntimeChartView[]
+}
+
+export interface ValidationPerformanceMetrics {
+  total_return_pct: number
+  benchmark_return_pct: number
+  excess_return_pct: number
+  cagr_pct: number
+  sharpe_ratio: number
+  win_rate_pct: number
+  profit_factor: number | 'infinity'
+  number_of_trades: number
+}
+
+export interface ValidationRiskMetrics {
+  annualized_volatility_pct: number
+  max_drawdown_pct: number
+  sortino_ratio: number
+  downside_deviation_pct: number
+  worst_day_return_pct: number
 }
 
 export interface ProgressiveFinalistValidation {

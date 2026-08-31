@@ -55,8 +55,8 @@ export function RuntimeStartScreen({
             Alpha Agents
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-content-muted sm:text-base">
-            Ask an equity research question and follow it through Analyst,
-            Research, and Validation.
+            Multi-agent quantitative research platform built to discover and
+            validate investment strategies.
           </p>
 
           <form onSubmit={submit} className="mx-auto mt-8 max-w-2xl text-left">

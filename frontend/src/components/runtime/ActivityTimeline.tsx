@@ -222,18 +222,18 @@ function activityItems(agent: WorkflowAgent): ActivityItem[] {
 }
 
 function activitySummary(items: ActivityItem[], agent: WorkflowAgent): string {
+  if (items.length === 0) return agent.status === 'running' ? 'Starting work' : 'No activity recorded'
   if (agent.team === 'research') return 'Research process'
-  if (items.length === 0) return 'Waiting for activity'
 
   const hasTools = items.some((item) => item.kind === 'tool')
   const hasOutput = items.some((item) => item.kind === 'output' || item.kind === 'event' && item.activity.kind === 'text')
   const parts = [
-    hasTools ? agent.status === 'running' ? 'Running tools' : 'Ran tools' : null,
-    hasOutput ? agent.status === 'running' ? 'Generating output' : 'Generated output' : null,
+    hasTools ? agent.status === 'running' ? 'Using research tools' : 'Used research tools' : null,
+    hasOutput ? agent.status === 'running' ? 'Preparing results' : 'Prepared results' : null,
   ].filter((part): part is string => Boolean(part))
 
   if (parts.length > 0) return parts.join(', ')
-  return agent.status === 'running' ? 'Coordinating work' : 'Coordinated work'
+  return agent.status === 'running' ? 'Coordinating work' : 'Work coordinated'
 }
 
 export function ActivityTimeline({ agent }: { agent: WorkflowAgent }) {
@@ -274,7 +274,7 @@ export function ActivityTimeline({ agent }: { agent: WorkflowAgent }) {
                 })}
               </div>
             ) : (
-              <p className="py-1.5 pl-7 text-sm text-content-muted">Waiting for observable activity.</p>
+              <p className="py-1.5 pl-7 text-sm text-content-muted">Activity will appear here as work begins.</p>
             )}
           </div>
         </div>

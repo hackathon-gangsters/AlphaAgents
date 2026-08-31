@@ -26,7 +26,12 @@ from pydantic import (
 )
 
 from agent_runtime.backtest.contracts import MarketDataRequest
-from agent_runtime.backtest.models import ENGINE_VERSION, BacktestMetrics
+from agent_runtime.backtest.models import (
+    ENGINE_VERSION,
+    BacktestMetrics,
+    DrawdownPoint,
+    EquityPoint,
+)
 from agent_runtime.backtest.symbols import YahooSymbolError, resolve_yahoo_symbol
 from agent_runtime.workflow.validation.models import (
     CostVariantSpec,
@@ -799,6 +804,58 @@ class DiscoveryCandidateResult(FrozenResearchModel):
         return self
 
 
+class DiscoveryCandidateChart(FrozenResearchModel):
+    """Display-only baseline series for one completed discovery candidate."""
+
+    candidate_id: str = Field(min_length=1)
+    benchmark_symbol: str = Field(min_length=1)
+    equity_curve: tuple[EquityPoint, ...] = ()
+    drawdown_series: tuple[DrawdownPoint, ...] = ()
+
+    @model_validator(mode="after")
+    def series_must_be_aligned(self) -> DiscoveryCandidateChart:
+        if not self.equity_curve or not self.drawdown_series:
+            raise ValueError("candidate chart series must be non-empty")
+        if tuple(point.date for point in self.equity_curve) != tuple(
+            point.date for point in self.drawdown_series
+        ):
+            raise ValueError("candidate equity and drawdown chart dates must align")
+        return self
+
+
+class DiscoveryBenchmarkChart(FrozenResearchModel):
+    """Display-only full-window benchmark equity series."""
+
+    symbol: str = Field(min_length=1)
+    equity_curve: tuple[EquityPoint, ...] = ()
+
+    @field_validator("equity_curve")
+    @classmethod
+    def equity_curve_must_not_be_empty(
+        cls, values: tuple[EquityPoint, ...]
+    ) -> tuple[EquityPoint, ...]:
+        if not values:
+            raise ValueError("benchmark chart equity series must be non-empty")
+        return values
+
+
+class DiscoveryChartData(FrozenResearchModel):
+    """Optional chart payload retained alongside compact discovery metrics."""
+
+    candidates: tuple[DiscoveryCandidateChart, ...] = ()
+    benchmarks: tuple[DiscoveryBenchmarkChart, ...] = ()
+
+    @model_validator(mode="after")
+    def identifiers_must_be_unique(self) -> DiscoveryChartData:
+        candidate_ids = [item.candidate_id for item in self.candidates]
+        benchmark_symbols = [item.symbol for item in self.benchmarks]
+        if len(candidate_ids) != len(set(candidate_ids)):
+            raise ValueError("candidate chart IDs must be unique")
+        if len(benchmark_symbols) != len(set(benchmark_symbols)):
+            raise ValueError("benchmark chart symbols must be unique")
+        return self
+
+
 class SelectionDiagnostics(FrozenResearchModel):
     """Deterministic compact facts a Strategy Selector may cite."""
 
@@ -846,12 +903,13 @@ class SelectionDiagnostics(FrozenResearchModel):
 
 
 class DiscoveryResult(FrozenResearchModel):
-    """The compact persisted discovery payload; raw backtest series stay local."""
+    """Discovery metrics plus optional display-only baseline chart data."""
 
     specification: DiscoveryExperimentSpec
     snapshot: MarketDataSnapshotMetadata | None = None
     benchmark: tuple[DiscoveryRunSummary, ...] = ()
     candidates: tuple[DiscoveryCandidateResult, ...] = ()
+    chart_data: DiscoveryChartData | None = None
     diagnostics: tuple[SelectionDiagnostics, ...] = ()
     failure: ExperimentFailure | None = None
 
