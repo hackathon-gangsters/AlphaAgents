@@ -7,7 +7,6 @@ repair budget. Both paths select the concrete SDK through ``get_backend()``.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Sequence
 from typing import Any, TypeVar
 
@@ -61,10 +60,51 @@ async def run_agent(config: DirectAgentSpec, prompt: str) -> str:
     return await get_backend().run_direct(config, prompt)
 
 
+def _extract_json_objects(text: str) -> list[str]:
+    """Return balanced top-level ``{...}`` objects found in text.
+
+    Tolerates prose around JSON while scanning brace depth and skipping over
+    string contents. Multiple objects are retained so a schema preceding the
+    actual response does not mask the response.
+    """
+    objects: list[str] = []
+    start: int | None = None
+    depth = 0
+    in_string = False
+    escape = False
+    for i, ch in enumerate(text):
+        if depth == 0 and ch != "{":
+            continue
+        if in_string:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch == "{":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0 and start is not None:
+                objects.append(text[start : i + 1])
+                start = None
+    return objects
+
+
 def parse_agent_response(
     raw_response: str, response_model: type[ResponseModelT]
 ) -> ResponseModelT:
-    """Parse one captured final response as a Pydantic model."""
+    """Parse one captured final response as a Pydantic model.
+
+    Accept harmless wrappers or prose and prefer the last valid top-level JSON
+    object, since some providers prepend the response schema.
+    """
     normalized = raw_response.strip()
     if normalized.startswith("<answer>"):
         normalized = normalized.removeprefix("<answer>").lstrip()
@@ -73,16 +113,10 @@ def parse_agent_response(
     try:
         return response_model.model_validate_json(normalized)
     except (ValidationError, ValueError) as exact_error:
-        # Some providers prepend a response schema before the actual result.
-        # Accept only a complete embedded object that still passes the model.
-        decoder = json.JSONDecoder()
-        for index in range(len(normalized) - 1, -1, -1):
-            if normalized[index] != "{":
-                continue
+        for candidate in reversed(_extract_json_objects(normalized)):
             try:
-                value, _ = decoder.raw_decode(normalized, index)
-                return response_model.model_validate(value)
-            except (json.JSONDecodeError, ValidationError, ValueError):
+                return response_model.model_validate_json(candidate)
+            except (ValidationError, ValueError):
                 continue
         raise exact_error
 

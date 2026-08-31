@@ -82,6 +82,39 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+// Returns balanced top-level `{...}` substrings, tolerating surrounding prose.
+// Keeping every object lets callers prefer a report that follows a schema.
+function extractJsonObjects(text: string): string[] {
+  const objects: string[] = []
+  let start: number | null = null
+  let depth = 0
+  let inString = false
+  let escape = false
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]
+    if (depth === 0 && ch !== '{') continue
+    if (inString) {
+      if (escape) escape = false
+      else if (ch === '\\') escape = true
+      else if (ch === '"') inString = false
+      continue
+    }
+    if (ch === '"') inString = true
+    else if (ch === '{') {
+      if (depth === 0) start = i
+      depth += 1
+    }
+    else if (ch === '}') {
+      depth -= 1
+      if (depth === 0 && start !== null) {
+        objects.push(text.slice(start, i + 1))
+        start = null
+      }
+    }
+  }
+  return objects
+}
+
 function parseStructuredRecord(text: string): Record<string, unknown> | null {
   const unfenced = text.trim()
     .replace(/^<answer>\s*/i, '')
@@ -93,15 +126,14 @@ function parseStructuredRecord(text: string): Record<string, unknown> | null {
   try {
     value = JSON.parse(unfenced)
   } catch {
-    // The runtime can retain a schema immediately before the actual report.
-    // Scan from the end so the report object is preferred over schema fragments.
     value = null
-    for (let index = unfenced.lastIndexOf('{'); index >= 0; index = unfenced.lastIndexOf('{', index - 1)) {
+    const candidates = extractJsonObjects(unfenced)
+    for (let index = candidates.length - 1; index >= 0; index -= 1) {
       try {
-        value = JSON.parse(unfenced.slice(index))
+        value = JSON.parse(candidates[index])
         break
       } catch {
-        // Continue looking for the enclosing result object.
+        // Continue looking for an earlier complete object.
       }
     }
   }
@@ -113,16 +145,20 @@ function parseAnalystReport(text: string): AnalystOutput | null {
   const value = parseStructuredRecord(text)
 
   if (!value || typeof value.analyst !== 'string') return null
-  if (!Array.isArray(value.findings) || !Array.isArray(value.limitations)) return null
+  // A model sometimes omits an empty findings/limitations key entirely; treat
+  // that as [] (matching the backend's Pydantic default) rather than
+  // rejecting the whole report and falling back to raw-text display.
+  if (value.findings !== undefined && !Array.isArray(value.findings)) return null
+  if (value.limitations !== undefined && !Array.isArray(value.limitations)) return null
 
-  const findings = value.findings.flatMap((finding) => {
+  const findings = (value.findings ?? []).flatMap((finding) => {
     if (!isRecord(finding) || typeof finding.claim !== 'string') return []
     return [{
       evidence_id: typeof finding.evidence_id === 'string' ? finding.evidence_id : 'unlabeled_evidence',
       claim: finding.claim,
     }]
   })
-  const limitations = value.limitations.filter((item): item is string => typeof item === 'string')
+  const limitations = (value.limitations ?? []).filter((item): item is string => typeof item === 'string')
 
   return { analyst: value.analyst, findings, limitations }
 }

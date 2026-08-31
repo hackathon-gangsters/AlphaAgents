@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import time
+import re
 from datetime import datetime, timedelta, timezone
 
-import yfinance as yf
-from dateutil.relativedelta import relativedelta
-from yfinance.exceptions import YFRateLimitError
+from ddgs import DDGS
 
 from agent_runtime.backtest.symbols import (
     YahooSymbolError,
@@ -19,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 NEWS_ARTICLE_LIMIT = 20
 GLOBAL_NEWS_ARTICLE_LIMIT = 10
-GLOBAL_NEWS_LOOKBACK_DAYS = 7
+GLOBAL_NEWS_LOOKBACK_DAYS = 365
 GLOBAL_NEWS_QUERIES = (
     "Federal Reserve interest rates inflation",
     "S&P 500 earnings GDP economic outlook",
@@ -27,6 +25,18 @@ GLOBAL_NEWS_QUERIES = (
     "ECB Bank of England BOJ central bank policy",
     "oil commodities supply chain energy",
 )
+
+# ddgs's news search only accepts day/week/month/year buckets (no arbitrary
+# custom range), so a requested lookback gets rounded up to the smallest
+# bucket that covers it. A year is the widest bucket available.
+_RELATIVE_DATE_RE = re.compile(r"(\d+)\s*(hour|day|week|month|year)s?\s+ago", re.IGNORECASE)
+_RELATIVE_DATE_UNIT_DAYS = {
+    "hour": 0,
+    "day": 1,
+    "week": 7,
+    "month": 30,
+    "year": 365,
+}
 
 
 def normalize_symbol(raw: str) -> str:
@@ -43,23 +53,6 @@ def crypto_base(raw: str) -> str | None:
     return _crypto_base(raw)
 
 
-def yf_retry(func, max_retries: int = 3, base_delay: float = 2.0):
-    """Execute a yfinance call with exponential backoff on rate limits."""
-    for attempt in range(max_retries + 1):
-        try:
-            return func()
-        except YFRateLimitError:
-            if attempt < max_retries:
-                delay = base_delay * (2 ** attempt)
-                logger.warning(
-                    "Yahoo Finance rate limited, retrying in %.0fs (attempt %d/%d)",
-                    delay, attempt + 1, max_retries,
-                )
-                time.sleep(delay)
-            else:
-                raise
-
-
 def _as_utc(dt: datetime) -> datetime:
     """Normalize a datetime to UTC-aware; naive values are assumed UTC."""
     return (
@@ -69,40 +62,29 @@ def _as_utc(dt: datetime) -> datetime:
     )
 
 
-def _extract_article_data(article: dict) -> dict:
-    """Extract article data from yfinance news format (handles nested and flat)."""
-    if "content" in article:
-        content = article["content"]
-        title = content.get("title", "No title")
-        summary = content.get("summary", "")
-        provider = content.get("provider", {})
-        publisher = provider.get("displayName", "Unknown")
-        url_obj = content.get("canonicalUrl") or content.get("clickThroughUrl") or {}
-        link = url_obj.get("url", "")
-        pub_date_str = content.get("pubDate", "")
-        pub_date = None
-        if pub_date_str:
-            with contextlib.suppress(ValueError, AttributeError):
-                pub_date = datetime.fromisoformat(pub_date_str.replace("Z", "+00:00"))
-        return {
-            "title": title,
-            "summary": summary,
-            "publisher": publisher,
-            "link": link,
-            "pub_date": pub_date,
-        }
+def _parse_news_date(raw: str | None) -> datetime | None:
+    """Parse a ddgs news timestamp: ISO-8601, or a relative 'N units ago' string."""
+    if not raw:
+        return None
+    with contextlib.suppress(ValueError):
+        return _as_utc(datetime.fromisoformat(raw.replace("Z", "+00:00")))
+    match = _RELATIVE_DATE_RE.search(raw)
+    if match:
+        count = int(match.group(1))
+        unit_days = _RELATIVE_DATE_UNIT_DAYS[match.group(2).lower()]
+        hours = count if match.group(2).lower() == "hour" else 0
+        return datetime.now(timezone.utc) - timedelta(days=count * unit_days, hours=hours)
+    return None
 
-    pub_date = None
-    ts = article.get("providerPublishTime")
-    if ts:
-        with contextlib.suppress(ValueError, OSError, TypeError):
-            pub_date = datetime.fromtimestamp(ts, tz=timezone.utc)
+
+def _extract_article_data(article: dict) -> dict:
+    """Extract article data from a ddgs news result."""
     return {
-        "title": article.get("title", "No title"),
-        "summary": article.get("summary", ""),
-        "publisher": article.get("publisher", "Unknown"),
-        "link": article.get("link", ""),
-        "pub_date": pub_date,
+        "title": article.get("title") or "No title",
+        "summary": article.get("body", ""),
+        "publisher": article.get("source") or "Unknown",
+        "link": article.get("url", ""),
+        "pub_date": _parse_news_date(article.get("date")),
     }
 
 
@@ -118,48 +100,96 @@ def _in_news_window(pub_date, start_dt, end_dt) -> bool:
     return end >= datetime.now(timezone.utc) - timedelta(days=1)
 
 
-def get_news(ticker: str, start_date: str, end_date: str) -> str:
-    """Retrieve news for a specific ticker within a date window via yfinance."""
+def _timelimit_for_lookback(days: int) -> str:
+    """Map a lookback window (in days) to ddgs's day/week/month/year time filter."""
+    if days <= 1:
+        return "d"
+    if days <= 7:
+        return "w"
+    if days <= 31:
+        return "m"
+    return "y"
+
+
+def _fetch_news(query: str, *, timelimit: str, max_results: int) -> list[dict]:
+    """Run one ddgs news search; returns ``[]`` on any failure (rate limit, network, etc.)."""
+    try:
+        with DDGS() as ddgs:
+            return ddgs.news(query, timelimit=timelimit, max_results=max_results)
+    except Exception as exc:  # noqa: BLE001 - tools must fail soft
+        logger.warning("ddgs news search failed for %r: %s", query, exc)
+        return []
+
+
+def _nearest_within_window(
+    articles: list[dict], start_dt: datetime, end_dt: datetime, limit: int
+) -> list[dict]:
+    """Dedupe by title and keep the ``limit`` articles nearest ``end_dt`` within the window."""
+    epoch = datetime.min.replace(tzinfo=timezone.utc)
+    ordered = sorted(articles, key=lambda d: d["pub_date"] or epoch, reverse=True)
+    seen_titles: set[str] = set()
+    kept: list[dict] = []
+    for data in ordered:
+        if data["title"] in seen_titles:
+            continue
+        if not _in_news_window(data["pub_date"], start_dt, end_dt):
+            continue
+        seen_titles.add(data["title"])
+        kept.append(data)
+        if len(kept) >= limit:
+            break
+    return kept
+
+
+def _format_articles(articles: list[dict]) -> str:
+    parts: list[str] = []
+    for data in articles:
+        parts.append(f"### {data['title']} (source: {data['publisher']})\n")
+        if data["summary"]:
+            parts.append(f"{data['summary']}\n")
+        if data["link"]:
+            parts.append(f"Link: {data['link']}\n")
+        parts.append("\n")
+    return "".join(parts)
+
+
+def get_news(
+    ticker: str, start_date: str, end_date: str, limit: int = NEWS_ARTICLE_LIMIT
+) -> str:
+    """Retrieve the ``limit`` news articles for a ticker nearest ``end_date``.
+
+    Searches within ``[start_date, end_date]``; coverage reaches back up to
+    roughly one year, capped by the news search backend.
+    """
     try:
         canonical = normalize_symbol(ticker)
     except YahooSymbolError as error:
         return f"Invalid Yahoo Finance symbol: {error}"
     resolved = "" if canonical == ticker else f" (resolved to {canonical})"
+
     try:
-        stock = yf.Ticker(canonical)
-        news = yf_retry(lambda: stock.get_news(count=NEWS_ARTICLE_LIMIT))
+        start_dt = datetime.strptime(start_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        end_dt = datetime.strptime(end_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        return f"Invalid date: {exc}"
 
-        if not news:
-            return f"No news found for {ticker}{resolved}"
+    days_back = max((datetime.now(timezone.utc) - start_dt).days, 1)
+    timelimit = _timelimit_for_lookback(days_back)
+    raw = _fetch_news(f"{canonical} stock news", timelimit=timelimit, max_results=max(limit * 3, 30))
+    if not raw:
+        return f"No news found for {ticker}{resolved}"
 
-        start_dt = datetime.strptime(start_date, "%Y-%m-%d")
-        end_dt = datetime.strptime(end_date, "%Y-%m-%d")
-
-        news_str = ""
-        filtered_count = 0
-        for article in news:
-            data = _extract_article_data(article)
-            if not _in_news_window(data["pub_date"], start_dt, end_dt):
-                continue
-            news_str += f"### {data['title']} (source: {data['publisher']})\n"
-            if data["summary"]:
-                news_str += f"{data['summary']}\n"
-            if data["link"]:
-                news_str += f"Link: {data['link']}\n"
-            news_str += "\n"
-            filtered_count += 1
-
-        if filtered_count == 0:
-            return (
-                f"No news found for {ticker}{resolved} between "
-                f"{start_date} and {end_date}"
-            )
+    articles = [_extract_article_data(a) for a in raw]
+    kept = _nearest_within_window(articles, start_dt, end_dt, limit)
+    if not kept:
         return (
-            f"## {ticker}{resolved} News, from {start_date} to {end_date}:"
-            f"\n\n{news_str}"
+            f"No news found for {ticker}{resolved} between "
+            f"{start_date} and {end_date}"
         )
-    except Exception as e:
-        return f"Error fetching news for {ticker}: {e}"
+    return (
+        f"## {ticker}{resolved} News, from {start_date} to {end_date}:"
+        f"\n\n{_format_articles(kept)}"
+    )
 
 
 def get_global_news(
@@ -167,119 +197,67 @@ def get_global_news(
     look_back_days: int | None = None,
     limit: int | None = None,
 ) -> str:
-    """Retrieve global/macro economic news via ``yf.Search`` across curated queries."""
+    """Retrieve the ``limit`` global/macro news articles nearest ``curr_date``.
+
+    Searches a curated set of macro queries; ``look_back_days`` defaults to
+    about one year.
+    """
     if look_back_days is None:
         look_back_days = GLOBAL_NEWS_LOOKBACK_DAYS
     if limit is None:
         limit = GLOBAL_NEWS_ARTICLE_LIMIT
 
-    all_news: list[dict] = []
-    seen_titles: set[str] = set()
-
     try:
-        for query in GLOBAL_NEWS_QUERIES:
-            search = yf_retry(
-                lambda q=query: yf.Search(
-                    query=q,
-                    news_count=limit,
-                    enable_fuzzy_query=True,
-                )
-            )
-            if search.news:
-                for article in search.news:
-                    if "content" in article:
-                        data = _extract_article_data(article)
-                        title = data["title"]
-                    else:
-                        title = article.get("title", "")
-                    if title and title not in seen_titles:
-                        seen_titles.add(title)
-                        all_news.append(article)
-            if len(all_news) >= limit:
-                break
+        curr_dt = datetime.strptime(curr_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        return f"Invalid date: {exc}"
+    start_dt = curr_dt - timedelta(days=look_back_days)
+    start_date = start_dt.strftime("%Y-%m-%d")
 
-        if not all_news:
-            return f"No global news found for {curr_date}"
+    timelimit = _timelimit_for_lookback(look_back_days)
+    all_articles: list[dict] = []
+    for query in GLOBAL_NEWS_QUERIES:
+        for raw in _fetch_news(query, timelimit=timelimit, max_results=limit):
+            all_articles.append(_extract_article_data(raw))
 
-        curr_dt = datetime.strptime(curr_date, "%Y-%m-%d")
-        start_dt = curr_dt - relativedelta(days=look_back_days)
-        start_date = start_dt.strftime("%Y-%m-%d")
+    if not all_articles:
+        return f"No global news found for {curr_date}"
 
-        news_str = ""
-        kept = 0
-        for article in all_news[:limit]:
-            data = _extract_article_data(article)
-            if not _in_news_window(data["pub_date"], start_dt, curr_dt):
-                continue
-            news_str += f"### {data['title']} (source: {data['publisher']})\n"
-            if data["summary"]:
-                news_str += f"{data['summary']}\n"
-            if data["link"]:
-                news_str += f"Link: {data['link']}\n"
-            news_str += "\n"
-            kept += 1
-
-        if kept == 0:
-            return f"No global news found between {start_date} and {curr_date}"
-        return (
-            f"## Global Market News, from {start_date} to {curr_date}:"
-            f"\n\n{news_str}"
-        )
-    except Exception as e:
-        return f"Error fetching global news: {e}"
+    kept = _nearest_within_window(all_articles, start_dt, curr_dt, limit)
+    if not kept:
+        return f"No global news found between {start_date} and {curr_date}"
+    return (
+        f"## Global Market News, from {start_date} to {curr_date}:"
+        f"\n\n{_format_articles(kept)}"
+    )
 
 
 def search_news(
     query: str,
     curr_date: str | None = None,
-    look_back_days: int = 7,
+    look_back_days: int = GLOBAL_NEWS_LOOKBACK_DAYS,
     limit: int = 15,
 ) -> str:
-    """Free-form keyword/theme news search via ``yf.Search``."""
-    try:
-        search = yf_retry(
-            lambda: yf.Search(
-                query=query,
-                news_count=limit,
-                enable_fuzzy_query=True,
-            )
-        )
-        articles = search.news if search and search.news else []
-        if not articles:
-            notemp = f" for query '{query}'" if query else ""
-            return f"No news found{notemp}"
+    """Free-form keyword/theme news search; ``look_back_days`` defaults to about one year."""
+    if curr_date:
+        try:
+            end_dt = datetime.strptime(curr_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        except ValueError as exc:
+            return f"Invalid date: {exc}"
+    else:
+        end_dt = datetime.now(timezone.utc)
+    start_dt = end_dt - timedelta(days=look_back_days)
+    start_date = start_dt.strftime("%Y-%m-%d")
+    end_date = end_dt.strftime("%Y-%m-%d")
 
-        if curr_date:
-            end_dt = datetime.strptime(curr_date, "%Y-%m-%d")
-        else:
-            end_dt = datetime.now()
-        start_dt = end_dt - relativedelta(days=look_back_days)
-        start_date = start_dt.strftime("%Y-%m-%d")
-        end_date = end_dt.strftime("%Y-%m-%d")
+    timelimit = _timelimit_for_lookback(look_back_days)
+    raw = _fetch_news(query, timelimit=timelimit, max_results=max(limit * 3, 30))
+    if not raw:
+        notemp = f" for query '{query}'" if query else ""
+        return f"No news found{notemp}"
 
-        seen: set[str] = set()
-        news_str = ""
-        kept = 0
-        for article in articles:
-            data = _extract_article_data(article)
-            title = data["title"]
-            if title and title in seen:
-                continue
-            seen.add(title)
-            if not _in_news_window(data["pub_date"], start_dt, end_dt):
-                continue
-            news_str += f"### {title} (source: {data['publisher']})\n"
-            if data["summary"]:
-                news_str += f"{data['summary']}\n"
-            if data["link"]:
-                news_str += f"Link: {data['link']}\n"
-            news_str += "\n"
-            kept += 1
-            if kept >= limit:
-                break
-
-        if kept == 0:
-            return f"No news found for '{query}' between {start_date} and {end_date}"
-        return f"## News search: '{query}' ({start_date} to {end_date})\n\n{news_str}"
-    except Exception as e:
-        return f"Error searching news for '{query}': {e}"
+    articles = [_extract_article_data(a) for a in raw]
+    kept = _nearest_within_window(articles, start_dt, end_dt, limit)
+    if not kept:
+        return f"No news found for '{query}' between {start_date} and {end_date}"
+    return f"## News search: '{query}' ({start_date} to {end_date})\n\n{_format_articles(kept)}"

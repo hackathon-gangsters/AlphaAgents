@@ -16,7 +16,7 @@ services:
         VITE_API_BASE_URL: ""
         VITE_RUNTIME_API_URL: "/runtime"
     ports:
-      - "3000:80"   # UI on http://localhost:3000 (dev-container friendly)
+      - "3000:80" # UI on http://localhost:3000 (dev-container friendly)
     depends_on:
       - backend
     restart: unless-stopped
@@ -34,7 +34,13 @@ services:
   inngest:
     image: inngest/inngest:latest
     command:
-      ["inngest", "dev", "-u", "http://runtime-api:8100/api/inngest", "--no-discovery"]
+      [
+        "inngest",
+        "dev",
+        "-u",
+        "http://runtime-api:8100/api/inngest",
+        "--no-discovery",
+      ]
     ports:
       - "8288:8288"
     depends_on:
@@ -60,7 +66,14 @@ services:
       context: .
       dockerfile: Dockerfile.runtime
     command:
-      ["uvicorn", "agent_runtime.api.app:app", "--host", "0.0.0.0", "--port", "8100"]
+      [
+        "uvicorn",
+        "agent_runtime.api.app:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8100",
+      ]
     environment:
       RUNTIME_BACKEND: redis
       REDIS_URL: redis://redis:6379/0
@@ -71,9 +84,9 @@ services:
       DOCKER_HOST: tcp://docker-socket-proxy:2375
       WORKFLOW_IMAGE: alphaagent-workflow:latest
       WORKFLOW_NETWORK: alphaagent-workflow-net
-      SANDBOX_TIMEOUT_SECONDS: "600"
+      SANDBOX_TIMEOUT_SECONDS: "1200"
       SANDBOX_CONCURRENCY: "3"
-      YFINANCE_TIMEOUT_SECONDS: "20"
+      YFINANCE_TIMEOUT_SECONDS: "30"
       VALIDATION_ACQUISITION_MAX_ATTEMPTS: "3"
     env_file: .env
     volumes:
