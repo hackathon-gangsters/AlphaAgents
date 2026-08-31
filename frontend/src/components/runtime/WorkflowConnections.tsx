@@ -75,7 +75,7 @@ function PipelineConnector({ status, height = 40 }: { status: WorkflowStatus; he
 function StageSpacing({ status, children }: { status: WorkflowStatus; children: ReactNode }) {
   return (
     <div className="relative mt-10">
-      <div className="absolute -top-10 left-1/2 -translate-x-1/2" aria-hidden="true">
+      <div className="absolute inset-x-0 -top-10" aria-hidden="true">
         <PipelineConnector status={status} height={40} />
       </div>
       {children}

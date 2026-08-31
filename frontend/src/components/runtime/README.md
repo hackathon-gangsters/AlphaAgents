@@ -11,8 +11,9 @@ separate as a low-level console for raw jobs, requests, results, and traces.
    updates.
 3. `runtimeWorkflowTopology.ts` is the single mapping from backend stage names
    to product-facing teams, labels, descriptions, and ordering.
-4. `runtimeWorkflowAdapter.ts` folds a job, its trace, and its typed result
-   envelope into the presentation-neutral types in `runtimeWorkflowTypes.ts`.
+4. `runtimeWorkflowAdapter.ts` folds a job, its trace, progressive validated
+   stage artifacts, and its typed result envelope into the presentation-neutral
+   types in `runtimeWorkflowTypes.ts`.
 5. Components in this directory render the vertical pipeline and selected
    stage. Product-facing campaign and validation documents live in `reports/`;
    their sticky navigation and collapsible detail preserve the complete typed
@@ -65,6 +66,14 @@ their originating specialist. Research stages are known workflow boundaries.
 Each `finalist_validation; <hypothesis_id>` event creates an independent
 Validation Team group, so the current maximum of two sequential finalists does
 not merge their final reports.
+
+Direct Antigravity agents stream raw `text` events while they generate. The
+runtime emits a versioned `artifact` trace event only after a typed response or
+deterministic stage result is accepted. The selected-stage pane shows raw
+output while running, then its validated artifact immediately; the terminal
+job result remains the authority for complete campaign reports and chart data.
+Validation trace events include `execution_id` and direct-agent text includes
+an `attempt` number so replay and repairs stay attached to the right stage.
 
 Unreached stages become `skipped` when a campaign ends at an evidence boundary.
 

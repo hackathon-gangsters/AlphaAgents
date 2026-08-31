@@ -273,6 +273,7 @@ export function createWorkflowAgent(
     startedAt,
     executionId,
     summary: null,
+    outputAttempts: [],
     activities: [],
     tools: [],
   }

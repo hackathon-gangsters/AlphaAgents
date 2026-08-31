@@ -35,6 +35,7 @@ from agent_runtime.workflow.research.models import (
 from agent_runtime.workflow.research.preflight import run_strategy_preflight
 from agent_runtime.workflow.research.results import run_validation_campaign
 from agent_runtime.workflow.research.selection import (
+    add_selection_diagnostics,
     build_validation_candidates,
     run_strategy_selector,
 )
@@ -349,7 +350,14 @@ async def _run_discovery_with_traces(
         await _emit_stage("discovery_execution", "failed")
         raise
 
+    discovery = add_selection_diagnostics(discovery)
     failure = discovery.failure
+    await trace_client.emit_artifact(
+        "discovery_execution",
+        discovery,
+        artifact_kind="discovery_result",
+        actor="research_orchestrator",
+    )
     if failure is None:
         await _emit_stage("discovery_acquisition", "completed")
         await _emit_stage("discovery_execution", "completed")

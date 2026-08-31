@@ -5,7 +5,7 @@ import { AgentOutput } from './AgentOutput'
 import { DisclosureSummary } from './DisclosureSummary'
 import { ToolCalls } from './ToolCalls'
 import { WorkflowStatusBadge } from './WorkflowStatusBadge'
-import { AnalystReportCard, StageSummary, WorkflowResultDetails } from './WorkflowResultDetails'
+import { AnalystReportCard, StageSummary, WorkflowResultDetails, WorkflowStageArtifactDetails } from './WorkflowResultDetails'
 
 function durationLabel(seconds?: number): string {
   if (seconds === undefined) return 'In progress'
@@ -39,11 +39,35 @@ interface AgentInspectorProps {
   agent: WorkflowAgent
 }
 
+function LiveStageOutput({ agent }: { agent: WorkflowAgent }) {
+  if (agent.outputAttempts.length === 0) return null
+  return (
+    <section className="overflow-hidden rounded-xl border border-border bg-surface-subtle/60">
+      <div className="border-b border-border px-5 py-4">
+        <h3 className="text-sm font-semibold text-content">Live generation output</h3>
+        <p className="mt-1 text-xs text-content-muted">Raw Antigravity output; a validated stage card replaces it when the response is accepted.</p>
+      </div>
+      <div className="space-y-4 p-5">
+        {agent.outputAttempts.map((attempt) => (
+          <article key={attempt.attempt} className="overflow-hidden rounded-lg border border-border bg-canvas">
+            <p className="border-b border-border px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-wide text-content-muted">Attempt {attempt.attempt}</p>
+            <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs leading-5 text-content-secondary">{attempt.text}</pre>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export function AgentInspector({ workflow, agent }: AgentInspectorProps) {
   const isRoot = agent.id === workflow.rootAgentId
   const isCampaignReport = isRoot && workflow.resultEnvelope?.kind === 'research_campaign'
   const output = isRoot ? workflow.result : agent.summary
   const error = isRoot ? workflow.error : agent.status === 'failed' ? agent.summary : null
+  const newestOutput = agent.outputAttempts.at(-1)
+  const showLiveOutput = Boolean(
+    newestOutput && (!agent.artifact || agent.status === 'running' && newestOutput.updatedAt > agent.artifact.ts),
+  )
 
   return (
     <section className="h-full min-h-0 overflow-y-auto overscroll-contain bg-surface px-6 py-6 lg:px-8">
@@ -97,6 +121,17 @@ export function AgentInspector({ workflow, agent }: AgentInspectorProps) {
           <WorkflowResultDetails
             result={workflow.resultEnvelope}
             agent={agent}
+            evidence={workflow.evidence}
+            evidenceStatus={workflow.evidenceStatus}
+            evidenceError={workflow.evidenceError}
+          />
+        ) : showLiveOutput ? (
+          <LiveStageOutput agent={agent} />
+        ) : agent.artifact ? (
+          <WorkflowStageArtifactDetails
+            artifact={agent.artifact}
+            agent={agent}
+            agents={workflow.agents}
             evidence={workflow.evidence}
             evidenceStatus={workflow.evidenceStatus}
             evidenceError={workflow.evidenceError}

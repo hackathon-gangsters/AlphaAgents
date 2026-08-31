@@ -19,6 +19,8 @@ def test_trace_event_defaults():
     ev = TraceEvent(kind="tool_call", name="search_web")
     assert ev.actor == "orchestrator"
     assert ev.text is None
+    assert ev.attempt is None
+    assert ev.execution_id is None
     assert ev.ts > 0
 
 
@@ -56,6 +58,19 @@ async def test_append_and_read_all():
     events = await store.read_all("j1")
     assert [e.kind for e in events] == ["thought", "tool_call"]
     assert events[1].name == "search_web"
+
+
+async def test_trace_event_round_trips_progressive_fields():
+    store = TraceStore(fakeredis.FakeAsyncRedis())
+    event = TraceEvent(
+        kind="artifact",
+        name="thesis_researcher",
+        text='{"schema_version":"1","kind":"thesis_research_result","payload":{}}',
+        attempt=2,
+        execution_id="candidate-base",
+    )
+    await store.append_event("progressive", event)
+    assert await store.read_all("progressive") == [event]
 
 
 async def test_stream_events_replays_then_stops_on_done():

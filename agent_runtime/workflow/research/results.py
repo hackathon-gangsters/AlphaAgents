@@ -88,25 +88,32 @@ async def run_validation_campaign(
     validations: list[FinalistValidationResult] = []
     for finalist in finalists:
         hypothesis_id = finalist.hypothesis.hypothesis_id
-        await _emit_campaign_stage(
-            "finalist_validation",
-            "started",
-            text=hypothesis_id,
-        )
-        try:
-            result = await validate(finalist, as_of_date)
-        except Exception:
+        with trace_client.execution_scope(hypothesis_id):
             await _emit_campaign_stage(
                 "finalist_validation",
-                "failed",
+                "started",
                 text=hypothesis_id,
             )
-            raise
-        await _emit_campaign_stage(
-            "finalist_validation",
-            "completed",
-            text=hypothesis_id,
-        )
+            try:
+                result = await validate(finalist, as_of_date)
+            except Exception:
+                await _emit_campaign_stage(
+                    "finalist_validation",
+                    "failed",
+                    text=hypothesis_id,
+                )
+                raise
+            await trace_client.emit_artifact(
+                "finalist_validation",
+                _compact_finalist_result(hypothesis_id, result),
+                artifact_kind="finalist_validation_summary",
+                actor="research_orchestrator",
+            )
+            await _emit_campaign_stage(
+                "finalist_validation",
+                "completed",
+                text=hypothesis_id,
+            )
         validations.append(
             FinalistValidationResult(
                 hypothesis_id=hypothesis_id,
@@ -119,6 +126,23 @@ async def run_validation_campaign(
         validations=tuple(validations),
         **common,
     )
+
+
+def _compact_finalist_result(
+    hypothesis_id: str,
+    result: ValidationRunResult,
+) -> dict[str, object]:
+    """Publish completed validation conclusions without duplicating chart series."""
+    return {
+        "hypothesis_id": hypothesis_id,
+        "experiment_id": result.experiment.experiment_id,
+        "experiment_status": result.experiment.status,
+        "investigator_reports": [
+            report.model_dump(mode="json") for report in result.investigator_reports
+        ],
+        "verdict": result.verdict.model_dump(mode="json"),
+        "view_refs": [view.evidence_ref for view in result.report.views],
+    }
 
 
 async def _run_finalist_validation(

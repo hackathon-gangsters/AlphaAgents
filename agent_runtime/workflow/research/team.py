@@ -159,15 +159,26 @@ async def _run_research_agent(
     """Run one direct agent with lifecycle tracing around its repair budget."""
     await _emit_research_stage(stage, status="started")
     try:
-        result = await run_agent_with_response_model(
-            config,
-            prompt,
-            response_model,
-            response_validator=response_validator,
-        )
+        with trace_client.actor_scope(stage):
+            result = await run_agent_with_response_model(
+                config,
+                prompt,
+                response_model,
+                response_validator=response_validator,
+            )
     except Exception:
         await _emit_research_stage(stage, status="failed")
         raise
+    await trace_client.emit_artifact(
+        stage,
+        result,
+        artifact_kind=(
+            "thesis_research_result"
+            if response_model is ThesisResearchResult
+            else "strategy_research_result"
+        ),
+        actor=stage,
+    )
     await _emit_research_stage(stage, status="completed")
     return result
 

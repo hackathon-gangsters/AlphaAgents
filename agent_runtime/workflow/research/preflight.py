@@ -162,6 +162,12 @@ async def run_strategy_preflight(
     initial_report = preflight_strategy_research(strategy_result)
     repair_errors = _repair_errors(initial_report)
     if not repair_errors:
+        await trace_client.emit_artifact(
+            "strategy_preflight",
+            initial_report,
+            artifact_kind="strategy_preflight_report",
+            actor="strategy_preflight",
+        )
         await _emit_preflight_stage("completed")
         return initial_report
 
@@ -189,6 +195,12 @@ async def run_strategy_preflight(
             "repair_attempted": True,
             "initial_repair_errors": repair_errors,
         }
+    )
+    await trace_client.emit_artifact(
+        "strategy_preflight",
+        report,
+        artifact_kind="strategy_preflight_report",
+        actor="strategy_preflight",
     )
     await _emit_preflight_stage("completed")
     return report

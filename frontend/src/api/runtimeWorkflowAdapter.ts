@@ -6,6 +6,8 @@ import type {
   ResearchCampaignResult,
   ResearchTeamInput,
   RuntimeJob,
+  RuntimeStageArtifactEnvelope,
+  RuntimeStageArtifactKind,
   TraceEvent,
   ValidationRunResult,
 } from '@/api/runtimeTypes'
@@ -25,6 +27,7 @@ import type {
   WorkflowAgent,
   WorkflowEvidenceRecord,
   WorkflowEvidenceStatus,
+  WorkflowStageArtifact,
   WorkflowStatus,
 } from '@/api/runtimeWorkflowTypes'
 
@@ -120,6 +123,62 @@ function parseResearchHandoffPayload(text: string): ResearchTeamInput | null {
   return value as unknown as ResearchTeamInput
 }
 
+const ARTIFACT_STAGES: Record<RuntimeStageArtifactKind, string[]> = {
+  thesis_research_result: ['thesis_researcher'],
+  strategy_research_result: ['strategy_researcher', 'strategy_researcher_repair'],
+  strategy_preflight_report: ['strategy_preflight'],
+  discovery_result: ['discovery_execution'],
+  strategy_selection: ['strategy_selector'],
+  validation_experiment: ['execution'],
+  investigator_report: ['performance_investigator', 'risk_investigator', 'robustness_investigator'],
+  validation_verdict: ['verdict'],
+  finalist_validation_summary: ['finalist_validation'],
+}
+
+function parseStageArtifact(event: TraceEvent): WorkflowStageArtifact | null {
+  if (event.kind !== 'artifact' || !event.name || !event.text) return null
+  const value = parseStructuredRecord(event.text) as RuntimeStageArtifactEnvelope | null
+  if (!value || value.schema_version !== '1' || typeof value.kind !== 'string' || !('payload' in value)) return null
+  const kind = value.kind as RuntimeStageArtifactKind
+  if (!(kind in ARTIFACT_STAGES) || !ARTIFACT_STAGES[kind].includes(event.name)) return null
+  if (!isRecord(value.payload)) return null
+  return {
+    kind,
+    stage: event.name,
+    executionId: event.execution_id ?? undefined,
+    payload: value.payload as unknown as WorkflowStageArtifact['payload'],
+    ts: event.ts,
+  }
+}
+
+function artifactSummary(artifact: WorkflowStageArtifact): string {
+  const payload = artifact.payload as unknown as Record<string, unknown>
+  if (artifact.kind === 'thesis_research_result') {
+    const theses = Array.isArray(payload.theses) ? payload.theses : []
+    return `Produced ${theses.length} evidence-backed ${theses.length === 1 ? 'thesis' : 'theses'}.`
+  }
+  if (artifact.kind === 'strategy_research_result') {
+    const families = Array.isArray(payload.families) ? payload.families : []
+    return `Designed ${families.length} strategy ${families.length === 1 ? 'family' : 'families'} for preflight.`
+  }
+  if (artifact.kind === 'strategy_preflight_report') return `Preflight ${String(payload.outcome ?? 'completed').replaceAll('_', ' ').toLowerCase()}.`
+  if (artifact.kind === 'discovery_result') {
+    const candidates = Array.isArray(payload.candidates) ? payload.candidates : []
+    return `${candidates.length} discovery candidates reported.`
+  }
+  if (artifact.kind === 'strategy_selection') {
+    const selections = Array.isArray(payload.selections) ? payload.selections : []
+    return `Selected ${selections.length} validation ${selections.length === 1 ? 'baseline' : 'baselines'}.`
+  }
+  if (artifact.kind === 'validation_experiment') return `Validation experiment ${String(payload.status ?? 'completed').replaceAll('_', ' ')}.`
+  if (artifact.kind === 'investigator_report') {
+    const conclusions = Array.isArray(payload.conclusions) ? payload.conclusions : []
+    return `Reported ${conclusions.length} evidence-backed ${conclusions.length === 1 ? 'conclusion' : 'conclusions'}.`
+  }
+  if (artifact.kind === 'validation_verdict') return `${String(payload.outcome ?? 'Validation').replaceAll('_', ' ')} verdict: ${String(payload.reasoning ?? '')}`.trim()
+  return `Validation completed: ${String((payload.verdict as Record<string, unknown> | undefined)?.outcome ?? 'result available').replaceAll('_', ' ')}.`
+}
+
 function structuredEventSummary(text: string): string {
   const value = parseStructuredRecord(text)
   if (!value) return text
@@ -211,7 +270,7 @@ function agentNameFromEvent(event: TraceEvent, fallbackIndex: number): string {
 }
 
 function makeActivity(event: TraceEvent, index: number, startedAt: number): WorkflowActivity | null {
-  if (event.kind === 'thought' || event.kind === 'done') return null
+  if (event.kind === 'thought' || event.kind === 'done' || event.kind === 'artifact') return null
 
   return {
     id: `${event.kind}_${event.ts}_${index}`,
@@ -422,6 +481,7 @@ export function mapRuntimeJobToWorkflow(
     startedAt: job.created_at,
     completedAt: rootCompletedAt,
     durationSeconds: duration(job.created_at, rootCompletedAt),
+    outputAttempts: [],
     activities: [],
     tools: [],
   }
@@ -503,13 +563,18 @@ export function mapRuntimeJobToWorkflow(
 
     const validationRole = VALIDATION_STAGE_ALIASES[stage]
     if (validationRole) {
-      const id = validationNodeId(validationRole)
+      const executionId = job.spec.workflow_kind === 'validation'
+        ? undefined
+        : event.execution_id ?? activeValidationExecutionId
+      const id = executionId
+        ? ensureValidationGroup(executionId)[validationRole]
+        : validationNodeId(validationRole)
       return id ? agents.get(id) : undefined
     }
     return undefined
   }
 
-  const actorNode = (actor: string): WorkflowAgent | undefined => {
+  const actorNode = (actor: string, executionId?: string | null): WorkflowAgent | undefined => {
     const normalized = actor.replace(/^ask_/, '')
     if (normalized === ROOT_AGENT_ID) return undefined
     const direct = agents.get(normalized)
@@ -520,7 +585,10 @@ export function mapRuntimeJobToWorkflow(
 
     const validationRole = VALIDATION_STAGE_ALIASES[normalized]
     if (validationRole) {
-      const id = validationNodeId(validationRole)
+      const scopedExecutionId = job.spec.workflow_kind === 'validation' ? undefined : executionId
+      const id = scopedExecutionId
+        ? ensureValidationGroup(scopedExecutionId)[validationRole]
+        : validationNodeId(validationRole)
       if (id) return agents.get(id)
     }
 
@@ -544,6 +612,7 @@ export function mapRuntimeJobToWorkflow(
       activeStageKeys.set(agent.id, active)
     }
     if (agent.status === 'pending' || agent.status === 'skipped') agent.startedAt = ts
+    if (agent.status === 'completed') agent.outputAttempts = []
     agent.status = 'running'
     agent.completedAt = undefined
     agent.durationSeconds = undefined
@@ -573,7 +642,7 @@ export function mapRuntimeJobToWorkflow(
 
     if (event.kind === 'workflow_stage' && event.name === 'finalist_validation') {
       const status = eventStatus(event)
-      const executionId = eventDetail(event)
+      const executionId = event.execution_id ?? eventDetail(event)
       if (status === 'started' && executionId) {
         activeValidationExecutionId = executionId
         ensureValidationGroup(executionId)
@@ -604,6 +673,16 @@ export function mapRuntimeJobToWorkflow(
 
       if (event.name === 'finalist_validation' && eventStatus(event) !== 'started') {
         activeValidationExecutionId = undefined
+      }
+      return
+    }
+
+    if (event.kind === 'artifact') {
+      const artifact = parseStageArtifact(event)
+      const target = artifact ? stageNode(event) : undefined
+      if (artifact && target) {
+        target.artifact = artifact
+        target.summary = artifactSummary(artifact)
       }
       return
     }
@@ -677,14 +756,24 @@ export function mapRuntimeJobToWorkflow(
     const validationToolAgent = validationToolId
       ? agents.get(validationToolId)
       : undefined
-    const target = actorNode(event.actor)
+    const target = actorNode(event.actor, event.execution_id)
       ?? analystToolAgent
       ?? validationToolAgent
       ?? unambiguousActiveAgent
       ?? root
     if (target !== root && activity) target.activities.push(activity)
 
-    if (event.kind === 'text' && event.text) target.summary = structuredEventSummary(event.text)
+    if (event.kind === 'text' && event.text) {
+      const attempt = event.attempt ?? 1
+      const previous = target.outputAttempts.at(-1)
+      if (previous?.attempt === attempt) {
+        previous.text += event.text
+        previous.updatedAt = event.ts
+      } else {
+        target.outputAttempts.push({ attempt, text: event.text, updatedAt: event.ts })
+      }
+      target.summary = structuredEventSummary(event.text)
+    }
 
     if (event.kind === 'tool_call') {
       target.tools.push({

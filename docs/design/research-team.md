@@ -89,6 +89,15 @@ immutable `ResearchCampaignResult` payload. Sandbox encoding, Inngest
 execution, Redis or in-memory persistence, API retrieval, and legacy Analyst
 compatibility use the same `JobResultEnvelope` as the other workflows.
 
+While a campaign runs, the trace also carries progressive stage artifacts.
+Antigravity text chunks expose in-progress direct-agent output and are labeled
+by response attempt; once a response or deterministic stage is accepted, the
+runtime emits a compact, versioned artifact for the Thesis Researcher, Strategy
+Researcher, preflight, discovery, selector, and Validation stages. These
+artifacts make completed stage details inspectable before the whole campaign
+finishes. They intentionally exclude large validation chart series, which
+remain in the terminal campaign result.
+
 ## Agents
 
 | Agent | Responsibility |

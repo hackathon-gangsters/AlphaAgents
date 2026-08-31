@@ -146,14 +146,19 @@ class TraceEvent(BaseModel):
     """One unit of agent/subagent activity streamed to the admin panel.
 
     ``kind`` is one of: subagent_start, subagent_end, tool_call, tool_result,
-    thought, text, workflow_stage, done.  ``actor`` is "orchestrator" or a
-    subagent/workflow role name.
+    thought, text, artifact, workflow_stage, done. ``artifact`` events carry
+    a validated, versioned stage result in ``text``. ``actor`` is
+    "orchestrator" or a subagent/workflow role name.
     """
 
     kind: str
     actor: str = "orchestrator"
     name: str | None = None  # tool / subagent name
     text: str | None = None
+    # Direct-agent response attempt (one-based) when a backend streams text.
+    attempt: int | None = Field(default=None, ge=1)
+    # Validation hypothesis ID, used to attribute concurrent/replayed traces.
+    execution_id: str | None = None
     ts: float = Field(default_factory=time.time)
 
 

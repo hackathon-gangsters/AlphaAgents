@@ -2,15 +2,26 @@ import type {
   AnalystBundleResult,
   AnalystOutput,
   BacktestMetrics,
+  CandidateThesis,
+  DiscoveryResult,
+  InvestigatorReport,
   JobResultEnvelope,
+  ProgressiveFinalistValidation,
+  ProgressiveValidationExperiment,
   ResearchCampaignResult,
+  StrategyPreflightReport,
   StrategyFamilySpec,
+  StrategyResearchResult,
+  StrategySelection,
+  ThesisResearchResult,
   ValidationRunResult,
+  ValidationVerdict,
 } from '@/api/runtimeTypes'
 import type {
   WorkflowAgent,
   WorkflowEvidenceRecord,
   WorkflowEvidenceStatus,
+  WorkflowStageArtifact,
 } from '@/api/runtimeWorkflowTypes'
 import { Card } from '@/components/ui'
 import {
@@ -263,12 +274,12 @@ function ValidationStageDetails({
 }
 
 function ThesisDetails({
-  campaign,
+  theses,
   evidence,
   evidenceStatus,
   evidenceError,
 }: {
-  campaign: ResearchCampaignResult
+  theses: CandidateThesis[]
   evidence: WorkflowEvidenceRecord[]
   evidenceStatus: WorkflowEvidenceStatus
   evidenceError: string | null
@@ -277,8 +288,8 @@ function ThesisDetails({
     <Card className="overflow-hidden">
       <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Research theses</h3></div>
       <div className="grid gap-3 p-5">
-        {campaign.theses.length === 0 ? <EmptyResult>No thesis passed the evidence boundary.</EmptyResult> : null}
-        {campaign.theses.map((thesis) => (
+        {theses.length === 0 ? <EmptyResult>No thesis passed the evidence boundary.</EmptyResult> : null}
+        {theses.map((thesis) => (
           <article key={thesis.thesis_id} className="rounded-lg border border-border p-4">
             <span className="font-mono text-[10px] font-semibold text-primary">{thesis.thesis_id}</span>
             <h4 className="mt-1 text-sm font-semibold text-content">{thesis.claim}</h4>
@@ -308,18 +319,18 @@ function ThesisDetails({
 
 function StrategyFamilyDetails({
   family,
-  campaign,
+  theses,
   evidence,
   evidenceStatus,
   evidenceError,
 }: {
   family: StrategyFamilySpec
-  campaign: ResearchCampaignResult
+  theses: CandidateThesis[]
   evidence: WorkflowEvidenceRecord[]
   evidenceStatus: WorkflowEvidenceStatus
   evidenceError: string | null
 }) {
-  const thesis = campaign.theses.find((item) => item.thesis_id === family.thesis_id)
+  const thesis = theses.find((item) => item.thesis_id === family.thesis_id)
   const references = thesis
     ? [
         ...thesis.supporting_evidence.map((reference) => evidenceItem(reference, evidence, 'supporting', evidenceStatus, evidenceError)),
@@ -359,12 +370,14 @@ function StrategyFamilyDetails({
 }
 
 function StrategyDetails({
-  campaign,
+  families,
+  theses,
   evidence,
   evidenceStatus,
   evidenceError,
 }: {
-  campaign: ResearchCampaignResult
+  families: StrategyFamilySpec[]
+  theses: CandidateThesis[]
   evidence: WorkflowEvidenceRecord[]
   evidenceStatus: WorkflowEvidenceStatus
   evidenceError: string | null
@@ -373,12 +386,12 @@ function StrategyDetails({
     <Card className="overflow-hidden">
       <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Strategy families</h3></div>
       <div className="space-y-3 p-5">
-        {campaign.strategy_families.length === 0 ? <EmptyResult>No strategy family passed preflight.</EmptyResult> : null}
-        {campaign.strategy_families.map((family) => (
+        {families.length === 0 ? <EmptyResult>No strategy family passed preflight.</EmptyResult> : null}
+        {families.map((family) => (
           <StrategyFamilyDetails
             key={family.family_id}
             family={family}
-            campaign={campaign}
+            theses={theses}
             evidence={evidence}
             evidenceStatus={evidenceStatus}
             evidenceError={evidenceError}
@@ -389,8 +402,7 @@ function StrategyDetails({
   )
 }
 
-function DiscoveryDetails({ campaign }: { campaign: ResearchCampaignResult }) {
-  const discovery = campaign.discovery
+function DiscoveryDetails({ discovery }: { discovery: DiscoveryResult | null }) {
   return (
     <Card className="overflow-hidden">
       <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Discovery results</h3></div>
@@ -414,11 +426,11 @@ function DiscoveryDetails({ campaign }: { campaign: ResearchCampaignResult }) {
   )
 }
 
-function SelectionDetails({ campaign }: { campaign: ResearchCampaignResult }) {
+function SelectionDetails({ selection, discovery }: { selection: StrategySelection | null; discovery: DiscoveryResult | null }) {
   const diagnosticEvidence = (reference: string): ClaimEvidenceItem => {
     const match = /^diagnostics\.([^.]+)\.([^.]+)$/.exec(reference)
     const diagnostic = match
-      ? campaign.discovery?.diagnostics.find((item) => item.candidate_id === match[1])
+      ? discovery?.diagnostics.find((item) => item.candidate_id === match[1])
       : undefined
     const field = match?.[2]
     const value = diagnostic && field && field in diagnostic
@@ -435,13 +447,13 @@ function SelectionDetails({ campaign }: { campaign: ResearchCampaignResult }) {
     <Card className="overflow-hidden">
       <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Selected validation baselines</h3></div>
       <div className="space-y-3 p-5">
-        {!campaign.selection || campaign.selection.selections.length === 0
+        {!selection || selection.selections.length === 0
           ? <EmptyResult>No eligible finalist was selected.</EmptyResult>
-          : campaign.selection.selections.map((selection) => (
-            <article key={selection.candidate_id} className="rounded-lg border border-border p-4">
-              <h4 className="font-mono text-xs font-semibold text-primary">{selection.candidate_id}</h4>
-              {selection.reasons.map((reason, index) => (
-                <article key={`${selection.candidate_id}-${index}`} className="mt-3 rounded-lg border border-border bg-surface-subtle/40 p-3">
+          : selection.selections.map((item) => (
+            <article key={item.candidate_id} className="rounded-lg border border-border p-4">
+              <h4 className="font-mono text-xs font-semibold text-primary">{item.candidate_id}</h4>
+              {item.reasons.map((reason, index) => (
+                <article key={`${item.candidate_id}-${index}`} className="mt-3 rounded-lg border border-border bg-surface-subtle/40 p-3">
                   <span className="font-mono text-[10px] font-semibold text-primary">reason_{index + 1}</span>
                   <p className="mt-2 text-sm leading-6 text-content-secondary">{reason.text}</p>
                   <ClaimEvidenceDisclosure evidence={reason.evidence_refs.map(diagnosticEvidence)} />
@@ -483,7 +495,7 @@ function CampaignStageDetails({
   if (agent.stage === 'thesis_researcher') {
     return (
       <ThesisDetails
-        campaign={campaign}
+        theses={campaign.theses}
         evidence={evidence}
         evidenceStatus={evidenceStatus}
         evidenceError={evidenceError}
@@ -493,15 +505,16 @@ function CampaignStageDetails({
   if (agent.stage === 'strategy_researcher' || agent.stage === 'strategy_preflight') {
     return (
       <StrategyDetails
-        campaign={campaign}
+        families={campaign.strategy_families}
+        theses={campaign.theses}
         evidence={evidence}
         evidenceStatus={evidenceStatus}
         evidenceError={evidenceError}
       />
     )
   }
-  if (agent.stage === 'discovery_backtests') return <DiscoveryDetails campaign={campaign} />
-  if (agent.stage === 'strategy_selector') return <SelectionDetails campaign={campaign} />
+  if (agent.stage === 'discovery_backtests') return <DiscoveryDetails discovery={campaign.discovery} />
+  if (agent.stage === 'strategy_selector') return <SelectionDetails selection={campaign.selection} discovery={campaign.discovery} />
   if (agent.team === 'validation') {
     const validation = agent.executionId
       ? campaign.validations.find((item) => item.hypothesis_id === agent.executionId)?.result
@@ -509,6 +522,126 @@ function CampaignStageDetails({
     return validation ? <ValidationStageDetails result={validation} agent={agent} /> : <StageSummary agent={agent} />
   }
   return <ResearchCampaignReport campaign={campaign} />
+}
+
+function PreflightDetails({ report }: { report: StrategyPreflightReport }) {
+  return (
+    <Card className="overflow-hidden">
+      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Strategy preflight</h3></div>
+      <div className="space-y-3 p-5">
+        <p className="text-sm text-content-secondary">Outcome: <span className="font-semibold text-content">{report.outcome.replaceAll('_', ' ')}</span></p>
+        {report.repair_attempted ? <p className="text-xs text-warning">One deterministic repair was requested before discovery.</p> : null}
+        {report.families.map((family) => (
+          <article key={family.family_id} className="rounded-lg border border-border p-4">
+            <div className="flex items-center justify-between gap-3"><h4 className="font-mono text-xs font-semibold text-primary">{family.family_id}</h4><span className="text-xs font-semibold text-content-muted">{family.status}</span></div>
+            {family.family_errors.length > 0 ? <div className="mt-3"><TextList items={family.family_errors} tone="warning" /></div> : null}
+            {family.configurations.some((item) => item.errors.length > 0) ? (
+              <div className="mt-3 space-y-2 text-xs text-content-secondary">
+                {family.configurations.filter((item) => item.errors.length > 0).map((item) => <p key={item.parameter_set_id}>{item.parameter_set_id}: {item.errors.join(' · ')}</p>)}
+              </div>
+            ) : null}
+          </article>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+function ProgressiveExperimentDetails({ experiment }: { experiment: ProgressiveValidationExperiment }) {
+  return (
+    <Card className="overflow-hidden">
+      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Validation experiment</h3></div>
+      <div className="space-y-4 p-5">
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Metric label="Status" value={experiment.status.replaceAll('_', ' ')} />
+          <Metric label="Attempts" value={experiment.attempt_history.length} />
+          {experiment.performance_metrics ? <Metric label="Return" value={`${experiment.performance_metrics.total_return_pct.toFixed(2)}%`} /> : null}
+          {experiment.performance_metrics ? <Metric label="Sharpe" value={experiment.performance_metrics.sharpe_ratio.toFixed(2)} /> : null}
+        </dl>
+        {experiment.failure ? <p className="rounded-lg border border-danger-border bg-danger-soft p-3 text-sm text-danger">{experiment.failure.message}</p> : null}
+        {experiment.warnings.length > 0 ? <TextList items={experiment.warnings} /> : null}
+      </div>
+    </Card>
+  )
+}
+
+function ProgressiveInvestigatorDetails({ report }: { report: InvestigatorReport }) {
+  return (
+    <Card className="overflow-hidden">
+      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">{report.investigator} findings</h3></div>
+      <div className="space-y-3 p-5">
+        {report.conclusions.map((conclusion) => (
+          <article key={conclusion.conclusion_id} className="rounded-lg border border-border p-4">
+            <p className="text-sm leading-6 text-content-secondary">{conclusion.text}</p>
+            <p className="mt-3 break-words font-mono text-[10px] text-content-muted">{conclusion.evidence_refs.join(' · ')}</p>
+          </article>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+function ProgressiveVerdictDetails({ verdict }: { verdict: ValidationVerdict }) {
+  return (
+    <Card className="overflow-hidden">
+      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Research judgment</h3></div>
+      <div className="space-y-4 p-5">
+        <Metric label="Outcome" value={verdict.outcome.replaceAll('_', ' ')} />
+        <p className="text-sm leading-6 text-content-secondary">{verdict.reasoning}</p>
+        {verdict.limitations.length > 0 ? <TextList items={verdict.limitations} /> : null}
+      </div>
+    </Card>
+  )
+}
+
+function ProgressiveFinalistDetails({ finalist }: { finalist: ProgressiveFinalistValidation }) {
+  return (
+    <div className="space-y-4">
+      <ProgressiveVerdictDetails verdict={finalist.verdict} />
+      <p className="rounded-lg border border-border bg-surface-subtle/50 p-3 text-xs text-content-muted">
+        {finalist.investigator_reports.length} investigator reports and {finalist.view_refs.length} compiled evidence views are ready. Full charts load with the final campaign result.
+      </p>
+    </div>
+  )
+}
+
+export function WorkflowStageArtifactDetails({
+  artifact,
+  agent,
+  agents,
+  evidence = [],
+  evidenceStatus = 'ready',
+  evidenceError = null,
+}: {
+  artifact: WorkflowStageArtifact
+  agent: WorkflowAgent
+  agents: WorkflowAgent[]
+  evidence?: WorkflowEvidenceRecord[]
+  evidenceStatus?: WorkflowEvidenceStatus
+  evidenceError?: string | null
+}) {
+  const thesisArtifact = agents.find((item) => item.stage === 'thesis_researcher')?.artifact
+  const discoveryArtifact = agents.find((item) => item.stage === 'discovery_backtests')?.artifact
+  if (artifact.kind === 'thesis_research_result') {
+    return <ThesisDetails theses={(artifact.payload as ThesisResearchResult).theses} evidence={evidence} evidenceStatus={evidenceStatus} evidenceError={evidenceError} />
+  }
+  if (artifact.kind === 'strategy_research_result') {
+    const theses = thesisArtifact?.kind === 'thesis_research_result'
+      ? (thesisArtifact.payload as ThesisResearchResult).theses
+      : []
+    return <StrategyDetails families={(artifact.payload as StrategyResearchResult).families} theses={theses} evidence={evidence} evidenceStatus={evidenceStatus} evidenceError={evidenceError} />
+  }
+  if (artifact.kind === 'strategy_preflight_report') return <PreflightDetails report={artifact.payload as StrategyPreflightReport} />
+  if (artifact.kind === 'discovery_result') return <DiscoveryDetails discovery={artifact.payload as DiscoveryResult} />
+  if (artifact.kind === 'strategy_selection') {
+    const discovery = discoveryArtifact?.kind === 'discovery_result' ? discoveryArtifact.payload as DiscoveryResult : null
+    return <SelectionDetails selection={artifact.payload as StrategySelection} discovery={discovery} />
+  }
+  if (artifact.kind === 'validation_experiment') return <ProgressiveExperimentDetails experiment={artifact.payload as ProgressiveValidationExperiment} />
+  if (artifact.kind === 'investigator_report') return <ProgressiveInvestigatorDetails report={artifact.payload as InvestigatorReport} />
+  if (artifact.kind === 'validation_verdict') return <ProgressiveVerdictDetails verdict={artifact.payload as ValidationVerdict} />
+  if (artifact.kind === 'finalist_validation_summary') return <ProgressiveFinalistDetails finalist={artifact.payload as ProgressiveFinalistValidation} />
+  return <StageSummary agent={agent} />
 }
 
 export function WorkflowResultDetails({
