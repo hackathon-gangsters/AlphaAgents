@@ -165,6 +165,14 @@ the application owns structured outputs and numerical calculations.
   created by the current backend. The frontend can render some additional
   artifact types, but a renderer is not evidence that a full backend workflow
   exists for it.
+- **Research can now start without a user:** the
+  [Event Detector](design/event-detector.md) in `agent_runtime/` watches for
+  large price moves, volume spikes, earnings releases, and SEC filings, and can
+  start a full research campaign from one with no prompt. It is separate from
+  the workspace described on this page, and both its detection and its
+  campaign-starting switches are **off by default**. When the second is on, the
+  system consumes model and market-data quota on its own schedule, capped by a
+  per-day and per-symbol campaign budget.
 
 ## Where to Go Deeper
 

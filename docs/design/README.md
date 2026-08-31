@@ -202,6 +202,7 @@ with incomplete results.
 
 | Team            | Status                         | Responsibility                                                                                                                                                          | Documentation                         |
 | --------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Event Detector  | Proposed                       | Watch market conditions and new information; route detected events into a campaign without a user prompt | [Event Detector](event-detector.md) |
 | Analyst Team    | Partially implemented          | Retrieve, calculate, and structure source evidence                                                                                                                      | [Analyst Team](analyst-team.md)       |
 | Research Team   | Implemented in `agent_runtime` | Validate typed evidence; form and preflight theses and strategy families; run bounded discovery; select and validate up to two family baselines; compile the final campaign summary | [Research Team](research-team.md)     |
 | Validation Team | Implemented in `agent_runtime` | Execute experiments and evaluate performance, risk, and robustness                                                                                                      | [Validation Team](validation-team.md) |

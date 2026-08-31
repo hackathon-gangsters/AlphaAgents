@@ -9,6 +9,7 @@ import redis.asyncio as aioredis
 
 from agent_runtime.backend import Backend, build_backend
 from agent_runtime.config import REDIS_URL
+from agent_runtime.detector.state import DetectorState
 from agent_runtime.evidence import EvidenceStore
 from agent_runtime.inngest_client import inngest_client
 from agent_runtime.trace import TraceStore
@@ -29,10 +30,16 @@ def evidence_store() -> EvidenceStore:
     return EvidenceStore(trace_redis)
 
 
+def detector_state() -> DetectorState:
+    """A DetectorState bound to the current ``trace_redis`` client"""
+    return DetectorState(trace_redis)
+
+
 __all__ = [
     "backend",
     "inngest_client",
     "trace_redis",
     "trace_store",
     "evidence_store",
+    "detector_state",
 ]

@@ -3,6 +3,7 @@
 Thin service boundary between the alpha_agents backend and the runtime:
 
     job_submission  -- POST /jobs, GET /jobs/{id}
+    detector        -- /detector/{status,start,stop,scan,events,cursors}
     /api/inngest    -- Inngest-served function endpoint (execution)
     /health         -- liveness probe
 
@@ -18,6 +19,7 @@ import inngest.fast_api
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from agent_runtime.api.detector import router as detector_router
 from agent_runtime.api.job_submission import router as job_submission_router
 from agent_runtime.config import CORS_ORIGINS
 from agent_runtime.inngest_client import inngest_client
@@ -36,6 +38,7 @@ app.add_middleware(
 )
 
 app.include_router(job_submission_router)
+app.include_router(detector_router)
 
 # Serve the Inngest functions at /api/inngest (Inngest calls this to execute).
 inngest.fast_api.serve(app, inngest_client, functions)

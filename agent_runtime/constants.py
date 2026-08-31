@@ -102,3 +102,110 @@ DEFAULT_VALIDATION_ACQUISITION_MAX_ATTEMPTS = 3
 # single base64 line prefixed with the marker (option a: no store access).
 ENV_JOB_INPUT = "K2_JOB_INPUT"
 SANDBOX_RESULT_PREFIX = "K2_RESULT::"
+
+
+# --- Event Detector ---------------------------------------------------------
+# The detector is a second producer of EVENT_JOB_SUBMITTED's sibling event.  It
+# watches market conditions and the public record, and emits one
+# ``market/event.detected`` event per change it decides is material.  The router
+# (``detector/router.py``) is the only consumer: it turns one detected event into
+# an ordinary ``JobSpec`` and submits it through the same seam ``POST /jobs``
+# uses, so nothing downstream can tell a detector-born job from a typed one.
+EVENT_MARKET_DETECTED = "market/event.detected"
+# Operator-triggered scan ("run the detector right now"), sent by POST /detector/scan.
+EVENT_DETECTOR_SCAN_REQUESTED = "detector/scan.requested"
+
+# Scan names — the fn_id suffix, the manual-scan selector, and the cursor
+# namespace all key off these.
+SCAN_PRICE_VOLUME = "price_volume"
+SCAN_EARNINGS = "earnings"
+SCAN_FILINGS = "filings"
+SCAN_ALL = "all"
+DETECTOR_SCANS: tuple[str, ...] = (SCAN_PRICE_VOLUME, SCAN_EARNINGS, SCAN_FILINGS)
+
+# --- Detector environment variable names ---
+ENV_DETECTOR_ENABLED = "DETECTOR_ENABLED"
+ENV_DETECTOR_WATCHLIST = "DETECTOR_WATCHLIST"
+ENV_DETECTOR_CRON_PRICE_VOLUME = "DETECTOR_CRON_PRICE_VOLUME"
+ENV_DETECTOR_CRON_EARNINGS = "DETECTOR_CRON_EARNINGS"
+ENV_DETECTOR_CRON_FILINGS = "DETECTOR_CRON_FILINGS"
+ENV_DETECTOR_PRICE_SIGMA = "DETECTOR_PRICE_SIGMA"
+ENV_DETECTOR_PRICE_FLOOR_PCT = "DETECTOR_PRICE_FLOOR_PCT"
+ENV_DETECTOR_VOLUME_RATIO = "DETECTOR_VOLUME_RATIO"
+ENV_DETECTOR_VOLUME_FLOOR = "DETECTOR_VOLUME_FLOOR"
+ENV_DETECTOR_LOOKBACK_SESSIONS = "DETECTOR_LOOKBACK_SESSIONS"
+ENV_DETECTOR_FILING_FORMS = "DETECTOR_FILING_FORMS"
+ENV_SEC_USER_AGENT = "SEC_USER_AGENT"
+
+# --- Detector defaults ---
+# Disabled by default: enabling the detector starts automatic, unattended
+# scanning, so it must always be a deliberate act.
+DEFAULT_DETECTOR_ENABLED = False
+DEFAULT_DETECTOR_WATCHLIST = "/app/config/watchlist.yaml"
+# 21:30 UTC on weekdays ~= 17:30 ET, comfortably after the US close.
+DEFAULT_DETECTOR_CRON_PRICE_VOLUME = "30 21 * * 1-5"
+DEFAULT_DETECTOR_CRON_EARNINGS = "0 * * * *"
+DEFAULT_DETECTOR_CRON_FILINGS = "*/15 * * * *"
+DEFAULT_DETECTOR_PRICE_SIGMA = 3.0
+DEFAULT_DETECTOR_PRICE_FLOOR_PCT = 2.0
+DEFAULT_DETECTOR_VOLUME_RATIO = 3.0
+DEFAULT_DETECTOR_VOLUME_FLOOR = 100_000
+DEFAULT_DETECTOR_LOOKBACK_SESSIONS = 20
+DEFAULT_DETECTOR_FILING_FORMS = "8-K,10-Q,10-K"
+
+# --- Detector Redis keys ---
+# Cursors are watermarks, not history: one small JSON blob per detector+symbol.
+DETECTOR_CURSOR_PREFIX = "alphaagent:runtime:detector:cursor:"
+# Fired-event keys are the last-resort dedup layer behind Inngest's own event
+# idempotency; they carry a TTL so the space cannot grow without bound.
+DETECTOR_FIRED_PREFIX = "alphaagent:runtime:detector:fired:"
+DETECTOR_ENABLED_KEY = "alphaagent:runtime:detector:enabled"
+DETECTOR_EVENTS_KEY = "alphaagent:runtime:detector:events"
+DETECTOR_ROUTINGS_KEY = "alphaagent:runtime:detector:routings"
+DETECTOR_FIRED_TTL_SECONDS = 7 * 86_400  # 7d
+DETECTOR_EVENTS_MAXLEN = 200  # recent detections retained for the status API
+
+
+def detector_cursor_key(detector: str, symbol: str) -> str:
+    return f"{DETECTOR_CURSOR_PREFIX}{detector}:{symbol.upper()}"
+
+
+def detector_fired_key(event_id: str) -> str:
+    return f"{DETECTOR_FIRED_PREFIX}{event_id}"
+
+
+# --- Event Detector: routing -------------------------------------------------
+# Routing is switched separately from detection.  Detection is cheap — one Redis
+# write and one event — while every routed job runs a full campaign, so the two
+# must be able to be on and off independently.
+ENV_ROUTER_ENABLED = "ROUTER_ENABLED"
+ENV_ROUTER_MIN_SEVERITY = "ROUTER_MIN_SEVERITY"
+ENV_ROUTER_MAX_JOBS_PER_DAY = "ROUTER_MAX_JOBS_PER_DAY"
+ENV_ROUTER_MAX_JOBS_PER_SYMBOL_PER_DAY = "ROUTER_MAX_JOBS_PER_SYMBOL_PER_DAY"
+
+DEFAULT_ROUTER_ENABLED = False
+# 0.0 routes everything the detector deemed material.  The detector thresholds
+# are the materiality filter; raising this is the first dial to turn if the
+# campaign cost bites.
+DEFAULT_ROUTER_MIN_SEVERITY = 0.0
+DEFAULT_ROUTER_MAX_JOBS_PER_DAY = 20
+# One campaign per symbol per day.  This is also what coalesces a price move and
+# a volume spike on the same session: they are one market event, not two.
+DEFAULT_ROUTER_MAX_JOBS_PER_SYMBOL_PER_DAY = 1
+
+ROUTING_ENABLED_KEY = "alphaagent:runtime:detector:routing_enabled"
+ROUTED_SYMBOL_PREFIX = "alphaagent:runtime:detector:routed:"
+ROUTED_DAY_PREFIX = "alphaagent:runtime:detector:routed_day:"
+# Two days, so a counter outlives the day it caps without accumulating.
+ROUTED_COUNTER_TTL_SECONDS = 2 * 86_400
+
+# Session id assigned to detector-born jobs, so they are greppable in job logs.
+DETECTOR_SESSION_PREFIX = "event-detector"
+
+
+def routed_symbol_key(symbol: str, day: str) -> str:
+    return f"{ROUTED_SYMBOL_PREFIX}{symbol.upper()}:{day}"
+
+
+def routed_day_key(day: str) -> str:
+    return f"{ROUTED_DAY_PREFIX}{day}"

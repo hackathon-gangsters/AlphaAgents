@@ -77,6 +77,9 @@ services:
     env_file: .env
     volumes:
       - ./skills:/app/skills:ro
+      # Event Detector watchlist; re-read on every scan, so editing it
+      # takes effect without restarting the service.
+      - ./config:/app/config:ro
       # Optional Vertex AI service-account key
       - ${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:ro
     ports:

@@ -12,15 +12,14 @@ from __future__ import annotations
 
 import logging
 
-import inngest
 from fastapi import APIRouter, HTTPException
 from sse_starlette.sse import EventSourceResponse
 
 from agent_runtime.api import deps
-from agent_runtime.api.deps import backend, inngest_client
+from agent_runtime.api.deps import backend
 from agent_runtime.api.job_submission.schemas import SubmitResponse
-from agent_runtime.constants import EVENT_JOB_SUBMITTED
-from agent_runtime.models import JobRecord, JobSpec, JobStatus, TraceEvent
+from agent_runtime.api.job_submission.service import submit_spec
+from agent_runtime.models import JobRecord, JobSpec, TraceEvent
 from agent_runtime.workflow.analyst.schema import EvidenceRecord
 
 logger = logging.getLogger(__name__)
@@ -31,13 +30,7 @@ router = APIRouter(tags=["jobs"])
 @router.post("/jobs", response_model=SubmitResponse, status_code=201)
 async def submit_job(spec: JobSpec) -> JobRecord:
     """Create a QUEUED job and hand it to Inngest via an event."""
-    record = JobRecord(spec=spec, status=JobStatus.QUEUED)
-    await backend.store.create(record)
-    await inngest_client.send(
-        inngest.Event(name=EVENT_JOB_SUBMITTED, data={"job_id": record.job_id})
-    )
-    logger.info("Submitted job %s (session=%s)", record.job_id, spec.session_id)
-    return record
+    return await submit_spec(spec, source="api")
 
 
 @router.get("/jobs", response_model=list[JobRecord])
