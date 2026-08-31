@@ -9,6 +9,8 @@
 # Required env (set in /opt/alphaagent/.env on the VM):
 #   IMAGE_BASE             Artifact Registry base, e.g.
 #                          us-central1-docker.pkg.dev/alphaagent-506816/alphaagent
+#   IMAGE_TAG              Image version to deploy (defaults to latest for
+#                          manual use; CI supplies the immutable git SHA)
 #   INNGEST_EVENT_KEY, INNGEST_SIGNING_KEY
 #   RUNTIME_DOMAIN         e.g. 34-1-2-3.nip.io  (VM static IP, dashes)
 #   RUNTIME_SHARED_SECRET  matches the frontend's RUNTIME_SECRET
@@ -45,9 +47,21 @@ services:
     restart: unless-stopped
 
   runtime-api:
-    image: ${IMAGE_BASE:-us-central1-docker.pkg.dev/alphaagent-506816/alphaagent}/runtime:latest
+    image: ${IMAGE_BASE:-us-central1-docker.pkg.dev/alphaagent-506816/alphaagent}/runtime:${IMAGE_TAG:-latest}
     command:
       ["uvicorn", "agent_runtime.api.app:app", "--host", "0.0.0.0", "--port", "8100"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8100/health', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
     environment:
       RUNTIME_BACKEND: redis
       REDIS_URL: redis://redis:6379/0
@@ -58,7 +72,7 @@ services:
       INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY}
       INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY}
       DOCKER_HOST: tcp://docker-socket-proxy:2375
-      WORKFLOW_IMAGE: ${IMAGE_BASE:-us-central1-docker.pkg.dev/alphaagent-506816/alphaagent}/workflow:latest
+      WORKFLOW_IMAGE: ${IMAGE_BASE:-us-central1-docker.pkg.dev/alphaagent-506816/alphaagent}/workflow:${IMAGE_TAG:-latest}
       WORKFLOW_NETWORK: alphaagent-workflow-net
       SANDBOX_TIMEOUT_SECONDS: "600"
       SANDBOX_CONCURRENCY: "3"
