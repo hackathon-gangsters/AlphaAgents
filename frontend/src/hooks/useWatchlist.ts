@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { addTicker, getWatchlist, removeTicker } from '@/api/watchlistClient'
+import { addTicker, getWatchlist, removeTicker, runAnalyst } from '@/api/watchlistClient'
 import { runtimeQueryKeys } from '@/api/runtimeQueryKeys'
 
 const WATCHLIST_POLL_MS = 5000
@@ -27,6 +27,11 @@ export function useWatchlist() {
     onSuccess: invalidate,
   })
 
+  const runAnalystMutation = useMutation({
+    mutationFn: (symbol: string) => runAnalyst(symbol),
+    onSuccess: invalidate,
+  })
+
   return {
     watchlist: watchlistQuery.data ?? [],
     isLoading: watchlistQuery.isLoading,
@@ -36,5 +41,8 @@ export function useWatchlist() {
     removeTicker: (symbol: string) => removeMutation.mutateAsync(symbol),
     isAdding: addMutation.isPending,
     addError: addMutation.error instanceof Error ? addMutation.error.message : null,
+    runAnalyst: (symbol: string) => runAnalystMutation.mutateAsync(symbol),
+    isRunning: runAnalystMutation.isPending,
+    runError: runAnalystMutation.error instanceof Error ? runAnalystMutation.error.message : null,
   }
 }

@@ -87,7 +87,8 @@ async def _scan_all() -> dict:
             )
             continue
 
-        close = snapshot.get("snapshot", {}).get("close")
+        snap = snapshot.get("snapshot", {})
+        close = snap.get("close")
         if close is None:
             continue
 
@@ -96,6 +97,7 @@ async def _scan_all() -> dict:
 
         entry.last_close = close
         entry.last_change_pct = change_pct
+        entry.last_daily_change_pct = snap.get("daily_change_pct")
         entry.last_checked_at = time.time()
 
         if (

@@ -394,7 +394,7 @@ function applyResultSummaries(agents: Map<string, WorkflowAgent>, result: JobRes
   applyValidationSummaries(agents.values(), (agent) => campaignValidation(campaign, agent.executionId))
 }
 
-function workflowEvidence(
+export function workflowEvidence(
   job: RuntimeJob,
   storedEvidence: AnalystEvidenceRecord[],
 ): WorkflowEvidenceRecord[] {
