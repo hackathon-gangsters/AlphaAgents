@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import type {
   WorkflowActivity,
@@ -6,6 +6,7 @@ import type {
   WorkflowOutputAttempt,
   WorkflowToolCall,
 } from '@/api/runtimeWorkflowTypes'
+import { friendlyToolLabel } from './evidencePresentation'
 import { DisclosureChevron } from './DisclosureChevron'
 
 type ActivityItem =
@@ -99,9 +100,10 @@ function Payload({ label, value }: { label: string; value: string | null }) {
 }
 
 function ToolActivity({ tool }: { tool: WorkflowToolCall }) {
+  const friendlyLabel = friendlyToolLabel(tool.name)
   const label = tool.status === 'running'
-    ? `Running ${humanize(tool.name, 'tool')}`
-    : `Ran ${humanize(tool.name, 'tool')}`
+    ? friendlyLabel ? `Working: ${friendlyLabel.toLowerCase()}` : `Running ${humanize(tool.name, 'tool')}`
+    : friendlyLabel ?? `Ran ${humanize(tool.name, 'tool')}`
   const status: ActivityStatus = tool.status === 'running'
     ? 'running'
     : tool.status === 'unresolved' ? 'unresolved' : 'completed'
@@ -237,29 +239,45 @@ export function ActivityTimeline({ agent }: { agent: WorkflowAgent }) {
   const items = activityItems(agent)
   const isRunning = agent.status === 'running'
   const [open, setOpen] = useState(isRunning)
+  const contentId = useId()
 
   return (
-    <details className="group" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded py-1.5 text-sm marker:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+    <section>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={contentId}
+        onClick={() => setOpen((current) => !current)}
+        className="flex w-full items-center justify-between gap-2.5 rounded py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
         <div className="flex items-center gap-2.5">
           <ActivityIcon kind="workflow_stage" />
-          <h3 className="text-sm font-medium text-content-secondary">{activitySummary(items, isRunning)}</h3>
+          <span className="text-sm font-medium text-content-secondary">{activitySummary(items, isRunning)}</span>
         </div>
-        <DisclosureChevron flush />
-      </summary>
-      <div className="mt-1.5 space-y-0.5">
-        {items.length > 0 ? (
-          <div>
-            {items.map((item) => {
-              if (item.kind === 'tool') return <ToolActivity key={item.id} tool={item.tool} />
-              if (item.kind === 'output') return <OutputActivity key={item.id} output={item.output} status={statusForAgent(agent.status)} />
-              return <EventActivity key={item.id} activity={item.activity} agentStatus={agent.status} />
-            })}
+        <DisclosureChevron flush expanded={open} />
+      </button>
+      <div className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+        <div
+          id={contentId}
+          aria-hidden={!open}
+          inert={!open}
+          className={`min-h-0 overflow-hidden transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none ${open ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-1 opacity-0'}`}
+        >
+          <div className="mt-1.5 space-y-0.5">
+            {items.length > 0 ? (
+              <div>
+                {items.map((item) => {
+                  if (item.kind === 'tool') return <ToolActivity key={item.id} tool={item.tool} />
+                  if (item.kind === 'output') return <OutputActivity key={item.id} output={item.output} status={statusForAgent(agent.status)} />
+                  return <EventActivity key={item.id} activity={item.activity} agentStatus={agent.status} />
+                })}
+              </div>
+            ) : (
+              <p className="py-1.5 pl-7 text-sm text-content-muted">Waiting for observable activity.</p>
+            )}
           </div>
-        ) : (
-          <p className="py-1.5 pl-7 text-sm text-content-muted">Waiting for observable activity.</p>
-        )}
+        </div>
       </div>
-    </details>
+    </section>
   )
 }

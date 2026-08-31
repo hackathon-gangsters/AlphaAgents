@@ -294,7 +294,9 @@ function resultText(result: JobResultEnvelope | null): string | null {
     return `Validation run completed: ${result.payload.verdict.outcome}.`
   }
   if (result.kind === 'analyst_bundle') {
-    return `Analyst team completed: ${result.payload.analyst_reports.length} report(s), ${result.payload.evidence.length} evidence record(s).`
+    const reportCount = result.payload.analyst_reports.length
+    const recordCount = result.payload.evidence.length
+    return `Analyst team completed: ${reportCount} ${reportCount === 1 ? 'report' : 'reports'}, ${recordCount} ${recordCount === 1 ? 'supporting record' : 'supporting records'}.`
   }
   return `Research campaign completed: ${result.payload.outcome.replaceAll('_', ' ')}.`
 }

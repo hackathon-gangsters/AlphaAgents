@@ -31,6 +31,7 @@ import {
   type ClaimEvidenceItem,
 } from './ClaimEvidenceList'
 import { DisclosureSummary } from './DisclosureSummary'
+import { sourceHintForReference } from './evidencePresentation'
 import { ResearchCampaignReport } from './reports/ResearchCampaignReport'
 import { TextList } from './reports/ReportPrimitives'
 import {
@@ -129,6 +130,7 @@ function evidenceItem(
     reference,
     data: record?.data,
     type: record ? 'stored evidence' : undefined,
+    sourceHint: sourceHintForReference(reference),
     observationEndDate: record?.observationEndDate,
     relationship,
     unavailableMessage: record ? undefined : missingEvidenceMessage(status, error),
@@ -168,55 +170,43 @@ export function AnalystReportCard({
   evidenceStatus?: WorkflowEvidenceStatus
   evidenceError?: string | null
 }) {
-  const findingCount = reports.reduce((count, report) => count + report.findings.length, 0)
-  const resolvedCount = reports.reduce(
-    (count, report) => count + report.findings.filter(
-      (finding) => evidence.some((record) => record.evidenceId === finding.evidence_id),
-    ).length,
-    0,
-  )
   const evidenceLabel = evidenceStatus === 'loading'
     ? 'Loading stored evidence…'
     : evidenceStatus === 'error'
       ? 'Stored evidence unavailable'
-      : `${resolvedCount}/${findingCount} stored records`
+      : null
+  const hasMultipleReports = reports.length > 1
 
   return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-        <h3 className="text-sm font-semibold text-content">Analyst evidence</h3>
-        <span className={`text-xs ${evidenceStatus === 'error' ? 'text-warning' : 'text-content-muted'}`}>{evidenceLabel}</span>
-      </div>
-      <div className="space-y-5 p-5">
-        {reports.length === 0 ? <EmptyResult>No structured Analyst report is attached to this stage.</EmptyResult> : null}
-        {reports.map((report) => (
-          <article key={report.analyst}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-sm font-semibold capitalize text-content">{report.analyst.replaceAll('_', ' ')}</h4>
-              <span className="text-xs text-content-muted">
-                {report.findings.length} finding(s) · {report.limitations.length} limitation(s)
-              </span>
-            </div>
-            <div className="mt-3">
-              <ClaimEvidenceList
-                claims={report.findings.map((finding) => ({
-                  id: finding.evidence_id,
-                  text: finding.claim,
-                  evidence: [analystEvidenceItem(finding, evidence, evidenceStatus, evidenceError)],
-                }))}
-                emptyMessage="No evidence findings were returned."
-              />
-            </div>
-            {report.limitations.length > 0 ? (
-              <div className="mt-3 rounded-lg border border-warning-border bg-warning-soft p-3">
-                <p className="mb-2 text-xs font-semibold text-warning">Limitations</p>
-                <TextList items={report.limitations} tone="warning" />
-              </div>
-            ) : null}
-          </article>
-        ))}
-      </div>
-    </Card>
+    <section className="space-y-6">
+      {reports.length === 0 ? <EmptyResult>No structured Analyst report is attached to this stage.</EmptyResult> : null}
+      {reports.map((report) => (
+        <article key={report.analyst} className={hasMultipleReports ? 'space-y-3' : ''}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-content">
+              {hasMultipleReports ? report.analyst.replaceAll('_', ' ') : 'Key findings'}
+            </h3>
+            <span className={`text-xs ${evidenceStatus === 'error' ? 'text-warning' : 'text-content-muted'}`}>
+              {evidenceLabel ?? `${report.findings.length} ${report.findings.length === 1 ? 'finding' : 'findings'}`}
+            </span>
+          </div>
+          <ClaimEvidenceList
+            claims={report.findings.map((finding) => ({
+              id: finding.evidence_id,
+              text: finding.claim,
+              evidence: [analystEvidenceItem(finding, evidence, evidenceStatus, evidenceError)],
+            }))}
+            emptyMessage="No evidence findings were returned."
+          />
+          {report.limitations.length > 0 ? (
+            <section className="border-t border-warning-border pt-3">
+              <p className="mb-2 text-xs font-semibold text-warning">Limitations</p>
+              <TextList items={report.limitations} tone="warning" />
+            </section>
+          ) : null}
+        </article>
+      ))}
+    </section>
   )
 }
 
@@ -384,7 +374,7 @@ function StrategyDetails({
 }) {
   return (
     <Card className="overflow-hidden">
-      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Strategy families</h3></div>
+      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Strategy candidates</h3></div>
       <div className="space-y-3 p-5">
         {families.length === 0 ? <EmptyResult>No strategy family passed preflight.</EmptyResult> : null}
         {families.map((family) => (
@@ -405,7 +395,7 @@ function StrategyDetails({
 function DiscoveryDetails({ discovery }: { discovery: DiscoveryResult | null }) {
   return (
     <Card className="overflow-hidden">
-      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Discovery results</h3></div>
+      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Historical test results</h3></div>
       <div className="space-y-3 p-5">
         {!discovery ? <EmptyResult>The campaign stopped before discovery.</EmptyResult> : null}
         {discovery?.failure ? <p className="rounded-lg border border-danger-border bg-danger-soft p-3 text-sm text-danger">{discovery.failure.message}</p> : null}
@@ -440,12 +430,14 @@ function SelectionDetails({ selection, discovery }: { selection: StrategySelecti
       reference,
       data: value === undefined ? undefined : { [field ?? 'value']: value },
       relationship: 'cited',
+      sourceHint: 'Selection analysis',
+      contextLabel: 'Finalist selection',
     }
   }
 
   return (
     <Card className="overflow-hidden">
-      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Selected validation baselines</h3></div>
+      <div className="border-b border-border px-5 py-4"><h3 className="text-sm font-semibold text-content">Validation finalists</h3></div>
       <div className="space-y-3 p-5">
         {!selection || selection.selections.length === 0
           ? <EmptyResult>No eligible finalist was selected.</EmptyResult>

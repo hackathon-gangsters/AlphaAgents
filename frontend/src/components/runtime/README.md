@@ -95,6 +95,38 @@ evidence view.
 Keep these joins exact. An unresolved reference is displayed as unavailable;
 it must not be guessed from nearby trace activity or tool order.
 
+## Product-language and evidence presentation
+
+The runtime workspace is a reader-facing product surface, not a raw runtime
+inspector. Backend contracts, stage IDs, evidence references, and canonical
+payloads remain unchanged; the presentation layer translates them only for
+`/` and `/runs/:id`. The `/admin/*` console intentionally continues to show
+the full-fidelity operational view.
+
+- `src/api/runtimeWorkflowTopology.ts` owns user-facing workflow-stage labels
+  and descriptions. Keep role names such as **Fundamental Analyst** and
+  **Research Judge**, but do not expose backend stage names in components.
+- `evidencePresentation.ts` owns source labels, friendly contexts, finance-aware
+  field labels, values, chart titles, and activity-tool names. Add provider or
+  reference fallbacks there rather than spreading backend-name parsing through
+  visual components.
+- `ClaimEvidenceList.tsx` presents a claim with a compact source chip and a
+  single navigable reference surface. Explicit retained source metadata wins;
+  contextual fallbacks are used only when it is absent. Unavailable references
+  remain openable and are clearly marked as unavailable.
+- Evidence popovers show only the provider, context, date, relationship, and
+  formatted values; do not repeat that payload in a technical disclosure.
+  Report-level technical disclosures retain hashes, metadata, and canonical/raw
+  values where an audit trail is useful without making the evidence reading
+  flow feel like an API response.
+- Small flat numeric records render as metric summaries. Render a chart only
+  for an explicit chart payload or a meaningful labeled series; do not infer a
+  chart solely because a record contains several numbers.
+
+These are presentation rules, not data transformations: never infer a missing
+currency or unit, invent a source-quality rating, or alter the evidence payload
+to make a label read better.
+
 ## Contract limitations
 
 The current trace event has no event ID, parent execution ID, sequence number,

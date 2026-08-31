@@ -1,3 +1,5 @@
+import { evidenceFieldLabel, evidenceTitle } from './evidencePresentation'
+
 export type EvidenceChartKind = 'line' | 'area' | 'bar'
 
 export interface EvidenceChartSeries {
@@ -10,6 +12,7 @@ export interface EvidenceChartModel {
   title: string
   labels: string[]
   series: EvidenceChartSeries[]
+  unit?: 'percent'
 }
 
 const MAX_LINE_POINTS = 80
@@ -39,11 +42,10 @@ function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function humanize(value: string): string {
-  return value
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[._-]+/g, ' ')
-    .replace(/^./, (character) => character.toUpperCase())
+function chartUnit(keys: string[]): EvidenceChartModel['unit'] {
+  return keys.length > 0 && keys.every((key) => /(pct|percent|margin|yield|return|growth|drawdown|volatility)/i.test(key))
+    ? 'percent'
+    : undefined
 }
 
 function preferredKind(type?: string): EvidenceChartKind | null | undefined {
@@ -110,28 +112,19 @@ function chartFromRows(
   if (numericKeys.length === 0) return null
 
   const labels = rows.map((row, index) => scalarLabel(labelKey ? row[labelKey] : undefined, String(index + 1)))
-  const resolvedKind = kind ?? (looksSequential(labelKey, labels) ? 'line' : 'bar')
+  if (!kind && !looksSequential(labelKey, labels)) return null
+  const resolvedKind = kind ?? 'line'
   const indexes = sampleIndexes(rows.length, resolvedKind === 'bar' ? MAX_BAR_POINTS : MAX_LINE_POINTS)
   return {
     kind: resolvedKind,
     title,
     labels: indexes.map((index) => labels[index] ?? String(index + 1)),
     series: numericKeys.map((key) => ({
-      name: humanize(key),
+      name: evidenceFieldLabel(key),
       values: indexes.map((index) => finiteNumber(flattened[index]?.[key])),
     })),
+    unit: chartUnit(numericKeys),
   }
-}
-
-function metricFamily(key: string): string | null {
-  const normalized = key.toLowerCase()
-  if (/pct|percent|return|growth|margin|yield|drawdown|volatility/.test(normalized)) return 'Percentage comparison'
-  if (/price|open|close|high|low/.test(normalized)) return 'Price comparison'
-  if (/ratio|multiple|beta|sharpe|sortino|calmar|profit_factor|p[eb]_/.test(normalized)) return 'Ratio comparison'
-  if (/volume|count|trades|observations|employees/.test(normalized)) return 'Count comparison'
-  if (/days|months|years|duration|holding/.test(normalized)) return 'Duration comparison'
-  if (/revenue|income|cash|capital|assets|debt|value|cost/.test(normalized)) return 'Value comparison'
-  return null
 }
 
 function chartFromNumericRecord(
@@ -145,29 +138,14 @@ function chartFromNumericRecord(
   })
   if (entries.length < 2) return null
 
-  let selected = entries
-  let resolvedTitle = title
-  if (!kind) {
-    const groups = new Map<string, typeof entries>()
-    for (const entry of entries) {
-      const family = metricFamily(entry.key)
-      if (!family) continue
-      groups.set(family, [...(groups.get(family) ?? []), entry])
-    }
-    const best = [...groups.entries()]
-      .filter(([, group]) => group.length >= 2)
-      .sort((left, right) => right[1].length - left[1].length)[0]
-    if (!best) return null
-    resolvedTitle = best[0]
-    selected = best[1]
-  }
-
-  selected = selected.slice(0, MAX_BAR_POINTS)
+  if (!kind) return null
+  const selected = entries.slice(0, MAX_BAR_POINTS)
   return {
-    kind: kind ?? 'bar',
-    title: resolvedTitle,
-    labels: selected.map((entry) => humanize(entry.key)),
+    kind,
+    title,
+    labels: selected.map((entry) => evidenceFieldLabel(entry.key)),
     series: [{ name: 'Value', values: selected.map((entry) => entry.number) }],
+    unit: chartUnit(selected.map((entry) => entry.key)),
   }
 }
 
@@ -179,7 +157,8 @@ function chartFromArray(
   if (value.length < 2) return null
   const numbers = value.map(finiteNumber)
   if (numbers.every((number) => number !== null)) {
-    const resolvedKind = kind ?? 'line'
+    if (!kind) return null
+    const resolvedKind = kind
     const indexes = sampleIndexes(value.length, resolvedKind === 'bar' ? MAX_BAR_POINTS : MAX_LINE_POINTS)
     return {
       kind: resolvedKind,
@@ -204,9 +183,10 @@ function collectCandidates(
   path: string[],
   depth: number,
   candidates: ChartCandidate[],
+  fallbackTitle: string,
 ): void {
   if (depth > 3) return
-  const title = humanize(path.at(-1) ?? 'Evidence trend')
+  const title = path.length > 0 ? evidenceFieldLabel(path.at(-1) ?? 'Data trend') : fallbackTitle
 
   if (Array.isArray(value)) {
     const model = chartFromArray(value, kind, title)
@@ -220,17 +200,18 @@ function collectCandidates(
 
   for (const [key, item] of Object.entries(value)) {
     if (!Array.isArray(item) && !isRecord(item)) continue
-    collectCandidates(item, kind, [...path, key], depth + 1, candidates)
+    collectCandidates(item, kind, [...path, key], depth + 1, candidates, fallbackTitle)
   }
 }
 
 export function buildEvidenceChartModel(
   value: unknown,
   type?: string,
+  reference = '',
 ): EvidenceChartModel | null {
   const kind = preferredKind(type)
   if (kind === null) return null
   const candidates: ChartCandidate[] = []
-  collectCandidates(value, kind, [], 0, candidates)
+  collectCandidates(value, kind, [], 0, candidates, evidenceTitle(reference))
   return candidates.sort((left, right) => right.score - left.score)[0]?.model ?? null
 }
