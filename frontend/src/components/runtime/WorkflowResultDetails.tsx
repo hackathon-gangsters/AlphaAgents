@@ -929,33 +929,41 @@ function CampaignStageDetails({
 
 function PreflightDetails({ report }: { report: StrategyPreflightReport }) {
   return (
-    <ResultSection title="Strategy preflight">
-      <div className="space-y-3">
-        <p className="text-sm text-content-secondary">
-          {report.outcome === 'COMPLETED' ? 'Strategy review is complete.' : 'Strategy review found items that need attention.'}
-        </p>
+    <ResultSection title="Strategy review">
+      <div className="space-y-4">
         {report.repair_attempted ? <p className="text-xs text-warning">One deterministic repair was requested before discovery.</p> : null}
-        {report.families.map((family) => (
-          <article key={family.family_id} className="rounded-lg border border-border p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <h4 className="text-sm font-semibold leading-6 text-content">{familyTitle(family.frozen_family ?? undefined, 'Strategy review')}</h4>
-              <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${family.status === 'ACCEPTED' ? 'border-success-border bg-success-soft text-success' : 'border-warning-border bg-warning-soft text-warning'}`}>
-                {family.status === 'ACCEPTED' ? 'Ready for testing' : 'Needs revision'}
-              </span>
-            </div>
-            {family.family_errors.length > 0 ? <div className="mt-3"><TextList items={family.family_errors} tone="warning" /></div> : null}
-            {family.configurations.some((item) => item.errors.length > 0) ? (
-              <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                {family.configurations.filter((item) => item.errors.length > 0).map((item) => (
-                  <section key={item.parameter_set_id} className="rounded-lg border border-warning-border bg-warning-soft p-3">
-                    <p className="text-xs font-semibold text-warning">{displayVariant(item.parameter_set_id)}</p>
-                    <div className="mt-2"><TextList items={item.errors} tone="warning" /></div>
-                  </section>
-                ))}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {report.families.map((family, index) => (
+            <article key={family.family_id} className="rounded-xl border border-border bg-surface p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-content-muted">Strategy candidate {index + 1}</p>
+                  <h4 className="mt-1 text-sm font-semibold leading-6 text-content">{familyTitle(family.frozen_family ?? undefined, 'Strategy review')}</h4>
+                </div>
+                <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${family.status === 'ACCEPTED' ? 'border-success-border bg-success-soft text-success' : 'border-warning-border bg-warning-soft text-warning'}`}>
+                  {family.status === 'ACCEPTED' ? 'Cleared for testing' : 'Needs revision'}
+                </span>
               </div>
-            ) : null}
-          </article>
-        ))}
+              {family.frozen_family?.rationale ? (
+                <div className="mt-4 border-t border-border pt-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-content-muted">Why this candidate</p>
+                  <p className="mt-1 text-sm leading-6 text-content-secondary">{family.frozen_family.rationale}</p>
+                </div>
+              ) : null}
+              {family.family_errors.length > 0 ? <div className="mt-3"><TextList items={family.family_errors} tone="warning" /></div> : null}
+              {family.configurations.some((item) => item.errors.length > 0) ? (
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  {family.configurations.filter((item) => item.errors.length > 0).map((item) => (
+                    <section key={item.parameter_set_id} className="rounded-lg border border-warning-border bg-warning-soft p-3">
+                      <p className="text-xs font-semibold text-warning">{displayVariant(item.parameter_set_id)}</p>
+                      <div className="mt-2"><TextList items={item.errors} tone="warning" /></div>
+                    </section>
+                  ))}
+                </div>
+              ) : null}
+            </article>
+          ))}
+        </div>
       </div>
     </ResultSection>
   )
