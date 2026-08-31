@@ -104,6 +104,15 @@ async def test_execute_job_reraises_retryable_agent_failure(monkeypatch):
     assert events[0][1].name == "durable_retry"
 
 
+def test_provider_bad_request_is_not_a_durable_retry():
+    error = RuntimeError(
+        "sandbox exited 1: AgentInvocationError: AntigravityConnectionError: "
+        "request failed (code 400): thinking_level is not supported"
+    )
+
+    assert fx._is_retryable_agent_failure(error) is False
+
+
 async def test_execute_job_records_exhausted_retryable_agent_failure(monkeypatch):
     events = []
 

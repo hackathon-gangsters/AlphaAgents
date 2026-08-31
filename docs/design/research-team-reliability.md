@@ -126,9 +126,10 @@ followed by two verdict attempts. The two finalists run sequentially. For the
 OpenAI-compatible backend, a single model request has a 60-second timeout and
 SDK retries of its own. The allowed stage path can therefore exceed the global
 container deadline before data acquisition and deterministic execution are
-included. The Strategy Researcher now has a 180-second per-invocation timeout
-and uses low reasoning effort on the Antigravity Vertex path. Other direct
-Antigravity roles still have no explicit per-call timeout in this adapter.
+included. The Thesis and Strategy Researchers now have 180-second
+per-invocation timeouts and use low reasoning effort on the Antigravity Vertex
+path. Other direct Antigravity roles still have no explicit per-call timeout in
+this adapter.
 
 **Code context:**
 

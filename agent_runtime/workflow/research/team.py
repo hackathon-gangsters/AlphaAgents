@@ -53,6 +53,7 @@ async def run_thesis_researcher(
     config = build_direct_agent_config(
         THESIS_RESEARCHER_INSTRUCTIONS,
         response_model=ThesisResearchResult,
+        reasoning_effort=ReasoningEffort.LOW,
     )
     prompt = (
         "Return one ThesisResearchResult JSON object.\n\n"
@@ -70,6 +71,7 @@ async def run_thesis_researcher(
         prompt=prompt,
         response_model=ThesisResearchResult,
         response_validator=validate_response,
+        timeout_seconds=DIRECT_AGENT_TIMEOUT_SECONDS,
     )
 
 

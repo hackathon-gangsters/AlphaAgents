@@ -32,8 +32,6 @@ store = backend.store
 
 _DURABLE_RETRY_COUNT = 2
 _RETRYABLE_AGENT_FAILURE_MARKERS = (
-    "AgentInvocationError",
-    "AntigravityConnectionError",
     "APIConnectionError",
     "ChunkedEncodingError",
     "ConnectionResetError",

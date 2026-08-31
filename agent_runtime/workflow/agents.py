@@ -35,7 +35,7 @@ class AgentResponseValidationError(ValueError):
 
 
 class AgentInvocationError(RuntimeError):
-    """Raised when an agent invocation exhausts its transient retry budget."""
+    """Raised when an agent invocation fails before producing a response."""
 
     def __init__(self, attempts: int, errors: str) -> None:
         super().__init__(
@@ -141,7 +141,6 @@ async def run_agent_with_response_model(
 
     attempt_prompt = prompt
     last_error = ""
-    last_failure_kind = "response"
     raw_response = ""
     for attempt in range(max_repairs + 1):
         try:
@@ -150,23 +149,18 @@ async def run_agent_with_response_model(
         except AgentConfigurationError:
             raise
         except Exception as exc:  # noqa: BLE001 - an agent invocation boundary.
-            last_error = f"{type(exc).__name__}: {exc}"
-            last_failure_kind = "invocation"
-            if attempt == max_repairs:
-                break
-            attempt_prompt = (
-                f"{prompt}\n\nThe previous attempt failed before producing a "
-                "valid response. Return a complete JSON object only that conforms "
-                f"to the requested schema. Failure:\n{last_error}"
-            )
-            continue
+            # ``max_repairs`` belongs only to invalid typed responses. Provider
+            # and transport retries are owned by the backend/durable runtime;
+            # repeating them here multiplied one cloud failure across layers.
+            raise AgentInvocationError(
+                attempt + 1, f"{type(exc).__name__}: {exc}"
+            ) from exc
 
         try:
             parsed = parse_agent_response(raw_response, response_model)
             return response_validator(parsed) if response_validator else parsed
         except (ValidationError, ValueError) as exc:
             last_error = str(exc)
-            last_failure_kind = "response"
             if attempt == max_repairs:
                 break
             attempt_prompt = (
@@ -175,6 +169,4 @@ async def run_agent_with_response_model(
                 f"to the requested schema. Validation errors:\n{last_error}"
             )
 
-    if last_failure_kind == "invocation":
-        raise AgentInvocationError(max_repairs + 1, last_error)
     raise AgentResponseValidationError(max_repairs + 1, last_error)

@@ -96,8 +96,8 @@ def test_build_config_custom_skills_paths():
 def test_vertex_direct_config_applies_bounded_reasoning_effort(monkeypatch):
     monkeypatch.setattr(ab.config, "USE_VERTEX", True)
     monkeypatch.setattr(ab.config, "GCP_PROJECT", "test-project")
-    monkeypatch.setattr(ab.config, "GCP_LOCATION", "us-central1")
-    monkeypatch.setattr(ab.config, "VERTEX_MODEL", "gemini-2.5-flash")
+    monkeypatch.setattr(ab.config, "GCP_LOCATION", "global")
+    monkeypatch.setattr(ab.config, "VERTEX_MODEL", "gemini-3.6-flash")
 
     spec = build_direct_agent_config(
         "return a strategy",
@@ -108,7 +108,8 @@ def test_vertex_direct_config_applies_bounded_reasoning_effort(monkeypatch):
     text_model = next(
         model for model in cfg.models if types.ModelType.TEXT in model.types
     )
-    assert text_model.name == "gemini-2.5-flash"
+    assert text_model.name == "gemini-3.6-flash"
+    assert text_model.endpoint.location == "global"
     assert text_model.endpoint.options.thinking_level is types.ThinkingLevel.LOW
 
 
@@ -476,7 +477,9 @@ async def test_agent_configuration_errors_do_not_consume_response_repairs(monkey
     assert calls == 1
 
 
-async def test_agent_invocation_errors_keep_their_own_retry_budget(monkeypatch):
+async def test_agent_invocation_errors_are_not_repeated_as_response_repairs(
+    monkeypatch,
+):
     calls = 0
 
     async def _fake_run_agent(config, prompt):
@@ -494,9 +497,9 @@ async def test_agent_invocation_errors_keep_their_own_retry_budget(monkeypatch):
             InvestigatorReport,
         )
 
-    assert exc.value.attempts == 2
+    assert exc.value.attempts == 1
     assert "TimeoutError" in exc.value.errors
-    assert calls == 2
+    assert calls == 1
 
 
 def test_capability_tools_cover_all_capabilities():

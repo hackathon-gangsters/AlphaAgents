@@ -29,8 +29,10 @@ ENV_GCP_PROJECT = "GOOGLE_CLOUD_PROJECT"
 ENV_GCP_LOCATION = "GOOGLE_CLOUD_LOCATION"
 ENV_GOOGLE_APP_CREDS = "GOOGLE_APPLICATION_CREDENTIALS"
 ENV_VERTEX_MODEL = "VERTEX_MODEL"
-DEFAULT_GCP_LOCATION = "us-central1"
-DEFAULT_VERTEX_MODEL = "gemini-2.5-flash"
+# Gemini 3.6 Flash is served from global or multi-region endpoints, not a
+# single region such as us-central1.
+DEFAULT_GCP_LOCATION = "global"
+DEFAULT_VERTEX_MODEL = "gemini-3.6-flash"
 # Fixed path the host service-account key is bind-mounted to inside each sandbox
 # container (the host path in GOOGLE_APPLICATION_CREDENTIALS rarely matches a
 # valid path within the container, so we normalize it to this location).

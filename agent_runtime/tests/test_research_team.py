@@ -183,8 +183,30 @@ async def test_thesis_researcher_uses_a_direct_tool_free_typed_agent(monkeypatch
     config = captured["config"]
     assert config.custom_tools == ()
     assert config.response_model is ThesisResearchResult
+    assert config.reasoning_effort is ReasoningEffort.LOW
     assert captured["response_model"] is ThesisResearchResult
     assert "Validated research input" in captured["prompt"]
+
+
+async def test_thesis_researcher_has_a_stage_deadline(monkeypatch):
+    async def never_finishes(*args, **kwargs):
+        del args, kwargs
+        await asyncio.Event().wait()
+
+    stages: list[str] = []
+
+    async def capture_stage(stage, status):
+        del stage
+        stages.append(status)
+
+    monkeypatch.setattr(research_team, "run_agent_with_response_model", never_finishes)
+    monkeypatch.setattr(research_team, "_emit_research_stage", capture_stage)
+    monkeypatch.setattr(research_team, "DIRECT_AGENT_TIMEOUT_SECONDS", 0.01)
+
+    with pytest.raises(TimeoutError):
+        await research_team.run_thesis_researcher(_research_input())
+
+    assert stages == ["started", "failed"]
 
 
 async def test_thesis_researcher_repairs_json_and_rejects_unknown_evidence(monkeypatch):
