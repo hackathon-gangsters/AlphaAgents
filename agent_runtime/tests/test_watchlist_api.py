@@ -1,0 +1,84 @@
+"""Tests for the watchlist API (GET/POST/DELETE /watchlist).
+
+Uses FastAPI's TestClient with a fake Redis bound to ``deps.trace_redis`` and a
+stubbed ``get_market_snapshot`` so no network/Yahoo call is made.
+"""
+
+from __future__ import annotations
+
+import fakeredis
+from fastapi.testclient import TestClient
+
+import agent_runtime.api.watchlist.routes as watchlist_routes
+from agent_runtime.api import deps
+from agent_runtime.api.app import app
+
+client = TestClient(app)
+
+
+def _stub_snapshot(
+    monkeypatch, close: float | None = 100.0, status: str = "ok"
+) -> None:
+    def fake_snapshot(symbol: str) -> dict:
+        if status != "ok":
+            return {"status": "error", "error": {"code": "market_data_unavailable"}}
+        return {"status": "ok", "symbol": symbol, "snapshot": {"close": close}}
+
+    monkeypatch.setattr(watchlist_routes, "get_market_snapshot", fake_snapshot)
+
+
+def test_add_lists_and_seeds_reference_price(monkeypatch):
+    monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
+    _stub_snapshot(monkeypatch, close=187.5)
+
+    post = client.post("/watchlist", json={"symbol": "aapl", "threshold_pct": 5})
+    assert post.status_code == 201
+    body = post.json()
+    assert body["symbol"] == "AAPL"  # normalised upper-case
+    assert body["threshold_pct"] == 5
+    assert body["reference_price"] == 187.5
+    assert body["last_close"] == 187.5
+
+    listed = client.get("/watchlist")
+    assert listed.status_code == 200
+    assert [e["symbol"] for e in listed.json()] == ["AAPL"]
+
+
+def test_add_defaults_threshold_to_3pct(monkeypatch):
+    monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
+    _stub_snapshot(monkeypatch)
+
+    post = client.post("/watchlist", json={"symbol": "NVDA"})  # no threshold_pct
+    assert post.status_code == 201
+    assert post.json()["threshold_pct"] == 3.0
+
+
+def test_add_without_snapshot_leaves_reference_none(monkeypatch):
+    monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
+    _stub_snapshot(monkeypatch, status="error")
+
+    post = client.post("/watchlist", json={"symbol": "MSFT", "threshold_pct": 3})
+    assert post.status_code == 201
+    assert post.json()["reference_price"] is None
+
+
+def test_add_rejects_non_positive_threshold(monkeypatch):
+    monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
+    _stub_snapshot(monkeypatch)
+
+    resp = client.post("/watchlist", json={"symbol": "AAPL", "threshold_pct": 0})
+    assert resp.status_code == 422
+
+
+def test_delete_roundtrip(monkeypatch):
+    monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
+    _stub_snapshot(monkeypatch)
+
+    client.post("/watchlist", json={"symbol": "TSLA", "threshold_pct": 8})
+    assert client.delete("/watchlist/tsla").status_code == 204
+    assert client.get("/watchlist").json() == []
+
+
+def test_delete_unknown_returns_404(monkeypatch):
+    monkeypatch.setattr(deps, "trace_redis", fakeredis.FakeAsyncRedis())
+    assert client.delete("/watchlist/NOPE").status_code == 404

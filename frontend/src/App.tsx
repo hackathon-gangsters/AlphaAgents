@@ -1,6 +1,7 @@
 import { Link, Route, Routes, useLocation } from 'react-router-dom'
 
 import { RuntimeWorkspace } from '@/components/runtime/RuntimeWorkspace'
+import { TickerDetail } from '@/components/runtime/TickerDetail'
 import { AdminChat } from '@/pages/admin/AdminChat'
 import { AdminJobDetail } from '@/pages/admin/AdminJobDetail'
 import { AdminJobs } from '@/pages/admin/AdminJobs'
@@ -12,6 +13,7 @@ function App() {
     <>
       <Routes>
         <Route path="/" element={<RuntimeWorkspace />} />
+        <Route path="/tickers/:symbol" element={<TickerDetail />} />
         <Route path="/runs/:id" element={<RuntimeWorkspace />} />
         <Route path="/admin" element={<AdminJobs />} />
         <Route path="/admin/chat" element={<AdminChat />} />
