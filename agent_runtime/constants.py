@@ -12,10 +12,13 @@ ENV_RUNTIME_BACKEND = "RUNTIME_BACKEND"
 ENV_AGENT_BACKEND = "AGENT_BACKEND"
 ENV_REDIS_URL = "REDIS_URL"
 ENV_SKILLS_DIR = "RUNTIME_SKILLS_DIR"
+ENV_SYMBOLS_CSV = "SYMBOLS_CSV"
 
 # --- Default values ---
 DEFAULT_REDIS_URL = "redis://localhost:6379/0"
 DEFAULT_SKILLS_DIR = "/app/skills"
+# Symbol universe CSV (symbol,name,sector,industry); mounted into the container.
+DEFAULT_SYMBOLS_CSV = "/app/metadata/symbols.csv"
 
 # --- Vertex AI backend for the Google Antigravity SDK ---
 # When GOOGLE_GENAI_USE_VERTEXAI is truthy, the SDK routes model calls through

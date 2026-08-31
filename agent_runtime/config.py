@@ -19,6 +19,7 @@ from agent_runtime.constants import (
     DEFAULT_SANDBOX_CONCURRENCY,
     DEFAULT_SANDBOX_TIMEOUT_SECONDS,
     DEFAULT_SKILLS_DIR,
+    DEFAULT_SYMBOLS_CSV,
     DEFAULT_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
     DEFAULT_VERTEX_MODEL,
     DEFAULT_WORKFLOW_IMAGE,
@@ -36,6 +37,7 @@ from agent_runtime.constants import (
     ENV_SANDBOX_CONCURRENCY,
     ENV_SANDBOX_TIMEOUT,
     ENV_SKILLS_DIR,
+    ENV_SYMBOLS_CSV,
     ENV_TRACE_COLLECTOR_URL,
     ENV_USE_VERTEX,
     ENV_VALIDATION_ACQUISITION_MAX_ATTEMPTS,
@@ -101,6 +103,9 @@ TRACE_COLLECTOR_URL: str = os.getenv(ENV_TRACE_COLLECTOR_URL, "")
 
 # Skills folder — bind-mounted into runtime containers at /app/skills.
 SKILLS_DIR: str = os.getenv(ENV_SKILLS_DIR, DEFAULT_SKILLS_DIR)
+
+# Symbol universe CSV — bind-mounted into runtime containers at /app/metadata.
+SYMBOLS_CSV: str = os.getenv(ENV_SYMBOLS_CSV, DEFAULT_SYMBOLS_CSV)
 
 # --- Vertex AI backend for the Google Antigravity SDK ---
 USE_VERTEX: bool = os.getenv(ENV_USE_VERTEX, "").lower() in ("1", "true", "yes")

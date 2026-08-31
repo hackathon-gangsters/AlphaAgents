@@ -78,6 +78,8 @@ services:
     env_file: .env
     volumes:
       - ./skills:/app/skills:ro
+      # Symbol universe CSV for /symbols search-as-you-type.
+      - ./metadata:/app/metadata:ro
       # Vertex AI credentials.
       - ${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:ro
     ports:
