@@ -86,6 +86,11 @@ unchanged.
 The Antigravity adapter also retries one prematurely terminated response stream
 (`ChunkedEncodingError`) with a one-second exponential-backoff start. Persistent
 stream failures still reach the existing bounded agent-invocation retry path.
+If a provider/transport failure exhausts that local budget, the runtime marks
+the job as still running, emits a retry diagnostic, and re-raises it to
+Inngest. Inngest then starts a fresh sandbox up to two times; only the last
+exhausted durable attempt is recorded as failed. Each durable retry reruns the
+campaign from its input because stage checkpoints are not implemented yet.
 
 See the [Research Team implementation guide](design/research-team.md) for the
 full lifecycle, invariants, outcomes, code map, and tests.

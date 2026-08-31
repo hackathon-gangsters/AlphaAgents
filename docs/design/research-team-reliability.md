@@ -29,7 +29,7 @@ A reliable campaign should satisfy all of these properties:
 | ID | Priority | Finding | Primary failure mode |
 | --- | --- | --- | --- |
 | `RT-R01` | P0 | The campaign has no durable stage checkpoints | A late failure erases all in-container progress |
-| `RT-R02` | P0 | Normal workflow failures bypass Inngest retries | A transient sandbox failure becomes terminal |
+| `RT-R02` | P0 | Durable retries restart the full workflow | A transient failure repeats completed in-container work |
 | `RT-R03` | P0 | The global timeout is smaller than the allowed retry path | A valid long campaign is force-killed |
 | `RT-R04` | P1 | Strategy workers use `fork` in a multithreaded process | Intermittent deadlock or false execution failure |
 | `RT-R05` | P1 | Submission and job-state transitions are not atomic or leased | Orphaned, duplicated, or last-write-wins execution |
@@ -81,16 +81,18 @@ finalists while another is retrying or terminally failed.
 the last persisted artifact without rerunning completed model calls, market-data
 experiments, or finalist validations.
 
-### RT-R02 — Inngest retries do not cover normal workflow failures
+### RT-R02 — Durable retries do not resume completed workflow stages
 
 **Failure scenario:** the sandbox fails because of a transient provider error,
 container startup problem, agent invocation error, or timeout.
 
-**Current behavior:** the Inngest function declares two retries, but
-`execute_job()` catches ordinary sandbox exceptions, records `FAILED`, and
-returns normally. Inngest therefore sees a successfully completed step and does
-not apply its configured retry policy. Only failures outside that catch path,
-such as some store failures, can reach Inngest as failed execution.
+**Current behavior:** the Inngest function declares two retries. Transient
+agent/provider failures (including `AgentInvocationError` and
+`ChunkedEncodingError`) are recorded as a diagnostic and re-raised while retry
+budget remains, so Inngest launches a fresh sandbox. Deterministic failures are
+recorded as terminal immediately, and the final exhausted transient attempt is
+also terminal. Each retry starts the full workflow again, so it cannot retain
+completed in-container stages.
 
 **Code context:**
 
@@ -98,17 +100,18 @@ such as some store failures, can reach Inngest as failed execution.
   [`run_agent_workflow`](../../agent_runtime/inngest_function/agent_workflow.py#L35-L44).
 - The exception-to-normal-return conversion is in
   [`execute_job()`](../../agent_runtime/inngest_function/agent_workflow.py#L47-L78).
-- [`test_execute_job_sandbox_error()`](../../agent_runtime/tests/test_runtime_functions.py#L62-L73)
-  asserts the failed record but does not assert an outer retry.
+- [`test_execute_job_reraises_retryable_agent_failure()`](../../agent_runtime/tests/test_runtime_functions.py)
+  covers transient error propagation, and
+  [`test_execute_job_records_exhausted_retryable_agent_failure()`](../../agent_runtime/tests/test_runtime_functions.py)
+  covers the terminal budget boundary.
 
-**Required direction:** classify exceptions as retryable or terminal. Persist an
-attempt record, then re-raise retryable failures so the durable executor owns the
-retry. Terminal contract or scientific failures should be stored without retry.
-Make repeated execution idempotent before enabling this behavior.
+**Remaining direction:** persist durable attempt metadata and immutable stage
+checkpoints so a retry resumes at the failed boundary instead of repeating prior
+model calls, market-data acquisition, and validation work.
 
-**Done when:** a fault-injection test proves that a transient sandbox failure is
-retried, a deterministic invalid request is not retried, and both paths preserve
-consistent job state and attempt history.
+**Done when:** a fault-injection test proves that a transient sandbox failure
+resumes from the last persisted stage while a deterministic invalid request does
+not retry.
 
 ### RT-R03 — Global timeout and stage retry budgets conflict
 

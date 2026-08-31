@@ -30,20 +30,33 @@ logger = logging.getLogger(__name__)
 
 store = backend.store
 
+_DURABLE_RETRY_COUNT = 2
+_RETRYABLE_AGENT_FAILURE_MARKERS = (
+    "AgentInvocationError",
+    "AntigravityConnectionError",
+    "APIConnectionError",
+    "ChunkedEncodingError",
+    "ConnectionResetError",
+    "RemoteProtocolError",
+    "Response ended prematurely",
+)
+
 
 @inngest_client.create_function(
     fn_id="run-agent-workflow",
     trigger=inngest.TriggerEvent(event=EVENT_JOB_SUBMITTED),
-    retries=2,
+    retries=_DURABLE_RETRY_COUNT,
     concurrency=[inngest.Concurrency(limit=SANDBOX_CONCURRENCY)],
 )
 async def run_agent_workflow(ctx: inngest.Context) -> dict:
     """Durably execute one submitted job."""
     job_id = ctx.event.data["job_id"]
-    return await ctx.step.run("execute-workflow", execute_job, job_id, ctx.run_id)
+    return await ctx.step.run(
+        "execute-workflow", execute_job, job_id, ctx.run_id, ctx.attempt
+    )
 
 
-async def execute_job(job_id: str, run_id: str = "") -> dict:
+async def execute_job(job_id: str, run_id: str = "", durable_attempt: int = 0) -> dict:
     """Load record → run workflow in a per-job sandbox → persist result.
 
     Async function; each blocking call is offloaded to a thread so the event
@@ -54,6 +67,7 @@ async def execute_job(job_id: str, run_id: str = "") -> dict:
         return {"job_id": job_id, "status": "missing"}
 
     record.status = JobStatus.RUNNING
+    record.error = None
     await store.save(record)
 
     try:
@@ -62,8 +76,12 @@ async def execute_job(job_id: str, run_id: str = "") -> dict:
             run_in_sandbox, record.spec, skills, worker_secrets(), job_id, run_id
         )
         record.status = JobStatus.SUCCEEDED
-    except Exception as exc:  # noqa: BLE001 - record any failure on the job
+    except Exception as exc:  # noqa: BLE001 - classify the sandbox boundary.
         record.error = f"{type(exc).__name__}: {exc}"
+        if _is_retryable_agent_failure(exc) and durable_attempt < _DURABLE_RETRY_COUNT:
+            await store.save(record)
+            await _emit_retry_diagnostic(job_id, durable_attempt, record.error)
+            raise
         record.status = JobStatus.FAILED
 
     await store.save(record)
@@ -75,6 +93,36 @@ async def execute_job(job_id: str, run_id: str = "") -> dict:
         logger.warning("failed to emit 'done' trace event for job %s: %s", job_id, exc)
 
     return {"job_id": job_id, "status": record.status.value}
+
+
+def _is_retryable_agent_failure(exc: Exception) -> bool:
+    """Recognize transient provider failures preserved by the sandbox boundary."""
+    detail = f"{type(exc).__name__}: {exc}"
+    return any(marker in detail for marker in _RETRYABLE_AGENT_FAILURE_MARKERS)
+
+
+async def _emit_retry_diagnostic(
+    job_id: str, durable_attempt: int, error: str
+) -> None:
+    """Record a recoverable failure without closing the job's trace stream."""
+    try:
+        await deps.trace_store().append_event(
+            job_id,
+            TraceEvent(
+                kind="diagnostic",
+                actor="runtime",
+                name="durable_retry",
+                text=(
+                    "Transient agent/provider failure on durable attempt "
+                    f"{durable_attempt + 1}/{_DURABLE_RETRY_COUNT + 1}; "
+                    f"Inngest will retry: {error}"
+                ),
+            ),
+        )
+    except Exception as trace_exc:  # noqa: BLE001 - retry must still proceed.
+        logger.warning(
+            "failed to emit retry diagnostic for job %s: %s", job_id, trace_exc
+        )
 
 
 functions = [run_agent_workflow]

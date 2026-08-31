@@ -6,6 +6,8 @@ is covered by ``test_runtime_sandbox_runner.py``.
 
 from __future__ import annotations
 
+import pytest
+
 from agent_runtime.inngest_function import agent_workflow as fx
 from agent_runtime.models import (
     AnalystTextResult,
@@ -71,6 +73,60 @@ async def test_execute_job_sandbox_error(monkeypatch):
     saved = await fx.store.get(rec.job_id)
     assert saved.status is JobStatus.FAILED
     assert "kaboom" in saved.error
+
+
+async def test_execute_job_reraises_retryable_agent_failure(monkeypatch):
+    events = []
+
+    def transient_failure(*args, **kwargs):
+        del args, kwargs
+        raise RuntimeError(
+            "sandbox exited 1: AgentInvocationError: ChunkedEncodingError: "
+            "Response ended prematurely"
+        )
+
+    class _TraceStore:
+        async def append_event(self, job_id, event):
+            events.append((job_id, event))
+
+    monkeypatch.setattr(fx, "run_in_sandbox", transient_failure)
+    monkeypatch.setattr(fx.deps, "trace_store", _TraceStore)
+    rec = await _new_job()
+
+    with pytest.raises(RuntimeError, match="ChunkedEncodingError"):
+        await fx.execute_job(rec.job_id, durable_attempt=0)
+
+    saved = await fx.store.get(rec.job_id)
+    assert saved.status is JobStatus.RUNNING
+    assert "AgentInvocationError" in (saved.error or "")
+    assert len(events) == 1
+    assert events[0][1].kind == "diagnostic"
+    assert events[0][1].name == "durable_retry"
+
+
+async def test_execute_job_records_exhausted_retryable_agent_failure(monkeypatch):
+    events = []
+
+    def transient_failure(*args, **kwargs):
+        del args, kwargs
+        raise RuntimeError("sandbox exited 1: ChunkedEncodingError")
+
+    class _TraceStore:
+        async def append_event(self, job_id, event):
+            events.append((job_id, event))
+
+    monkeypatch.setattr(fx, "run_in_sandbox", transient_failure)
+    monkeypatch.setattr(fx.deps, "trace_store", _TraceStore)
+    rec = await _new_job()
+
+    result = await fx.execute_job(
+        rec.job_id, durable_attempt=fx._DURABLE_RETRY_COUNT
+    )
+
+    saved = await fx.store.get(rec.job_id)
+    assert result == {"job_id": rec.job_id, "status": "failed"}
+    assert saved.status is JobStatus.FAILED
+    assert [event.kind for _, event in events] == ["done"]
 
 
 async def test_execute_validation_job_persists_complete_api_payload(monkeypatch):
