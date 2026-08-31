@@ -154,27 +154,31 @@ jobs:
 
       - name: Pull + restart runtime stack on the VM
         run: |
-          gcloud compute ssh "${VM_NAME}" \
-            --project="${GCP_PROJECT}" --zone="${VM_ZONE}" --tunnel-through-iap \
-            --command "bash -s" <<EOF
-          set -e
+          SCRIPT=$(cat <<'REMOTE'
+          set -euo pipefail
           cd /opt/alphaagent
-          ACCESS_TOKEN=\$(curl -s -H 'Metadata-Flavor: Google' 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token' | python3 -c 'import sys, json; print(json.load(sys.stdin)["access_token"])')
-          echo "\$ACCESS_TOKEN" | sudo docker login -u oauth2accesstoken --password-stdin "https://${GCP_REGION}-docker.pkg.dev"
-          sudo docker compose -f docker-compose.runtime.yml pull
-          sudo docker pull "${REGISTRY}/workflow:latest"
-          sudo docker compose -f docker-compose.runtime.yml up -d --force-recreate --remove-orphans
+          ACCESS_TOKEN=$(curl -s -H 'Metadata-Flavor: Google' 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token' | python3 -c 'import sys, json; print(json.load(sys.stdin)["access_token"])')
+          echo "$ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://__REGION__-docker.pkg.dev"
+          docker compose -f docker-compose.runtime.yml pull
+          docker pull "__REGISTRY__/workflow:latest"
+          docker compose -f docker-compose.runtime.yml up -d --force-recreate --remove-orphans
 
           # Fail loudly if runtime-api did not actually move onto the freshly
           # pulled image (guards against a silent no-op / stale deploy).
-          RUNTIME_IMG=\$(sudo docker compose -f docker-compose.runtime.yml config --images runtime-api | head -n1)
-          PULLED_ID=\$(sudo docker image inspect --format '{{.Id}}' "\$RUNTIME_IMG")
-          RUNNING_ID=\$(sudo docker inspect --format '{{.Image}}' "\$(sudo docker compose -f docker-compose.runtime.yml ps -q runtime-api)")
-          if [ "\$PULLED_ID" != "\$RUNNING_ID" ]; then
-            echo "ERROR: runtime-api is not running the freshly pulled image (\$RUNNING_ID != \$PULLED_ID)"
+          RUNTIME_IMG=$(docker compose -f docker-compose.runtime.yml config --images runtime-api | head -n1)
+          PULLED_ID=$(docker image inspect --format '{{.Id}}' "$RUNTIME_IMG")
+          RUNNING_ID=$(docker inspect --format '{{.Image}}' "$(docker compose -f docker-compose.runtime.yml ps -q runtime-api)")
+          if [ "$PULLED_ID" != "$RUNNING_ID" ]; then
+            echo "ERROR: runtime-api is not running the freshly pulled image ($RUNNING_ID != $PULLED_ID)"
             exit 1
           fi
-          echo "OK: runtime-api running \$RUNTIME_IMG"
-
-          sudo docker image prune -f
-          EOF
+          echo "OK: runtime-api running $RUNTIME_IMG"
+          docker image prune -f
+          REMOTE
+          )
+          SCRIPT=${SCRIPT//__REGION__/${GCP_REGION}}
+          SCRIPT=${SCRIPT//__REGISTRY__/${REGISTRY}}
+          ENC=$(printf '%s' "$SCRIPT" | base64 -w0)
+          gcloud compute ssh "${VM_NAME}" \
+            --project="${GCP_PROJECT}" --zone="${VM_ZONE}" --tunnel-through-iap --quiet \
+            --command "echo ${ENC} | base64 -d | sudo bash"
