@@ -60,11 +60,52 @@ async def run_agent(config: DirectAgentSpec, prompt: str) -> str:
     return await get_backend().run_direct(config, prompt)
 
 
+def _extract_json_object(text: str) -> str:
+    """Return the first balanced ``{...}`` object in text.
+
+    Tolerates prose around the JSON (e.g. a trailing model note) by scanning
+    brace depth while skipping over string contents.
+    """
+    start = text.find("{")
+    if start == -1:
+        return text
+    depth = 0
+    in_string = False
+    escape = False
+    for i in range(start, len(text)):
+        ch = text[i]
+        if in_string:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start : i + 1]
+    return text[start:]
+
+
 def parse_agent_response(
     raw_response: str, response_model: type[ResponseModelT]
 ) -> ResponseModelT:
-    """Parse one captured final response as a Pydantic model."""
-    return response_model.model_validate_json(raw_response)
+    """Parse one captured final response as a Pydantic model.
+
+    Falls back to the first balanced ``{...}`` substring when the raw response
+    has extra text around the JSON object (e.g. a trailing model note),
+    instead of hard-failing the whole attempt over harmless prose.
+    """
+    try:
+        return response_model.model_validate_json(raw_response)
+    except ValidationError:
+        return response_model.model_validate_json(_extract_json_object(raw_response))
 
 
 async def run_agent_with_response_model(

@@ -15,6 +15,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+
 from agent_runtime.workflow.analyst.utils.news_tools import crypto_base
 
 logger = logging.getLogger(__name__)
@@ -22,6 +24,40 @@ logger = logging.getLogger(__name__)
 
 _STOCKTWITS_API = "https://api.stocktwits.com/api/2/streams/symbol/{ticker}.json"
 _USER_AGENT = "alphaagents/0.1 (+https://github.com/hackathon-gangsters/AlphaAgents)"
+REDDIT_LOOKBACK_DAYS = 120  # ~4 months
+_FINANCE_LEXICON_EXTENSIONS: dict[str, float] = {
+    # bullish
+    "moon": 2.5, "mooning": 2.8, "rocket": 3.0, "rocketing": 3.0,
+    "tendies": 2.0, "bullish": 2.5, "breakout": 1.5, "squeeze": 1.3,
+    "printing": 1.5, "crushed": 2.0, "undervalued": 1.5, "gem": 1.0,
+    # bearish
+    "bagholder": -2.5, "bagholding": -2.5, "bearish": -2.5,
+    "dump": -2.0, "dumping": -2.0, "rugpull": -3.0, "crashing": -2.5,
+    "tanking": -2.0, "overvalued": -1.5, "delisted": -3.0,
+    "bankruptcy": -3.5, "trash": -2.0, "garbage": -2.0, "scam": -3.0,
+}
+
+_reddit_vader = SentimentIntensityAnalyzer()
+_reddit_vader.lexicon.update(_FINANCE_LEXICON_EXTENSIONS)
+
+_REDDIT_BULLISH_THRESHOLD = 0.05
+_REDDIT_BEARISH_THRESHOLD = -0.05
+
+
+def _reddit_post_polarity(post: dict) -> float:
+    """VADER compound sentiment (-1..1) for a Reddit post's title + body."""
+    text = f"{post.get('title') or ''} {post.get('selftext') or ''}".strip()
+    if not text:
+        return 0.0
+    return _reddit_vader.polarity_scores(text)["compound"]
+
+
+def _reddit_post_label(compound: float) -> str:
+    if compound >= _REDDIT_BULLISH_THRESHOLD:
+        return "Bullish"
+    if compound <= _REDDIT_BEARISH_THRESHOLD:
+        return "Bearish"
+    return "Neutral"
 
 
 def _stocktwits_symbol(ticker: str) -> str:
@@ -46,7 +82,7 @@ def _fetch_stocktwits_raw(
             data = json.loads(resp.read())
     except (OSError, http.client.HTTPException, json.JSONDecodeError) as exc:
         logger.warning("StockTwits fetch failed for %s: %s", ticker, exc)
-        return [], f"<stocktwits unavailable: {type(exc).__name__}>"
+        return [], "<stocktwits unavailable>"
 
     messages = data.get("messages", []) if isinstance(data, dict) else []
     return messages[:limit], None
@@ -162,12 +198,73 @@ def _compute_stocktwits_metrics(messages: list[dict]) -> dict:
     }
 
 
+def _compute_reddit_metrics(posts: list[dict]) -> dict:
+    """Compute VADER-based polarity / disagreement / trend from Reddit post text.
+
+    Reddit posts carry no built-in bullish/bearish tag (unlike StockTwits), so
+    this labels each post via ``_reddit_post_label`` and aggregates the same
+    way ``_compute_stocktwits_metrics`` does.
+    """
+    if not posts:
+        return {
+            "post_count": 0,
+            "bullish": 0,
+            "bearish": 0,
+            "neutral": 0,
+            "polarity": None,
+            "disagreement": None,
+            "sentiment_trend": None,
+        }
+
+    labels = [_reddit_post_label(_reddit_post_polarity(p)) for p in posts]
+    bullish = labels.count("Bullish")
+    bearish = labels.count("Bearish")
+    neutral = labels.count("Neutral")
+    total = len(posts)
+
+    polarity = (bullish - bearish) / total
+    disagreement = 1 - abs(bullish - bearish) / total
+
+    def _polarity_of(subset: list[str]) -> float | None:
+        b = subset.count("Bullish")
+        br = subset.count("Bearish")
+        return (b - br) / len(subset) if subset else None
+
+    midpoint = total // 2
+    if midpoint == 0:
+        sentiment_trend = "insufficient"
+    else:
+        older_p = _polarity_of(labels[:midpoint])
+        newer_p = _polarity_of(labels[midpoint:])
+        if older_p is None or newer_p is None:
+            sentiment_trend = "insufficient"
+        else:
+            delta = newer_p - older_p
+            if delta > 0.1:
+                sentiment_trend = "improving"
+            elif delta < -0.1:
+                sentiment_trend = "deteriorating"
+            else:
+                sentiment_trend = "flat"
+
+    return {
+        "post_count": total,
+        "bullish": bullish,
+        "bearish": bearish,
+        "neutral": neutral,
+        "polarity": round(polarity, 4),
+        "disagreement": round(disagreement, 4),
+        "sentiment_trend": sentiment_trend,
+    }
+
+
 def get_sentiment_metrics(
     ticker: str,
     stocktwits_limit: int = 30,
     reddit_limit_per_sub: int = 5,
     timeout: float = 10.0,
     inter_request_delay: float = 1.0,
+    reddit_look_back_days: int = REDDIT_LOOKBACK_DAYS,
 ) -> dict:
     """Pull StockTwits + Reddit signal for ``ticker`` and compute deterministic metrics."""
     messages, st_error = _fetch_stocktwits_raw(ticker, limit=stocktwits_limit, timeout=timeout)
@@ -179,21 +276,28 @@ def get_sentiment_metrics(
     )
 
     reddit_per_sub: dict[str, int] = {}
-    reddit_total = 0
+    reddit_posts: list[dict] = []
     reddit_error = None
     try:
         for i, sub in enumerate(DEFAULT_SUBREDDITS):
             if i > 0:
                 time.sleep(inter_request_delay)
-            posts = _fetch_subreddit_rss(ticker, sub, reddit_limit_per_sub, timeout)
+            posts = _fetch_subreddit_rss(
+                ticker, sub, reddit_limit_per_sub, timeout, reddit_look_back_days
+            )
             reddit_per_sub[sub] = len(posts)
-            reddit_total += len(posts)
+            reddit_posts.extend(posts)
     except Exception as exc:
-        reddit_error = f"<reddit unavailable: {type(exc).__name__}>"
+        logger.warning("Reddit fetch failed for %s: %s", ticker, exc)
+        reddit_error = "<reddit unavailable>"
+    reddit_total = len(reddit_posts)
+    reddit_metrics = _compute_reddit_metrics(reddit_posts)
+    reddit_metrics.pop("post_count", None)
     reddit_block = {
         "post_volume": reddit_total,
         "per_subreddit": reddit_per_sub,
         "availability": "ok" if reddit_error is None else reddit_error,
+        **reddit_metrics,
     }
 
     st_has_data = st_error is None and bool(messages)
@@ -217,6 +321,7 @@ _REDDIT_RSS = "https://www.reddit.com/r/{sub}/search.rss?{qs}"
 _ATOM_NS = {"atom": "http://www.w3.org/2005/Atom"}
 
 DEFAULT_SUBREDDITS = ("wallstreetbets", "stocks", "investing")
+_REDDIT_SEARCH_TIMELIMIT = "year"
 
 
 def _search_qs(ticker: str, limit: int) -> str:
@@ -224,7 +329,7 @@ def _search_qs(ticker: str, limit: int) -> str:
         "q": ticker,
         "restrict_sr": "on",
         "sort": "new",
-        "t": "week",
+        "t": _REDDIT_SEARCH_TIMELIMIT,
         "limit": limit,
     })
 
@@ -261,10 +366,12 @@ def _fetch_subreddit_rss(
     sub: str,
     limit: int,
     timeout: float,
+    look_back_days: int = REDDIT_LOOKBACK_DAYS,
     _retry: bool = True,
 ) -> list[dict]:
-    """Parse the public Atom search feed for a subreddit."""
-    url = _REDDIT_RSS.format(sub=sub, qs=_search_qs(ticker, limit))
+    """Parse the public Atom search feed for a subreddit, filtered to ``look_back_days``."""
+    raw_limit = max(limit * 4, 20)
+    url = _REDDIT_RSS.format(sub=sub, qs=_search_qs(ticker, raw_limit))
     req = Request(url, headers={"User-Agent": _USER_AGENT})
     try:
         with urlopen(req, timeout=timeout) as resp:
@@ -277,28 +384,36 @@ def _fetch_subreddit_rss(
                 sub, ticker, wait,
             )
             time.sleep(wait)
-            return _fetch_subreddit_rss(ticker, sub, limit, timeout, _retry=False)
+            return _fetch_subreddit_rss(
+                ticker, sub, limit, timeout, look_back_days, _retry=False
+            )
         logger.warning("Reddit RSS fetch failed for r/%s · %s: %s", sub, ticker, exc)
         return []
     except (OSError, http.client.HTTPException, ET.ParseError) as exc:
         logger.warning("Reddit RSS fetch failed for r/%s · %s: %s", sub, ticker, exc)
         return []
 
+    cutoff = time.time() - look_back_days * 86400
     posts = []
-    for entry in root.findall("atom:entry", _ATOM_NS)[:limit]:
+    for entry in root.findall("atom:entry", _ATOM_NS):
         title_el = entry.find("atom:title", _ATOM_NS)
         published_el = entry.find("atom:published", _ATOM_NS)
         content_el = entry.find("atom:content", _ATOM_NS)
+        created_utc = _iso_to_timestamp(
+            published_el.text if published_el is not None else None
+        )
+        if created_utc is not None and created_utc < cutoff:
+            continue
         posts.append({
             "title": (title_el.text if title_el is not None else "") or "",
             "score": None,
             "num_comments": None,
-            "created_utc": _iso_to_timestamp(
-                published_el.text if published_el is not None else None
-            ),
+            "created_utc": created_utc,
             "selftext": _strip_html(content_el.text if content_el is not None else ""),
             "source": "rss",
         })
+        if len(posts) >= limit:
+            break
     return posts
 
 
@@ -309,8 +424,9 @@ def get_reddit_posts(
     timeout: float = 10.0,
     inter_request_delay: float = 1.0,
     query_type: str = "ticker",
+    look_back_days: int = REDDIT_LOOKBACK_DAYS,
 ) -> str:
-    """Fetch recent Reddit posts mentioning ``query`` across finance subreddits."""
+    """Fetch Reddit posts mentioning ``query`` across finance subreddits within ``look_back_days``."""
     subs = tuple(subreddits)
     if query_type == "theme":
         search_query = query.strip()
@@ -325,12 +441,12 @@ def get_reddit_posts(
     for i, sub in enumerate(subs):
         if i > 0:
             time.sleep(inter_request_delay)
-        posts = _fetch_subreddit_rss(search_query, sub, limit_per_sub, timeout)
+        posts = _fetch_subreddit_rss(search_query, sub, limit_per_sub, timeout, look_back_days)
         total_posts += len(posts)
         if not posts:
             blocks.append(
                 f"r/{sub}: <no posts found mentioning {label} "
-                f"in the past 7 days>"
+                f"in the past {look_back_days} days>"
             )
             continue
 
@@ -346,7 +462,7 @@ def get_reddit_posts(
             created_str = (
                 time.strftime("%Y-%m-%d", time.gmtime(created)) if created else "?"
             )
-            meta = created_str
+            meta = f"{created_str} · {_reddit_post_label(_reddit_post_polarity(p))}"
             if score is not None and comments is not None:
                 meta += f" · {score:>4}↑ · {comments:>3}c"
             selftext = (p.get("selftext") or "").replace("\n", " ").strip()
@@ -361,6 +477,6 @@ def get_reddit_posts(
     if total_posts == 0:
         return (
             f"<no Reddit posts found mentioning {label} across "
-            f"{', '.join(f'r/{s}' for s in subs)} in the past 7 days>"
+            f"{', '.join(f'r/{s}' for s in subs)} in the past {look_back_days} days>"
         )
     return "\n\n".join(blocks)

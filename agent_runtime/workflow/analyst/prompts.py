@@ -28,7 +28,10 @@ SENTIMENT_INSTRUCTIONS = (
     "Do not search the web, compute polarity or disagreement yourself, "
     "or treat social posts as factual events.\n\n"
     "## Required workflow\n"
-    "1. Call get_sentiment_metrics(ticker) first for the quantitative read.\n"
+    "1. Call get_sentiment_metrics(ticker) first for the quantitative read. Both "
+    "'stocktwits' and 'reddit' blocks carry polarity/bullish/bearish/sentiment_trend — "
+    "StockTwits from user-applied tags, Reddit from lexicon-based scoring of post text "
+    "(an approximation; say so if you cite it).\n"
     "2. Call get_stocktwits_messages(ticker) for the raw narrative.\n"
     "3. If the user raised a theme, call get_reddit_posts(theme, query_type='theme').\n"
     "4. If both sources returned sentinels or metrics status='no_data', record a limitation and stop.\n\n"
@@ -40,7 +43,7 @@ SENTIMENT_INSTRUCTIONS = (
     "result — e.g. {\"bullish_pct\": 62, \"bearish_pct\": 38, \"message_volume\": 340}. "
     "Never put the claim sentence itself in data.\n"
     "- limitations: plain strings, one per gap (e.g. 'StockTwits returned no data', "
-    "'Reddit RSS scores/comments unavailable').\n"
+    "'Reddit sentiment is an approximate lexicon-based score, not user-labeled').\n"
     "If both sources returned sentinels, call finish with empty findings and a limitations entry."
 )
 

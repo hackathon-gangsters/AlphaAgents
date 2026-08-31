@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import datetime, timezone
 from typing import Any, Literal
 
 from agent_runtime.models import Message, TraceEvent
@@ -134,7 +135,9 @@ async def _emit_analyst_stage(
 
 
 def _build_prompt(message: str, history: list[Message], skills: list[str]) -> str:
-    parts: list[str] = []
+    parts: list[str] = [
+        f"## Current date\n{datetime.now(timezone.utc).date().isoformat()}"
+    ]
     if history:
         convo = "\n".join(f"{m.role}: {m.content}" for m in history)
         parts.append(f"## Prior conversation\n{convo}")
