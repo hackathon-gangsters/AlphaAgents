@@ -16,7 +16,6 @@ WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH"
 
-COPY alpha_agents/ ./alpha_agents/
 COPY data/ ./data/
 COPY metadata/ ./metadata/
 
