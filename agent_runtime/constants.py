@@ -69,6 +69,12 @@ TRACE_TTL_SECONDS = 86_400  # 24h
 EVIDENCE_PREFIX = "alphaagent:runtime:evidence:"
 EVIDENCE_TTL_SECONDS = 86_400  # 24h
 
+# --- Watchlist (one shared Redis Hash: field=symbol / value=WatchEntry JSON) ---
+# Shared, persistent (no TTL): the cron and dashboard read the same list.
+WATCHLIST_KEY = "alphaagent:runtime:watchlist"
+# Minimum gap between auto-launched analyst runs for a single ticker.
+WATCHLIST_COOLDOWN_SECONDS = 6 * 3600  # 6h
+
 # --- Trace collector env (child -> runtime-api) ---
 ENV_JOB_ID = "K2_JOB_ID"
 ENV_TRACE_COLLECTOR_URL = "TRACE_COLLECTOR_URL"

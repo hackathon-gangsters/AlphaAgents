@@ -12,6 +12,7 @@ from agent_runtime.config import REDIS_URL
 from agent_runtime.evidence import EvidenceStore
 from agent_runtime.inngest_client import inngest_client
 from agent_runtime.trace import TraceStore
+from agent_runtime.watchlist import WatchlistStore
 
 backend: Backend = build_backend()
 
@@ -29,10 +30,16 @@ def evidence_store() -> EvidenceStore:
     return EvidenceStore(trace_redis)
 
 
+def watchlist_store() -> WatchlistStore:
+    """A WatchlistStore bound to the current ``trace_redis`` client"""
+    return WatchlistStore(trace_redis)
+
+
 __all__ = [
     "backend",
     "inngest_client",
     "trace_redis",
     "trace_store",
     "evidence_store",
+    "watchlist_store",
 ]

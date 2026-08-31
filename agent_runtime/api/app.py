@@ -19,6 +19,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from agent_runtime.api.job_submission import router as job_submission_router
+from agent_runtime.api.watchlist import router as watchlist_router
 from agent_runtime.config import CORS_ORIGINS
 from agent_runtime.inngest_client import inngest_client
 from agent_runtime.inngest_function import functions
@@ -36,6 +37,7 @@ app.add_middleware(
 )
 
 app.include_router(job_submission_router)
+app.include_router(watchlist_router)
 
 # Serve the Inngest functions at /api/inngest (Inngest calls this to execute).
 inngest.fast_api.serve(app, inngest_client, functions)
