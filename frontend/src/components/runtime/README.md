@@ -15,9 +15,10 @@ separate as a low-level console for raw jobs, requests, results, and traces.
    stage artifacts, and its typed result envelope into the presentation-neutral
    types in `runtimeWorkflowTypes.ts`.
 5. Components in this directory render the vertical pipeline and selected
-   stage. Product-facing campaign and validation documents live in `reports/`;
-   their sticky navigation and collapsible detail preserve the complete typed
-   result without falling back to Admin styling.
+   stage. Product-facing campaign and validation documents live in `reports/`.
+   The final Research Report is decision-focused; detailed research, strategy,
+   testing, and audit information stays with its originating workflow node or
+   in the Admin console.
 
 Keep backend stage-name knowledge in the topology and adapter. Keep parsing and
 layout calculations outside React components.
@@ -61,6 +62,9 @@ future specialists can still be added dynamically.
 Structured Analyst JSON text is attached by the payload's `analyst` identifier
 (including the `market_research` compatibility alias), so concurrent Analyst
 completion does not depend on whichever stage happened to be active last.
+That direct text is progressive and best-effort: when it is absent from a
+trace, the accepted Analyst handoff reconciles its normalized reports onto the
+matching specialist nodes without copying handoff activity to those nodes.
 Direct Analyst and Validation investigator runs apply task-local actor context
 to their trace events, allowing concurrent tool calls to remain attached to
 their originating specialist. Research stages are known workflow boundaries.

@@ -777,6 +777,15 @@ export function mapRuntimeJobToWorkflow(
           target.handoffPayload = handoffPayload
           if (activity) target.activities.push(activity)
         }
+        // Individual Analyst text events are progressive and best-effort. The
+        // accepted handoff is the durable, normalized record of the reports
+        // that actually reached Research, so use it to repair a specialist
+        // node when its final text event was not retained in the trace.
+        for (const report of handoffPayload.analyst_reports) {
+          const analyst = ensureDynamicAnalyst(analystStage(report), event.ts)
+          analyst.analystReport = report
+          analyst.summary = analystSummary(report)
+        }
         return
       }
 
