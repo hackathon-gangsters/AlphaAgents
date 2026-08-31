@@ -83,6 +83,10 @@ the SDK finish tool's structured payload rather than its terminal text (often
 This is an internal adapter detail; the runtime API and frontend contracts are
 unchanged.
 
+The Antigravity adapter also retries one prematurely terminated response stream
+(`ChunkedEncodingError`) with a one-second exponential-backoff start. Persistent
+stream failures still reach the existing bounded agent-invocation retry path.
+
 See the [Research Team implementation guide](design/research-team.md) for the
 full lifecycle, invariants, outcomes, code map, and tests.
 

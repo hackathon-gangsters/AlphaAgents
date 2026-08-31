@@ -13,6 +13,7 @@ from google.antigravity import Agent, types
 from google.antigravity.connections.local.local_connection import callable_to_tool_proto
 from google.antigravity.tools.tool_runner import ToolRunner
 from pydantic import BaseModel
+from requests.exceptions import ChunkedEncodingError
 
 from agent_runtime.config import SKILLS_DIR
 from agent_runtime.workflow import agents, trace_client
@@ -159,6 +160,92 @@ async def test_antigravity_backend_streams_and_returns_text(monkeypatch):
     assert out == "OUT"
     assert captured["prompt"] == "hello"
     assert emitted == ["thought", "text"]
+
+
+async def test_antigravity_backend_retries_interrupted_response_stream(monkeypatch):
+    chat_calls = 0
+    delays: list[float] = []
+
+    class _FakeResp:
+        def __init__(self, should_fail: bool) -> None:
+            self._should_fail = should_fail
+
+        @property
+        def chunks(self):
+            async def _gen():
+                if self._should_fail:
+                    raise ChunkedEncodingError("Response ended prematurely")
+                yield types.Text(step_index=0, text="recovered")
+
+            return _gen()
+
+    class _FakeAgent:
+        def __init__(self, config) -> None:
+            del config
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def chat(self, prompt: str):
+            nonlocal chat_calls
+            del prompt
+            chat_calls += 1
+            return _FakeResp(should_fail=chat_calls == 1)
+
+    async def _fake_sleep(delay: float) -> None:
+        delays.append(delay)
+
+    monkeypatch.setattr(ab, "Agent", _FakeAgent)
+    monkeypatch.setattr(ab.asyncio, "sleep", _fake_sleep)
+
+    result = await ab.AntigravityBackend().run(TeamSpec("o", []), "hello")
+
+    assert result == "recovered"
+    assert chat_calls == 2
+    assert delays == [1.0]
+
+
+async def test_antigravity_backend_bounds_interrupted_stream_retries(monkeypatch):
+    chat_calls = 0
+
+    class _FakeResp:
+        @property
+        def chunks(self):
+            async def _gen():
+                raise ChunkedEncodingError("Response ended prematurely")
+                yield  # pragma: no cover - makes this an async generator.
+
+            return _gen()
+
+    class _FakeAgent:
+        def __init__(self, config) -> None:
+            del config
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def chat(self, prompt: str):
+            nonlocal chat_calls
+            del prompt
+            chat_calls += 1
+            return _FakeResp()
+
+    async def _no_sleep(delay: float) -> None:
+        del delay
+
+    monkeypatch.setattr(ab, "Agent", _FakeAgent)
+    monkeypatch.setattr(ab.asyncio, "sleep", _no_sleep)
+
+    with pytest.raises(ChunkedEncodingError, match="Response ended prematurely"):
+        await ab.AntigravityBackend().run(TeamSpec("o", []), "hello")
+
+    assert chat_calls == ab._MAX_STREAM_RETRIES + 1
 
 
 @pytest.mark.parametrize(

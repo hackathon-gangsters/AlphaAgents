@@ -9,6 +9,7 @@ activity to the neutral ``trace_client.emit`` seam via native SDK hooks.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Callable
 from functools import wraps
@@ -19,6 +20,7 @@ from google.antigravity import Agent, LocalAgentConfig, types
 from google.antigravity.hooks import hooks
 from google.antigravity.tools.tool_runner import ToolWithSchema
 from pydantic import BaseModel, TypeAdapter
+from requests.exceptions import ChunkedEncodingError
 
 from agent_runtime import config
 from agent_runtime.config import SKILLS_DIR
@@ -38,6 +40,13 @@ _CAPABILITY_TOOLS: dict[Capability, types.BuiltinTools] = {
 }
 
 _START_SUBAGENT = types.BuiltinTools.START_SUBAGENT.value
+
+# A stream can be interrupted after the provider has accepted the request but
+# before the SDK receives the complete response. Retry that transport boundary
+# once; the workflow-level typed-response repair remains responsible for any
+# later invocation or schema failure.
+_MAX_STREAM_RETRIES = 1
+_STREAM_RETRY_INITIAL_DELAY_SECONDS = 1.0
 
 
 # --- Trace hooks (Antigravity-specific; emit neutral TraceEvents) ------------
@@ -228,6 +237,27 @@ class AntigravityBackend:
         prompt: str,
         *,
         prefer_structured_output: bool = False,
+    ) -> str:
+        for attempt in range(_MAX_STREAM_RETRIES + 1):
+            try:
+                return await self._run_config_once(
+                    config,
+                    prompt,
+                    prefer_structured_output=prefer_structured_output,
+                )
+            except ChunkedEncodingError:
+                if attempt == _MAX_STREAM_RETRIES:
+                    raise
+                await asyncio.sleep(_STREAM_RETRY_INITIAL_DELAY_SECONDS * (2**attempt))
+
+        raise AssertionError("unreachable")
+
+    async def _run_config_once(
+        self,
+        config: LocalAgentConfig,
+        prompt: str,
+        *,
+        prefer_structured_output: bool,
     ) -> str:
         parts: list[str] = []
         async with Agent(config) as agent:
