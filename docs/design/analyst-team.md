@@ -61,7 +61,11 @@ The planner does not rank findings, remove contradictory evidence, synthesize
 an investment thesis, calculate new metrics, or generate a strategy. Those
 responsibilities belong to the Research Team. If an analyst still fails after
 one retry, the planner forwards the available reports and records the missing
-coverage as a limitation rather than inventing evidence.
+coverage as a limitation rather than inventing evidence. A specialist exception
+that is recovered this way is a completed empty report—not a failed workflow
+node. Its technical exception is retained in the runtime diagnostic trace and
+logs for operators, while the research handoff receives only the neutral
+coverage limitation.
 
 ### Artifact ownership
 

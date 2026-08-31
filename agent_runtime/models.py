@@ -146,8 +146,9 @@ class TraceEvent(BaseModel):
     """One unit of agent/subagent activity streamed to the admin panel.
 
     ``kind`` is one of: subagent_start, subagent_end, tool_call, tool_result,
-    thought, text, artifact, workflow_stage, done. ``artifact`` events carry
-    a validated, versioned stage result in ``text``. ``actor`` is
+    thought, text, artifact, workflow_stage, diagnostic, done. ``artifact``
+    events carry a validated, versioned stage result in ``text``. ``diagnostic``
+    events retain recovered operational details for the admin trace. ``actor`` is
     "orchestrator" or a subagent/workflow role name.
     """
 

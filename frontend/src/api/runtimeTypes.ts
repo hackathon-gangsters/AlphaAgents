@@ -539,6 +539,7 @@ export type TraceKind =
   | 'text'
   | 'artifact'
   | 'workflow_stage'
+  | 'diagnostic'
   | 'done'
 
 export interface TraceEvent {

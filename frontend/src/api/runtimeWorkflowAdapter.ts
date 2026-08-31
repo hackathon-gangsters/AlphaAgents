@@ -320,7 +320,12 @@ function agentNameFromEvent(event: TraceEvent, fallbackIndex: number): string {
 }
 
 function makeActivity(event: TraceEvent, index: number, startedAt: number): WorkflowActivity | null {
-  if (event.kind === 'thought' || event.kind === 'done' || event.kind === 'artifact') return null
+  if (
+    event.kind === 'thought'
+    || event.kind === 'done'
+    || event.kind === 'artifact'
+    || event.kind === 'diagnostic'
+  ) return null
 
   return {
     id: `${event.kind}_${event.ts}_${index}`,

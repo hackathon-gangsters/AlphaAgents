@@ -32,7 +32,7 @@ export type WorkflowTeam =
 
 export interface WorkflowActivity {
   id: string
-  kind: Exclude<TraceKind, 'thought' | 'done' | 'artifact'>
+  kind: Exclude<TraceKind, 'thought' | 'done' | 'artifact' | 'diagnostic'>
   name: string | null
   text: string | null
   ts: number

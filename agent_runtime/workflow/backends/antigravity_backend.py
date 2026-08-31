@@ -9,6 +9,7 @@ activity to the neutral ``trace_client.emit`` seam via native SDK hooks.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from functools import wraps
 from inspect import iscoroutinefunction, signature
@@ -17,7 +18,7 @@ from typing import Any, get_type_hints
 from google.antigravity import Agent, LocalAgentConfig, types
 from google.antigravity.hooks import hooks
 from google.antigravity.tools.tool_runner import ToolWithSchema
-from pydantic import TypeAdapter
+from pydantic import BaseModel, TypeAdapter
 
 from agent_runtime import config
 from agent_runtime.config import SKILLS_DIR
@@ -215,9 +216,19 @@ class AntigravityBackend:
         return await self._run_config(build_config(team), prompt)
 
     async def run_direct(self, agent: DirectAgentSpec, prompt: str) -> str:
-        return await self._run_config(build_direct_config(agent), prompt)
+        return await self._run_config(
+            build_direct_config(agent),
+            prompt,
+            prefer_structured_output=agent.response_model is not None,
+        )
 
-    async def _run_config(self, config: LocalAgentConfig, prompt: str) -> str:
+    async def _run_config(
+        self,
+        config: LocalAgentConfig,
+        prompt: str,
+        *,
+        prefer_structured_output: bool = False,
+    ) -> str:
         parts: list[str] = []
         async with Agent(config) as agent:
             response = await agent.chat(prompt)
@@ -225,6 +236,25 @@ class AntigravityBackend:
                 if isinstance(chunk, types.Thought):
                     await trace_client.emit(TraceEvent(kind="thought", text=chunk.text))
                 elif isinstance(chunk, types.Text):
-                    await trace_client.emit(TraceEvent(kind="text", text=chunk.text))
                     parts.append(chunk.text)
+                    if not prefer_structured_output:
+                        await trace_client.emit(TraceEvent(kind="text", text=chunk.text))
+
+            if prefer_structured_output:
+                structured = await response.structured_output()
+                if structured is not None:
+                    answer = _structured_output_json(structured)
+                else:
+                    # Keep the existing repair path available if the SDK cannot
+                    # supply the finish-tool payload for a typed direct agent.
+                    answer = "".join(parts)
+                await trace_client.emit(TraceEvent(kind="text", text=answer))
+                return answer
         return "".join(parts)
+
+
+def _structured_output_json(payload: Any) -> str:
+    """Serialize an SDK finish-tool payload for the neutral JSON boundary."""
+    if isinstance(payload, BaseModel):
+        return payload.model_dump_json()
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))

@@ -22,6 +22,7 @@ function liveLabel(event: TraceEvent): string {
   if (event.kind === 'tool_call') return `→ ${event.name ?? 'tool'}`
   if (event.kind === 'tool_result') return `✓ ${event.name ?? 'tool'}`
   if (event.kind === 'workflow_stage') return `● ${event.name ?? 'workflow stage'}`
+  if (event.kind === 'diagnostic') return `⚠ ${event.name ?? 'diagnostic'}`
   if (event.kind === 'thought') return 'thinking…'
   return 'answering…'
 }

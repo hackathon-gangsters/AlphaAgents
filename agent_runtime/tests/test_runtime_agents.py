@@ -27,6 +27,7 @@ from agent_runtime.workflow.analyst.schema import AnalystReport
 from agent_runtime.workflow.backends import Capability, SubagentSpec, TeamSpec
 from agent_runtime.workflow.backends import antigravity_backend as ab
 from agent_runtime.workflow.backends.base import AgentConfigurationError
+from agent_runtime.workflow.research.models import ThesisResearchResult
 from agent_runtime.workflow.validation.models import InvestigatorReport
 
 
@@ -158,6 +159,103 @@ async def test_antigravity_backend_streams_and_returns_text(monkeypatch):
     assert out == "OUT"
     assert captured["prompt"] == "hello"
     assert emitted == ["thought", "text"]
+
+
+@pytest.mark.parametrize(
+    "structured_output",
+    [
+        {"status": "INSUFFICIENT_EVIDENCE", "theses": [], "limitations": []},
+        ThesisResearchResult(status="INSUFFICIENT_EVIDENCE"),
+    ],
+    ids=["dictionary", "pydantic_model"],
+)
+async def test_antigravity_direct_agent_uses_structured_finish_payload(
+    monkeypatch, structured_output
+):
+    emitted: list[TraceEvent] = []
+
+    class _FakeResp:
+        @property
+        def chunks(self):
+            async def _gen():
+                yield types.Text(step_index=0, text="Finished")
+
+            return _gen()
+
+        async def structured_output(self):
+            return structured_output
+
+    class _FakeAgent:
+        def __init__(self, config) -> None:
+            del config
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def chat(self, prompt: str):
+            del prompt
+            return _FakeResp()
+
+    async def _fake_emit(event):
+        emitted.append(event)
+
+    monkeypatch.setattr(ab, "Agent", _FakeAgent)
+    monkeypatch.setattr(trace_client, "emit", _fake_emit)
+
+    answer = await ab.AntigravityBackend().run_direct(
+        build_direct_agent_config(
+            "return a thesis result", response_model=ThesisResearchResult
+        ),
+        "research input",
+    )
+
+    parsed = ThesisResearchResult.model_validate_json(answer)
+    assert parsed.status == "INSUFFICIENT_EVIDENCE"
+    assert answer != "Finished"
+    assert [event.text for event in emitted if event.kind == "text"] == [answer]
+
+
+async def test_antigravity_direct_agent_falls_back_to_text_without_structured_output(
+    monkeypatch,
+):
+    class _FakeResp:
+        @property
+        def chunks(self):
+            async def _gen():
+                yield types.Text(step_index=0, text="Finished")
+
+            return _gen()
+
+        async def structured_output(self):
+            return None
+
+    class _FakeAgent:
+        def __init__(self, config) -> None:
+            del config
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def chat(self, prompt: str):
+            del prompt
+            return _FakeResp()
+
+    monkeypatch.setattr(ab, "Agent", _FakeAgent)
+
+    answer = await ab.AntigravityBackend().run_direct(
+        build_direct_agent_config(
+            "return a thesis result", response_model=ThesisResearchResult
+        ),
+        "research input",
+    )
+
+    assert answer == "Finished"
 
 
 async def test_direct_agent_dispatches_to_selected_backend(monkeypatch):

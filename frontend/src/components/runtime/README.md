@@ -95,6 +95,9 @@ Validation trace events include `execution_id` and direct-agent text includes
 an `attempt` number so replay and repairs stay attached to the right stage.
 
 Unreached stages become `skipped` when a campaign ends at an evidence boundary.
+Recovered Analyst specialist exceptions become completed empty reports with a
+neutral coverage limitation. Their technical diagnostics remain in the Admin
+trace and logs, and must not make a product workflow node appear failed.
 
 ## Claims and evidence
 

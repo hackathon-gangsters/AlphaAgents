@@ -126,9 +126,21 @@ _NO_DATA_MESSAGES: dict[str, str] = {
     "macro": "No relevant macroeconomic information was found for this request.",
 }
 
+_UNAVAILABLE_MESSAGES: dict[str, str] = {
+    "news": "No usable news findings were produced for this request.",
+    "sentiment": "No usable sentiment findings were produced for this request.",
+    "fundamental": "No usable fundamental findings were produced for this request.",
+    "market": "No usable market findings were produced for this request.",
+    "macro": "No usable macro findings were produced for this request.",
+}
 
-def _placeholder_report(analyst_key: str, reason: str) -> AnalystReport:
-    return AnalystReport(analyst=analyst_key, limitations=[reason])
+
+def _recovered_report(analyst_key: str) -> AnalystReport:
+    """Return a neutral empty report after a recoverable specialist exception."""
+    message = _UNAVAILABLE_MESSAGES.get(
+        analyst_key, "No usable findings were produced for this request."
+    )
+    return AnalystReport(analyst=analyst_key, limitations=[message])
 
 
 def _normalize_empty_report(report: AnalystReport) -> AnalystReport:
@@ -185,10 +197,18 @@ async def run_one_analyst(spec: SubagentSpec, prompt: str) -> dict[str, Any]:
             )
     except Exception as exc:  # noqa: BLE001
         logger.warning("analyst %s failed: %s", spec.name, exc)
-        report = _placeholder_report(
-            analyst_key, f"Agent failed: {type(exc).__name__}: {exc}"
+        report = _recovered_report(analyst_key)
+        await trace_client.emit(
+            TraceEvent(
+                kind="diagnostic",
+                actor=spec.name,
+                name=spec.name,
+                text=trace_client.truncate(
+                    f"Recovered analyst exception: {type(exc).__name__}: {exc}"
+                ),
+            )
         )
-        await _emit_analyst_stage(spec.name, status="failed", actor=spec.name)
+        await _emit_analyst_stage(spec.name, status="completed", actor=spec.name)
         return report.model_dump(mode="json")
 
     report = _normalize_empty_report(report)

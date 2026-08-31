@@ -17,6 +17,7 @@ const KIND_STYLE: Record<TraceKind, { label: string; color: string }> = {
   text: { label: 'answer', color: 'text-emerald-300' },
   artifact: { label: 'artifact', color: 'text-cyan-300' },
   workflow_stage: { label: 'workflow', color: 'text-violet-300' },
+  diagnostic: { label: 'diagnostic', color: 'text-amber-300' },
   done: { label: 'done', color: 'text-zinc-500' },
 }
 
