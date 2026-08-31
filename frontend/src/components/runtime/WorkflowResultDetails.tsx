@@ -12,6 +12,7 @@ import type {
   ProgressiveFinalistValidation,
   ProgressiveValidationExperiment,
   ResearchCampaignResult,
+  ResearchTeamInput,
   ScalarParameter,
   SelectionDiagnostics,
   StrategyPreflightReport,
@@ -32,10 +33,10 @@ import type {
 import {
   ClaimEvidenceDisclosure,
   ClaimEvidenceList,
-  EvidenceValue,
   type ClaimEvidenceItem,
 } from './ClaimEvidenceList'
 import { DisclosureSummary } from './DisclosureSummary'
+import { ResultDisclosureCard } from './ResultDisclosureCard'
 import { sourceHintForReference } from './evidencePresentation'
 import { ResearchCampaignReport } from './reports/ResearchCampaignReport'
 import { ParameterTable, TextList } from './reports/ReportPrimitives'
@@ -68,7 +69,115 @@ function EmptyResult({ children }: { children: string }) {
   return <p className="text-sm leading-6 text-content-muted">{children}</p>
 }
 
+function analystDisplayName(value: string): string {
+  return value
+    .trim()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (character) => character.toUpperCase())
+}
+
+function ResearchBrief({ brief }: { brief: ResearchTeamInput }) {
+  const findingCount = brief.analyst_reports.reduce((count, report) => count + report.findings.length, 0)
+  const referencedEvidence = new Set(
+    brief.analyst_reports.flatMap((report) => report.findings.map((finding) => finding.evidence_id)),
+  )
+  const evidenceById = new Map(brief.evidence.map((evidence) => [evidence.evidence_id, evidence]))
+  const additionalEvidence = brief.evidence.filter((evidence) => !referencedEvidence.has(evidence.evidence_id))
+  const evidenceItemForBrief = (evidenceId: string): ClaimEvidenceItem => {
+    const evidence = evidenceById.get(evidenceId)
+    return {
+      reference: evidenceId,
+      data: evidence?.data,
+      observationEndDate: evidence?.observation_end_date,
+      relationship: 'cited',
+      unavailableMessage: evidence
+        ? undefined
+        : 'This finding cites an evidence record that was not retained in the research brief.',
+    }
+  }
+
+  return (
+    <section className="space-y-8">
+      <header className="border-b border-border pb-6">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">Analyst brief</p>
+        <h2 className="mt-2 max-w-3xl text-xl font-semibold leading-8 tracking-tight text-content sm:text-2xl">
+          {brief.research_question}
+        </h2>
+        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-content-muted">
+          <span>{brief.analyst_reports.length} specialists</span>
+          <span aria-hidden="true">·</span>
+          <span>{findingCount} evidence-backed {findingCount === 1 ? 'finding' : 'findings'}</span>
+          <span aria-hidden="true">·</span>
+          <span>{brief.evidence.length} supporting {brief.evidence.length === 1 ? 'record' : 'records'}</span>
+        </div>
+        <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-warning">
+          <svg viewBox="0 0 16 16" fill="none" className="mt-0.5 size-3.5 shrink-0" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.25" />
+            <path d="M8 4.75v3.6M8 11.15v.1" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+          </svg>
+          Historical date-cutoff checks are off for this handoff; verify timing before relying on the findings.
+        </p>
+      </header>
+
+      <section>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
+          <h3 className="text-base font-semibold text-content">Key findings</h3>
+          <p className="text-xs tabular-nums text-content-muted">{findingCount} total</p>
+        </div>
+        {brief.analyst_reports.length === 0 ? <EmptyResult>No analyst reports were included in this brief.</EmptyResult> : null}
+        {brief.analyst_reports.map((report) => (
+          <article key={report.analyst} className="min-w-0 border-b border-border py-5 last:border-b-0 last:pb-0">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-sm font-semibold text-content">{analystDisplayName(report.analyst)}</h4>
+              <span className="text-xs tabular-nums text-content-muted">
+                {report.findings.length} {report.findings.length === 1 ? 'finding' : 'findings'}
+              </span>
+            </div>
+
+            <div className="mt-3">
+              {report.findings.length === 0 ? (
+                <EmptyResult>No evidence-backed findings were reported by this analyst.</EmptyResult>
+              ) : (
+                <ClaimEvidenceList
+                  claims={report.findings.map((finding, index) => ({
+                    id: `${report.analyst}-${finding.evidence_id}-${index}`,
+                    text: finding.claim,
+                    evidence: [evidenceItemForBrief(finding.evidence_id)],
+                  }))}
+                />
+              )}
+            </div>
+          </article>
+        ))}
+      </section>
+
+      {additionalEvidence.length > 0 ? (
+        <details className="group border-t border-border pt-4">
+          <DisclosureSummary className="py-1.5">
+            <span className="text-xs font-semibold text-content-secondary">
+              {additionalEvidence.length} uncited supporting {additionalEvidence.length === 1 ? 'record' : 'records'}
+            </span>
+          </DisclosureSummary>
+          <div className="mt-3 divide-y divide-border rounded-lg border border-border px-3">
+            {additionalEvidence.map((evidence) => (
+              <p key={evidence.evidence_id} className="py-3 text-xs text-content-secondary">
+                Supporting record
+                <ClaimEvidenceDisclosure evidence={[evidenceItemForBrief(evidence.evidence_id)]} />
+              </p>
+            ))}
+          </div>
+        </details>
+      ) : null}
+
+    </section>
+  )
+}
+
 export function StageSummary({ agent }: { agent: WorkflowAgent }) {
+  if (agent.team === 'handoff' && agent.handoffPayload) {
+    return <ResearchBrief brief={agent.handoffPayload} />
+  }
+
   return (
     <ResultSection title="Stage result" className="space-y-3">
       <p className="whitespace-pre-wrap text-sm leading-6 text-content-secondary">
@@ -79,18 +188,7 @@ export function StageSummary({ agent }: { agent: WorkflowAgent }) {
           No structured Analyst output was found in the currently loaded trace.
         </p>
       ) : null}
-      {agent.team === 'handoff' && agent.handoffPayload ? (
-        <details className="group border-y border-border">
-          <DisclosureSummary className="py-3">
-            <span className="text-xs font-semibold text-content-secondary">
-              View adapted Research input
-            </span>
-          </DisclosureSummary>
-          <div className="border-t border-border py-3">
-            <EvidenceValue value={agent.handoffPayload} />
-          </div>
-        </details>
-      ) : agent.team === 'handoff' && agent.status === 'completed' ? (
+      {agent.team === 'handoff' && agent.status === 'completed' ? (
         <p className="text-xs leading-5 text-content-muted">
           The adapted Research input was not found in the currently loaded trace.
         </p>
@@ -294,16 +392,13 @@ function ThesisDetails({
                 />
               </p>
             </div>
-            <details className="group mt-4 border-y border-border">
-              <DisclosureSummary className="py-3">
-                <span className="text-xs font-semibold text-content-secondary">
-                  Risk triggers ({thesis.falsification_criteria.length})
-                </span>
-              </DisclosureSummary>
-              <div className="border-t border-border py-3">
-                <TextList items={thesis.falsification_criteria} />
-              </div>
-            </details>
+            <ResultDisclosureCard
+              title="Risk triggers"
+              icon="risk"
+              className="mt-4"
+            >
+              <TextList items={thesis.falsification_criteria} />
+            </ResultDisclosureCard>
           </article>
         ))}
       </div>
@@ -446,11 +541,8 @@ function StrategyFamilyDetails({
         emptyMessage="No thesis evidence is linked to this strategy family."
       />
       <ParameterComparison parameterSets={family.parameter_sets} />
-      <details className="group mt-3 border-t border-border">
-        <DisclosureSummary className="py-3">
-          <span className="text-xs font-semibold text-content-secondary">Rules and implementation</span>
-        </DisclosureSummary>
-        <div className="space-y-4 border-t border-border py-3">
+      <ResultDisclosureCard title="Rules and implementation" icon="implementation" className="mt-3">
+        <div className="space-y-4">
           <dl className="grid gap-3 text-xs sm:grid-cols-2">
             <div><dt className="font-semibold text-content-muted">Entry</dt><dd className="mt-1 leading-5 text-content-secondary">{family.entry_rule}</dd></div>
             <div><dt className="font-semibold text-content-muted">Exit</dt><dd className="mt-1 leading-5 text-content-secondary">{family.exit_rule}</dd></div>
@@ -461,7 +553,7 @@ function StrategyFamilyDetails({
           </div>
           <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-content p-3 font-mono text-xs leading-5 text-surface">{family.strategy_code}</pre>
         </div>
-      </details>
+      </ResultDisclosureCard>
     </article>
   )
 }
@@ -732,11 +824,8 @@ function HistoricalFamily({
         </div>
       </div>
       <VariantComparison variants={variants} selectedCandidateIds={selectedCandidateIds} />
-      <details className="group mt-4 border-t border-border">
-        <DisclosureSummary className="py-3">
-          <span className="text-xs font-semibold text-content-secondary">Stress tests and diagnostics</span>
-        </DisclosureSummary>
-        <div className="space-y-4 border-t border-border py-4">
+      <ResultDisclosureCard title="Stress tests and diagnostics" icon="diagnostics" className="mt-4">
+        <div className="space-y-4">
           {availableVariants.length > 1 ? (
             <div className="flex flex-wrap gap-1 rounded-lg bg-surface-subtle p-1" aria-label="Configuration">
               {availableVariants.map((variant) => {
@@ -758,7 +847,7 @@ function HistoricalFamily({
             </>
           ) : <EmptyResult>No historical result is available for this configuration.</EmptyResult>}
         </div>
-      </details>
+      </ResultDisclosureCard>
     </article>
   )
 }

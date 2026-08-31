@@ -42,7 +42,7 @@ The main submission route uses the runtime's `full` workflow:
 
 ```text
 Analyst Team → Analyst handoff → Research Team
-             → Validation Team (one group per finalist) → Campaign result
+             → Validation Team (one selectable view per finalist) → Campaign result
 ```
 
 The workflow pane renders this topology as a top-to-bottom map rather than
@@ -64,8 +64,10 @@ Direct Analyst and Validation investigator runs apply task-local actor context
 to their trace events, allowing concurrent tool calls to remain attached to
 their originating specialist. Research stages are known workflow boundaries.
 Each `finalist_validation; <hypothesis_id>` event creates an independent
-Validation Team group, so the current maximum of two sequential finalists does
-not merge their final reports.
+Validation Team group. Campaign maps render one group at a time and use
+numbered selector buttons to switch finalists, so the current maximum of two
+sequential finalists does not make the map unnecessarily tall or merge their
+reports. Direct Validation workflows keep their single unnumbered team.
 
 Direct Antigravity agents stream raw `text` events while they generate. The
 runtime emits a versioned `artifact` trace event only after a typed response or

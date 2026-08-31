@@ -532,15 +532,18 @@ export function ClaimEvidenceList({
   if (claims.length === 0) return <p className="text-sm leading-6 text-content-muted">{emptyMessage}</p>
 
   return (
-    <div className="divide-y divide-border">
-      {claims.map((claim) => (
-        <article key={claim.id} className="py-4 first:pt-0 last:pb-0">
-          <p className="whitespace-pre-wrap break-words text-sm font-medium leading-6 text-content">
+    <ol className="space-y-5">
+      {claims.map((claim, index) => (
+        <li key={claim.id} className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3">
+          <span aria-hidden="true" className="text-[10px] font-semibold leading-6 tabular-nums tracking-wide text-content-subtle">
+            {String(index + 1).padStart(2, '0')}
+          </span>
+          <p className="min-w-0 whitespace-pre-wrap break-words text-sm font-medium leading-6 text-content">
             {claim.text}
             <ClaimEvidenceDisclosure evidence={claim.evidence} />
           </p>
-        </article>
+        </li>
       ))}
-    </div>
+    </ol>
   )
 }
