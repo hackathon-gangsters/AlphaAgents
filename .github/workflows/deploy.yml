@@ -3,6 +3,11 @@ name: Deploy
 on:
   workflow_dispatch:
 
+# Do not let two deployments race while updating the VM's shared Compose stack.
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
 env:
   REGISTRY: ${{ vars.REGISTRY }}
   GCP_PROJECT: ${{ vars.GCP_PROJECT }}
@@ -144,6 +149,8 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - uses: actions/checkout@v4
+
       - name: Authenticate to Google Cloud (WIF)
         uses: google-github-actions/auth@v2
         with:
@@ -152,32 +159,57 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
+      - name: Upload runtime configuration to the VM
+        run: |
+          tar -czf "${RUNNER_TEMP}/alphaagent-runtime-config.tgz" \
+            docker-compose.runtime.yml caddy skills
+          gcloud compute scp "${RUNNER_TEMP}/alphaagent-runtime-config.tgz" \
+            "${VM_NAME}:/tmp/alphaagent-runtime-config.tgz" \
+            --project="${GCP_PROJECT}" --zone="${VM_ZONE}" \
+            --tunnel-through-iap --quiet
+
       - name: Pull + restart runtime stack on the VM
         run: |
           SCRIPT=$(cat <<'REMOTE'
           set -euo pipefail
+          install -d -m 0755 /opt/alphaagent
+          tar -xzf /tmp/alphaagent-runtime-config.tgz -C /opt/alphaagent
+          rm -f /tmp/alphaagent-runtime-config.tgz
           cd /opt/alphaagent
           ACCESS_TOKEN=$(curl -s -H 'Metadata-Flavor: Google' 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token' | python3 -c 'import sys, json; print(json.load(sys.stdin)["access_token"])')
           echo "$ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://__REGION__-docker.pkg.dev"
+          export IMAGE_BASE="__REGISTRY__"
+          export IMAGE_TAG="__IMAGE_TAG__"
+          EXPECTED_RUNTIME_IMAGE="${IMAGE_BASE}/runtime:${IMAGE_TAG}"
           docker compose -f docker-compose.runtime.yml pull
-          docker pull "__REGISTRY__/workflow:latest"
-          docker compose -f docker-compose.runtime.yml up -d --force-recreate --remove-orphans
+          docker pull "${IMAGE_BASE}/workflow:${IMAGE_TAG}"
+          docker compose -f docker-compose.runtime.yml up -d --force-recreate --remove-orphans --wait --wait-timeout 90
 
-          # Fail loudly if runtime-api did not actually move onto the freshly
-          # pulled image (guards against a silent no-op / stale deploy).
-          RUNTIME_IMG=$(docker compose -f docker-compose.runtime.yml config --images runtime-api | head -n1)
-          PULLED_ID=$(docker image inspect --format '{{.Id}}' "$RUNTIME_IMG")
-          RUNNING_ID=$(docker inspect --format '{{.Image}}' "$(docker compose -f docker-compose.runtime.yml ps -q runtime-api)")
-          if [ "$PULLED_ID" != "$RUNNING_ID" ]; then
-            echo "ERROR: runtime-api is not running the freshly pulled image ($RUNNING_ID != $PULLED_ID)"
+          # Verify the immutable image reference recorded on the new container.
+          # This avoids using the mutable `latest` tag as deployment identity.
+          CONTAINER_ID=$(docker compose -f docker-compose.runtime.yml ps -q runtime-api)
+          if [ -z "$CONTAINER_ID" ]; then
+            echo "ERROR: runtime-api container was not created"
             exit 1
           fi
-          echo "OK: runtime-api running $RUNTIME_IMG"
+          RUNNING_IMAGE=$(docker inspect --format '{{.Config.Image}}' "$CONTAINER_ID")
+          RUNNING_STATE=$(docker inspect --format '{{.State.Status}}' "$CONTAINER_ID")
+          if [ "$RUNNING_IMAGE" != "$EXPECTED_RUNTIME_IMAGE" ]; then
+            echo "ERROR: runtime-api has unexpected image ($RUNNING_IMAGE != $EXPECTED_RUNTIME_IMAGE)"
+            exit 1
+          fi
+          if [ "$RUNNING_STATE" != "running" ]; then
+            echo "ERROR: runtime-api is not running (state: $RUNNING_STATE)"
+            docker compose -f docker-compose.runtime.yml logs --tail=100 runtime-api
+            exit 1
+          fi
+          echo "OK: runtime-api is running ${EXPECTED_RUNTIME_IMAGE}"
           docker image prune -f
           REMOTE
           )
           SCRIPT=${SCRIPT//__REGION__/${GCP_REGION}}
           SCRIPT=${SCRIPT//__REGISTRY__/${REGISTRY}}
+          SCRIPT=${SCRIPT//__IMAGE_TAG__/${{ github.sha }}}
           ENC=$(printf '%s' "$SCRIPT" | base64 -w0)
           gcloud compute ssh "${VM_NAME}" \
             --project="${GCP_PROJECT}" --zone="${VM_ZONE}" --tunnel-through-iap --quiet \
