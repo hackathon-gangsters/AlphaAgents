@@ -9,8 +9,10 @@ from ddgs import DDGS
 
 from agent_runtime.backtest.symbols import (
     YahooSymbolError,
-    crypto_base as _crypto_base,
     resolve_yahoo_symbol,
+)
+from agent_runtime.backtest.symbols import (
+    crypto_base as _crypto_base,
 )
 
 logger = logging.getLogger(__name__)
@@ -29,7 +31,9 @@ GLOBAL_NEWS_QUERIES = (
 # ddgs's news search only accepts day/week/month/year buckets (no arbitrary
 # custom range), so a requested lookback gets rounded up to the smallest
 # bucket that covers it. A year is the widest bucket available.
-_RELATIVE_DATE_RE = re.compile(r"(\d+)\s*(hour|day|week|month|year)s?\s+ago", re.IGNORECASE)
+_RELATIVE_DATE_RE = re.compile(
+    r"(\d+)\s*(hour|day|week|month|year)s?\s+ago", re.IGNORECASE
+)
 _RELATIVE_DATE_UNIT_DAYS = {
     "hour": 0,
     "day": 1,
@@ -73,7 +77,9 @@ def _parse_news_date(raw: str | None) -> datetime | None:
         count = int(match.group(1))
         unit_days = _RELATIVE_DATE_UNIT_DAYS[match.group(2).lower()]
         hours = count if match.group(2).lower() == "hour" else 0
-        return datetime.now(timezone.utc) - timedelta(days=count * unit_days, hours=hours)
+        return datetime.now(timezone.utc) - timedelta(
+            days=count * unit_days, hours=hours
+        )
     return None
 
 
@@ -85,6 +91,47 @@ def _extract_article_data(article: dict) -> dict:
         "publisher": article.get("source") or "Unknown",
         "link": article.get("url", ""),
         "pub_date": _parse_news_date(article.get("date")),
+    }
+
+
+def extract_yf_article(article: dict) -> dict:
+    """Parse one ``yfinance.get_news()`` item into a flat structured record.
+
+    Modern yfinance nests fields under ``content`` (``content.title``,
+    ``content.provider.displayName``, ``content.canonicalUrl.url``,
+    ``content.pubDate``).  Older/flat payloads (``title``/``publisher``/``link``/
+    ``providerPublishTime``) are handled as a fallback so a future shape change
+    degrades gracefully instead of collapsing to "Unknown".
+    """
+    content = article.get("content")
+    if not isinstance(content, dict):
+        content = article  # flat/legacy payload
+
+    provider = content.get("provider")
+    publisher = provider.get("displayName") if isinstance(provider, dict) else None
+    publisher = publisher or content.get("publisher") or ""
+
+    link = ""
+    for key in ("canonicalUrl", "clickThroughUrl"):
+        ref = content.get(key)
+        if isinstance(ref, dict) and ref.get("url"):
+            link = ref["url"]
+            break
+    link = link or content.get("link") or ""
+
+    pub_raw = content.get("pubDate") or content.get("displayTime")
+    pub_date = _parse_news_date(pub_raw) if isinstance(pub_raw, str) else None
+    if pub_date is None:
+        epoch = content.get("providerPublishTime")
+        if isinstance(epoch, int | float):
+            pub_date = datetime.fromtimestamp(epoch, tz=timezone.utc)
+
+    return {
+        "title": content.get("title") or "",
+        "summary": content.get("summary") or content.get("description") or "",
+        "publisher": publisher,
+        "link": link,
+        "pub_date": pub_date,
     }
 
 
@@ -168,14 +215,18 @@ def get_news(
     resolved = "" if canonical == ticker else f" (resolved to {canonical})"
 
     try:
-        start_dt = datetime.strptime(start_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        start_dt = datetime.strptime(start_date, "%Y-%m-%d").replace(
+            tzinfo=timezone.utc
+        )
         end_dt = datetime.strptime(end_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
     except ValueError as exc:
         return f"Invalid date: {exc}"
 
     days_back = max((datetime.now(timezone.utc) - start_dt).days, 1)
     timelimit = _timelimit_for_lookback(days_back)
-    raw = _fetch_news(f"{canonical} stock news", timelimit=timelimit, max_results=max(limit * 3, 30))
+    raw = _fetch_news(
+        f"{canonical} stock news", timelimit=timelimit, max_results=max(limit * 3, 30)
+    )
     if not raw:
         return f"No news found for {ticker}{resolved}"
 
@@ -183,8 +234,7 @@ def get_news(
     kept = _nearest_within_window(articles, start_dt, end_dt, limit)
     if not kept:
         return (
-            f"No news found for {ticker}{resolved} between "
-            f"{start_date} and {end_date}"
+            f"No news found for {ticker}{resolved} between {start_date} and {end_date}"
         )
     return (
         f"## {ticker}{resolved} News, from {start_date} to {end_date}:"
@@ -241,7 +291,9 @@ def search_news(
     """Free-form keyword/theme news search; ``look_back_days`` defaults to about one year."""
     if curr_date:
         try:
-            end_dt = datetime.strptime(curr_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            end_dt = datetime.strptime(curr_date, "%Y-%m-%d").replace(
+                tzinfo=timezone.utc
+            )
         except ValueError as exc:
             return f"Invalid date: {exc}"
     else:

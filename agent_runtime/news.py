@@ -1,10 +1,4 @@
-"""Live news headlines for watched tickers (structured, failure-tolerant).
-
-Wraps ``yf.Ticker(symbol).get_news`` and reuses the analyst news tool's
-``_extract_article_data`` parser to return structured items for the dashboard
-news corner and per-ticker detail.  Any per-symbol failure degrades to ``[]`` so
-one bad symbol never breaks the whole feed.
-"""
+"""Live news headlines for watched tickers (structured, failure-tolerant)"""
 
 from __future__ import annotations
 
@@ -12,7 +6,7 @@ import logging
 
 import yfinance as yf
 
-from agent_runtime.workflow.analyst.utils.news_tools import _extract_article_data
+from agent_runtime.workflow.analyst.utils.news_tools import extract_yf_article
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +26,7 @@ def latest_headlines(symbol: str, limit: int = NEWS_LIMIT_PER_SYMBOL) -> list[di
 
     items: list[dict] = []
     for article in raw:
-        data = _extract_article_data(article)
+        data = extract_yf_article(article)
         pub_date = data.get("pub_date")
         items.append(
             {
