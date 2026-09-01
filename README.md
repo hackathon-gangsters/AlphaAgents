@@ -1,11 +1,8 @@
 # Alpha Agents
 
-Alpha Agents is a multi-agent quantitative research pipeline. It separates
-evidence gathering, thesis formation, strategy design, discovery, and
-validation—while every investment decision remains human. Alpha Agents is built
-by engineers with experience at NVIDIA, Ericsson, and leading companies across
-Southeast Asia, alongside PhD-level researchers from UIUC and NUS. We combine
-industry engineering with rigorous quantitative research.
+Alpha Agents is a multi-agent quantitative research platform built to discover and validate investment strategies.
+
+It brings together specialized AI analysts, thesis researchers, strategy developers, and validation experts to operate like an autonomous quant research team. Starting with a market idea, Alpha Agents uncovers supporting evidence, transforms the idea into systematic strategies, and pressure-tests them across performance, risk, and changing market conditions.
 
 ## Overview
 
@@ -15,15 +12,7 @@ result.
 
 #### Current Architecture
 
-```mermaid
-flowchart LR
-    User[Research question] --> UI[Alpha Agents workspace]
-    UI --> Analyst[Analyst Team]
-    Analyst --> Research[Research Team]
-    Research --> Validation[Validation Team]
-    Validation --> Result[Evidence-backed research result]
-    Result --> UI
-```
+![Alpha Agents architecture](assets/architecture.png)
 
 ## Agents
 
@@ -34,22 +23,22 @@ specialist subagents below in parallel, and consolidates their findings into an
 analysis report—the evidence the Research Team draws on to construct its
 hypotheses:
 
-| Agent | Function |
-| --- | --- |
-| News | Searches asset-specific and global news for relevant events |
-| Sentiment | Gathers social and retail chatter and scores sentiment |
-| Fundamental | Gets financial statements and computes valuation metrics |
-| Market | Computes price, volume, volatility, and drawdown metrics |
-| Macro | Gets economic series and releases and derives macro measures |
+| Agent       | Function                                                     |
+| ----------- | ------------------------------------------------------------ |
+| News        | Searches asset-specific and global news for relevant events  |
+| Sentiment   | Gathers social and retail chatter and scores sentiment       |
+| Fundamental | Gets financial statements and computes valuation metrics     |
+| Market      | Computes price, volume, volatility, and drawdown metrics     |
+| Macro       | Gets economic series and releases and derives macro measures |
 
 #### Research Team
 
 Two agents turn analyst evidence into candidate strategies, then bounded
 discovery selects finalists:
 
-| Agent | Function |
-| --- | --- |
-| Thesis Researcher | Turns cited evidence into evidence-bound candidate theses |
+| Agent               | Function                                                         |
+| ------------------- | ---------------------------------------------------------------- |
+| Thesis Researcher   | Turns cited evidence into evidence-bound candidate theses        |
 | Strategy Researcher | Translates completed theses into executable strategy-family code |
 
 #### Validation Team
@@ -58,12 +47,12 @@ Runs a deterministic experiment on a frozen hypothesis, then three
 investigators and a verdict step review it on an untouched period, independent
 of the Research Team:
 
-| Agent | Function |
-| --- | --- |
-| Performance Investigator | Reviews realized returns, attribution, and rolling performance |
-| Risk Investigator | Reviews drawdown episodes, tail risk, and worst-period behavior |
-| Robustness Investigator | Compares parameter variants, subperiods, execution assumptions, and liquidity costs |
-| Verdict | Synthesizes the investigator reports into a `SUPPORTED`, `MIXED`, `NOT_SUPPORTED`, or `INSUFFICIENT_EVIDENCE` outcome |
+| Agent                    | Function                                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Performance Investigator | Reviews realized returns, attribution, and rolling performance                                                        |
+| Risk Investigator        | Reviews drawdown episodes, tail risk, and worst-period behavior                                                       |
+| Robustness Investigator  | Compares parameter variants, subperiods, execution assumptions, and liquidity costs                                   |
+| Verdict                  | Synthesizes the investigator reports into a `SUPPORTED`, `MIXED`, `NOT_SUPPORTED`, or `INSUFFICIENT_EVIDENCE` outcome |
 
 ## Quick Start for Judges
 
