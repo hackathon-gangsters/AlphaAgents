@@ -319,6 +319,40 @@ async def test_investigator_tool_traces_use_their_specialist_actor(monkeypatch):
     }
 
 
+async def test_investigator_artifact_compiles_tool_generated_evidence(monkeypatch):
+    context = _completed_context()
+    artifacts: list[dict[str, object]] = []
+
+    async def _fake_run_agent(config, prompt):
+        del config, prompt
+        context.calculate_attribution(context.experiment.experiment_id)
+        payload = _report("performance")
+        payload["conclusions"][1]["evidence_refs"] = [  # type: ignore[index]
+            "performance.attribution.by_symbol"
+        ]
+        return json.dumps(payload)
+
+    async def _capture_artifact(name, payload, *, artifact_kind, actor):
+        del name, artifact_kind, actor
+        artifacts.append(payload)
+
+    monkeypatch.setattr(agents, "run_agent", _fake_run_agent)
+    monkeypatch.setattr(
+        validation_team.trace_client,
+        "emit_artifact",
+        _capture_artifact,
+    )
+
+    report = await validation_team._run_investigator_review(context, "performance")
+
+    assert report.conclusions[1].evidence_refs == (
+        "performance.attribution.by_symbol",
+    )
+    assert "performance.attribution.by_symbol" in {
+        view["evidence_ref"] for view in artifacts[0]["views"]  # type: ignore[index]
+    }
+
+
 async def test_investigator_fallback_rebuilds_context_without_tools(monkeypatch):
     context = _completed_context()
     emitted = []

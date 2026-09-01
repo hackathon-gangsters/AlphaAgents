@@ -538,14 +538,18 @@ async def _run_investigator_review(
             text=f"error={type(exc).__name__}",
         )
         raise
+    # Investigator tools append derived analyses to the job-local context while
+    # the agent is running.  Refresh the immutable experiment view before
+    # compiling citations so tool-produced evidence is present in the snapshot.
+    artifact_experiment = context.experiment
     artifact_payload = report.model_dump(mode="json")
     artifact_payload["views"] = [
         view.model_dump(mode="json")
-        for view in compile_investigator_views(experiment, report)
+        for view in compile_investigator_views(artifact_experiment, report)
     ]
     artifact_payload["chart_views"] = [
         view.model_dump(mode="json")
-        for view in compile_core_chart_views(experiment)
+        for view in compile_core_chart_views(artifact_experiment)
         if view.evidence_ref.startswith(f"{report.investigator}.")
     ]
     await trace_client.emit_artifact(
